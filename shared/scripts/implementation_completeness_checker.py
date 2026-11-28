@@ -44,12 +44,15 @@ DEFAULT_PROFILE = {
     "external": False,
     "e2e_dir": "e2e",
 }
-# E2E テストファイルとみなす名前のパターン（言語を固定しない）
+# E2E テストファイルとみなす名前のパターン（言語を固定しない）。
+# 技術は設計で選ぶので、言語ごとの書き方を並べるのではなく、言語を問わない型（test_*.*、*_test.* など）で受ける。
+# 補助のファイル（helpers.js、conftest.py など）だけでは合格にしないため、E2E のフォルダの下の全ファイルは数えない。
 E2E_TEST_PATTERNS = [
-    "*.spec.*", "*.test.*", "test_*.py", "*_test.py", "*_test.go",
-    "*Test.java", "*Tests.cs", "*Test.cs", "*_spec.rb", "*_test.rb",
-    "*Test.php", "*Test.kt", "*Tests.swift", "*.feature",
+    "test_*.*", "*_test.*", "*.spec.*", "*.test.*", "*_spec.*",
+    "*Test.*", "*Tests.*", "*.feature",
 ]
+# E2E の結果の置き場所（JUnit XML など）。テストファイルとして数えない
+E2E_RESULT_DIRS = {"results"}
 
 
 def _make_result(name: str, passed: bool, message: str) -> dict:
@@ -152,7 +155,11 @@ def check_e2e_tests(root: Path, profile: dict) -> dict:
         )
     test_files: set[Path] = set()
     for pattern in E2E_TEST_PATTERNS:
-        test_files.update(e2e_dir.rglob(pattern))
+        for path in e2e_dir.rglob(pattern):
+            rel_parts = path.relative_to(e2e_dir).parts
+            if path.is_file() and not E2E_RESULT_DIRS.intersection(rel_parts[:-1]) \
+                    and "__pycache__" not in rel_parts and "node_modules" not in rel_parts:
+                test_files.add(path)
     files = sorted(test_files)
     if files:
         return _make_result(

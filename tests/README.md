@@ -92,6 +92,8 @@
 | 規則 | 対象 | テスト |
 |---|---|---|
 | docker compose・初期ユーザー・E2E の要否は `completeness.json` の実行形態・認証・外部連携で切り替える | implementation_completeness_checker | `tests/test_implementation_completeness_checker.py` |
+| E2E のテストファイルは、言語を問わない名前の型（`test_*.*`、`*_test.*`、`*.spec.*`、`*.test.*`、`*_spec.*`、`*Test.*`、`*Tests.*`、`*.feature`）で数える。技術は設計で選ぶので、特定の言語の書き方に限らない（2026-11-29、Node.js の `test_*.js` を数えなかった不具合） | implementation_completeness_checker | `test_e2e_files_in_any_language_are_counted` |
+| 補助のファイル（`helpers.js` など）、結果の置き場所（`results/`）、`__pycache__` の中のファイルだけでは、E2E のテストファイルがあるとみなさない | implementation_completeness_checker | `test_helpers_and_results_alone_do_not_count` |
 | `skills/` の複製は `shared/` と一致させる。`metadata.version` は全スキルで揃える。リポジトリ直下の `LICENSE` を各スキルの直下へ複製する | tools/build_skills.py | `tests/test_build_skills.py` |
 
 ## 分かっている限界（テストで守っていないこと）

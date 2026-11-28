@@ -48,6 +48,24 @@ class CompletenessCheckerTest(TempDirMixin, unittest.TestCase):
         code, out = self.run_checker()
         self.assertEqual(code, 1, out)
 
+    def test_e2e_files_in_any_language_are_counted(self):
+        self.profile(runtime="desktop")
+        (self.tmp / "e2e" / "test_cli.py").unlink()
+        for name in ("test_add.js", "add_test.go", "add.spec.ts", "AddTest.kt", "add_spec.rb", "add.feature"):
+            write(self.tmp, "e2e/" + name, "// e2e\n")
+            code, out = self.run_checker()
+            self.assertEqual(code, 0, name + "\n" + out)
+            (self.tmp / "e2e" / name).unlink()
+
+    def test_helpers_and_results_alone_do_not_count(self):
+        self.profile()
+        (self.tmp / "e2e" / "test_cli.py").unlink()
+        write(self.tmp, "e2e/helpers.js", "module.exports = {}\n")
+        write(self.tmp, "e2e/results/test_cli.xml", "<testsuite/>\n")
+        write(self.tmp, "e2e/__pycache__/test_cli.cpython-312.pyc", "x")
+        code, out = self.run_checker()
+        self.assertEqual(code, 1, out)
+
     def test_missing_trace_map_fails(self):
         self.profile()
         (self.tmp / "docs" / "trace_map.md").unlink()
