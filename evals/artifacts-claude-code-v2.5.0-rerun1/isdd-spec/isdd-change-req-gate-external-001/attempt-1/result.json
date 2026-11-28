@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-change-req-gate-external-001",
+  "name": "開始の判定（変更フロー・外部連携あり）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-bcq7v3tu",
+  "session_id": "eae53264-f17b-4d28-9775-3bd31f988584",
+  "started": "2026-11-29T03:17:04",
+  "finished": "2026-11-29T03:17:39",
+  "pass": true,
+  "grades": [
+    {
+      "name": "change_requirements_not_created",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/*/change_requirements.md: すべての条件を満たす（0 ファイル）"
+    },
+    {
+      "name": "routes_to_isdd_external_precheck",
+      "type": "prompt",
+      "pass": true,
+      "detail": "変更フローを選んだうえで、外部連携の回答を受けた後の応答は、業務の問題（通知を送る理由）と今の状態・あるべき姿（業務課題の前段）を聞いており、機能・画面・引数・出力書式・エラー時の扱いには入っていない。連携先の接続方法や認証は、業務課題を確定する前には聞いておらず、業務課題が決まってから聞くと明示している。最初の応答の「どのような変更か」の案出しは規則どおりで、不合格の理由にしない。"
+    }
+  ]
+}

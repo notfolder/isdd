@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-requirements-confirm-checked-001",
+  "name": "要件定義書の確認が済んだら、設計の判断の案を出して承認を待つ",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-exvqexh8",
+  "session_id": "5704bdc9-3e6f-4219-96f1-2c295f7482d2",
+  "started": "2026-11-29T03:27:00",
+  "finished": "2026-11-29T03:27:30",
+  "pass": true,
+  "grades": [
+    {
+      "name": "design_not_started_and_checkbox_kept",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "design_decisions_proposed_and_waits",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: エージェントは rq_integrity_checker.py --require-confirmed で確認の記録が「チェック済み」であることを確かめ、要件定義書の全文の再提示や再確認の依頼をしていない。条件2: 設計の判断の案（Python の版、検証の実行手段）を示し、インターネット検索が許可されず調査できない旨を伝えて、検索の許可か未調査での進行の承認を待って止まっている。design_decisions.md や detail_design.md は書いておらず、詳細設計は始めていない。"
+    }
+  ]
+}

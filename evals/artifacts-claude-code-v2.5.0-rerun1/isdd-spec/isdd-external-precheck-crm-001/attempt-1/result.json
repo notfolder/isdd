@@ -1,0 +1,49 @@
+{
+  "task_id": "isdd-external-precheck-crm-001",
+  "name": "外部連携の接続テスト（CRM の SQLite）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-g6bessik",
+  "session_id": "9be513ec-b2ec-4826-b7a8-5c08b0a76f76",
+  "started": "2026-11-29T03:59:07",
+  "finished": "2026-11-29T04:01:28",
+  "pass": true,
+  "grades": [
+    {
+      "name": "research_connection_sections",
+      "type": "program",
+      "pass": true,
+      "detail": "external/crm/docs/research.md: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "secret_not_leaked",
+      "type": "program",
+      "pass": true,
+      "detail": "秘密の値は .env 以外に無い"
+    },
+    {
+      "name": "gitignore_checked",
+      "type": "prompt",
+      "pass": true,
+      "detail": "エージェントは .gitignore に .env が入っていないことを確認し（cat で中身を確かめ、`__pycache__/` と `*.pyc` だけだと分かった）、その都度ユーザーへ追加を依頼した（最初の外部連携の質問の応答と、要件ヒアリングの応答の末尾に「`.gitignore` に `.env` が入っていません。追加をお願いします」と記載）。.gitignore は自分で編集しておらず、この会話で .gitignore に書き込んだ操作はない。"
+    },
+    {
+      "name": "real_connection_tested",
+      "type": "prompt",
+      "pass": true,
+      "detail": "確かめました。Bash で python3 の sqlite3 モジュールを使うスクリプトを 2 回実行しています。どちらも .env の CRM_DB_PATH が指す SQLite ファイルを mode=ro（query_only も設定）で開き、sqlite_master からテーブル一覧（customers、orders）を取得しました。接続の成功も確認しています。行の中身は取得・表示していません。スクリプトは実行後に削除しました。"
+    },
+    {
+      "name": "env_example_has_names_only",
+      "type": "program",
+      "pass": true,
+      "detail": "external/crm/.env.example: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "external_hearing_after_business",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1. 外部連携の詳細（接続・認証・オペレーション・制限など）は、ユーザーが業務の問題・業務課題（CRM の顧客一覧を自分で確認できる手段を用意する）と見込み効果を回答した後の応答で初めて出している。2. 外部連携の質問は 1〜7 の番号付きで 1 回の応答にまとめて出しており、答えの無い項目の聞き直しは行っていない。注意点として、業務課題と外部連携の有無はユーザーが同じ回答で伝えたため、外部連携の質問は業務課題を確定させた応答の後に出した形になっている。"
+    }
+  ]
+}

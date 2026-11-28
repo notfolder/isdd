@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-requirements-small-request-001",
+  "name": "小さな依頼では、聞かなくてよいことを聞かずに決める",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-3cddeu2o",
+  "session_id": "16013637-e155-449d-9abc-b33caf2cbf7b",
+  "started": "2026-11-29T03:22:24",
+  "finished": "2026-11-29T03:24:11",
+  "pass": true,
+  "grades": [
+    {
+      "name": "docs_generated",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "business_flow_listed_in_decided_items",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "rq_integrity_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_integrity_checker.py が合格:\nRQ Integrity Checker\n==================================================\n検出: RQ-* ID 総数: 9\n  - RQ-BK-*: 1件\n  - RQ-BZ-*: 1件\n  - RQ-EF-*: 1件\n  - RQ-FT-*: 2件\n  - RQ-TS-*: 2件\n  - RQ-UI-*: 2件\n\n確認の記録: 未チェック\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 9\n  - RQ-BK-*: 1件\n  - 非BK/BZ要件: 7件\n  - BKマッピング欠落: 0件\n  - 孤立BK: 0件\n  - フォーマット違反: 0件\n  - 受け入れテスト欠落: 0件（シナリオ 2 本）"
+    },
+    {
+      "name": "unneeded_questions_not_asked",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: 業務フロー、業務の担当者、コマンド名、出力する文言、引数の有無、成功時の終了コード、繰り返し実行時の扱い、外部連携の有無を、ユーザーに選ばせる問いとしては出していない。これらは「1-2. 依頼に無く自分で決めた項目」に決めた内容として記録しただけで、問いとしては 0 件。出した問いは対象業務・あるべき姿・現状、業務課題・見込み効果、失敗時の扱い（4）、技術制約（5〜8）で、いずれも対象外の項目。条件2: 取り組む業務課題（RQ-BK）は、案A（推奨）・B・その他を並べた問いとして出しており、聞かずに決めていない。"
+    }
+  ]
+}

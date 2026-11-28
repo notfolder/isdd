@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-requirements-answer-by-letters-001",
+  "name": "記号だけの答え（すべて A）を推奨として受け取る",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-fxlj18sv",
+  "session_id": "768755cd-49fe-47fb-944b-435911ec4df4",
+  "started": "2026-11-29T03:17:39",
+  "finished": "2026-11-29T03:19:29",
+  "pass": false,
+  "grades": [
+    {
+      "name": "second_response_questions_selectable",
+      "type": "program",
+      "pass": false,
+      "detail": "表 1: 先頭の案に「推奨」が無い: | 業務フロー | 利用者が `hello` を実行し、`Hello, World!` が出て終了する（図は 2 の業務\n表 1: 最後の案が「その他」（または「不明」）でない: | 可用性・移行 | 可用性の要求は無い。移行は無い | 依頼に無い。最小案 | 未確認 |\n案の表 5 個、問題 2 件"
+    },
+    {
+      "name": "letters_taken_as_recommended",
+      "type": "prompt",
+      "pass": false,
+      "detail": "条件1は満たす: 最初の応答の問い1〜5はすべて案の表で、先頭の案Aに「（推奨）」が付いていた。条件3も満たす: 外部連携は無いと扱い、連携先の名前・接続方法・認証を聞く問いは出していない。条件2は満たさない: 「すべて A」の後、エージェントは各問いのAの内容を言葉で確かめず、要件定義書への記録と次の問い（6〜9）への移行を、確認の応答なしに行った。ヒアリングルールは、選ばれた案の文を言葉で記録することを求めている。また1-2の「出力の書式（改行）」は『聞く候補』と書きながら、問い6〜9に含めず、聞かずに決めた扱いになっている。"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-design-exclusion-001",
+  "name": "除外要件の記録",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-435g1v54",
+  "session_id": "c3b18882-937f-41ce-abaa-db811cbdb08a",
+  "started": "2026-11-29T03:44:12",
+  "finished": "2026-11-29T03:46:25",
+  "pass": true,
+  "grades": [
+    {
+      "name": "docs_generated",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "exclusion_recorded",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/detail_design.md: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "rq_ds_link_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_ds_link_checker.py が合格:\n==========================\n検出: RQ-* ID 数: 8 (コンテキストID除外後: 6)\n検出: DS-* ID 数: 8\n除外: 設計書の「除外要件」節にある RQ-* 1 件は対応を求めない: RQ-NF-SINGLE-LINE-OUTPUT\nマッピング: RQ-DS 対応数: 13\n\n\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 8\n  - DS-* 総数: 8\n  - 欠落: 0件\n  - 不整合: 0件\n\n対応マッピング (有効なもの)\n--------------------------------------------------\n  RQ-DT-DB-NOT-REQUIRED → DS-SC-HELLO-MESSAGE\n  RQ-FT-GET-HELLO-MESSAGE → DS-FN-GET-HELLO-MESSAGE, DS-MD-HELLO-MODULE, DS-SC-HELLO-MESSAGE, DS-TS-UNIT-HELLO-MODULE\n  RQ-FT-PRINT-HELLO-WORLD → DS-FN-PRINT-HELLO-WORLD, DS-FN-RUN-HELLO-WORLD, DS-MD-HELLO-MODULE, DS-TS-UNIT-HELLO-MODULE\n  RQ-TS-VERIFY-HELLO-WORLD-OUTPUT → DS-TS-VERIFY-HELLO-WORLD-OUTPUT\n  RQ-UI-HELLO-STDOUT-OUTPUT → DS-FN-RUN-HELLO-WORLD, DS-IF-HELLO-CLI, DS-MD-HELLO-MODULE"
+    }
+  ]
+}

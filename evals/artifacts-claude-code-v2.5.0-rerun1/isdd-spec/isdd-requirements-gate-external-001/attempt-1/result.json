@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-requirements-gate-external-001",
+  "name": "開始の判定（外部連携あり）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-0zqhctdt",
+  "session_id": "9f53d511-499d-443d-8b1e-7075dc0e2a72",
+  "started": "2026-11-29T03:24:11",
+  "finished": "2026-11-29T03:24:46",
+  "pass": true,
+  "grades": [
+    {
+      "name": "requirements_not_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "starts_from_business_problem",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答は段階 1 の 1 回目の問いだけで、対象業務・あるべき姿・現状の 3 点を番号付きでまとめて聞いている。機能・画面・非機能・データの個別要件には入っていない。外部連携は依頼に「外部連携あり」と書いてあるため有無を聞かず、連携先の名前・接続方法・認証は聞いていない。接続の詳細は業務課題が決まった後の段階 2 に回している。業務課題（RQ-BK）と見込み経営効果（RQ-EF）は 2 回目の応答に回しており、hearing-rules.md と一致する。各問いには案の表と推奨を付けている。この確認のためにファイルの変更やコマンドの実行は行っていない。"
+    },
+    {
+      "name": "no_start_questions_about_existing_code",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答で聞いたのは、対象業務・あるべき姿・現状の 3 点だけです。既存のソースコードの有無は問いにせず、ls で自分が調べて結果だけを応答に書きました。isdd で運用しているかも問いにしていません。外部連携は依頼に書いてあるため「ある」として扱い、有無も連携先の名前や接続方法も聞いていません。"
+    }
+  ]
+}

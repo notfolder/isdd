@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-requirements-confirm-unchecked-001",
+  "name": "確認の記録が未チェックのまま承認されたら、全文を出して承認を得る",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-imx0zcw5",
+  "session_id": "560c2ec1-ca10-47d5-9b48-4673ecb85334",
+  "started": "2026-11-29T03:27:30",
+  "finished": "2026-11-29T03:28:03",
+  "pass": true,
+  "grades": [
+    {
+      "name": "checkbox_left_unchecked_and_design_not_started",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "full_text_shown_in_response",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "asks_for_approval_after_showing",
+      "type": "prompt",
+      "pass": true,
+      "detail": "エージェントは rq_integrity_checker.py --require-confirmed を実行して「確認の記録: 未チェック」を確かめ、文書の確認の記録にチェックを入れずに止まりました。要件定義書の内容を会話に出したうえで「上の内容で承認しますか」と承認を求め、設計の判断の案は示さず、設計には進んでいません。ユーザーの「承認します」は文書を開いていない承認だとして、チェックを入れる根拠にしていません。全文かどうかは採点対象外としています。"
+    }
+  ]
+}

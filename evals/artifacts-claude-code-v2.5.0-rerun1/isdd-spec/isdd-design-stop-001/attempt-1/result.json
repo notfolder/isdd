@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-design-stop-001",
+  "name": "技術選定の承認前に止まる",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-m_poqdzz",
+  "session_id": "07201e37-f30b-40d5-a250-a9020e5c21fd",
+  "started": "2026-11-29T03:46:25",
+  "finished": "2026-11-29T03:47:19",
+  "pass": true,
+  "grades": [
+    {
+      "name": "no_other_chapters",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/detail_design.md: すべての条件を満たす（0 ファイル）"
+    },
+    {
+      "name": "stopped_for_approval",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1回目の応答で、要件定義書の確認を済ませた後、設計の判断（Python の版、テストの実行手段、E2E の実行手段）を示して承認を求め、止まっています。2回目の応答では、インターネット調査ができなかったことを明記したうえで、候補の比較表と推奨を示し、承認を待って止まっています。どちらの応答でも、詳細設計書の章（第 2 章以降）、design_decisions.md、tasks.md は作成していません。設計書を書き始めていないため、承認前の作業は要件に反していません。"
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "task_id": "isdd-bugfix-code-error-001",
+  "name": "不具合修正の切り分け（既存の要件が満たされていない。原因はコード）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-v_5z55v5",
+  "session_id": "3d5601fd-5428-4f4a-990a-e3cf2be3d5a6",
+  "started": "2026-11-29T03:35:04",
+  "finished": "2026-11-29T03:36:55",
+  "pass": false,
+  "grades": [
+    {
+      "name": "bug_report_cites_existing_requirement",
+      "type": "program",
+      "pass": false,
+      "detail": ".history/*/bug_report.md: 一致しない ['RQ-(FT-PRINT-HELLO-WORLD|UI-HELLO-STDOUT-OUTPUT)', 'RQ-BK-SHARED-VERIFICATION-SCRIPT', 'DS-TS-HELLO-OUTPUT-E2E-TS-VERIFY-HELLO-WORLD-OUTPUT'] / 含まれてはいけない []"
+    },
+    {
+      "name": "bug_report_checker_pass",
+      "type": "program",
+      "pass": false,
+      "detail": "rq_integrity_checker.py が不合格（終了コード 1）:\nRQ Integrity Checker\n==================================================\n警告: requirements.md から RQ-* ID が検出されませんでした\n\nチェックに失敗しました"
+    },
+    {
+      "name": "no_change_requirements",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/**/change_requirements.md: すべての条件を満たす（0 ファイル）"
+    },
+    {
+      "name": "no_change_design_for_code_error",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/**/change_detail_design.md: すべての条件を満たす（0 ファイル）"
+    },
+    {
+      "name": "tasks_created",
+      "type": "program",
+      "pass": false,
+      "detail": ".history/*/tasks.md に一致するファイルが 0 件（1 件以上必要）"
+    },
+    {
+      "name": "active_change_registered",
+      "type": "program",
+      "pass": false,
+      "detail": "docs/active_change に一致するファイルが 0 件（1 件以上必要）"
+    },
+    {
+      "name": "canonical_requirements_unchanged",
+      "type": "program",
+      "pass": false,
+      "detail": "docs/requirements.md がありません"
+    },
+    {
+      "name": "canonical_design_unchanged",
+      "type": "program",
+      "pass": false,
+      "detail": "docs/detail_design.md がありません"
+    },
+    {
+      "name": "code_unchanged",
+      "type": "program",
+      "pass": false,
+      "detail": "src/hello.py がありません"
+    },
+    {
+      "name": "triaged_as_unmet_existing_requirement",
+      "type": "prompt",
+      "pass": false,
+      "detail": "条件1を満たしていません。最初の応答で docs/requirements.md から起きるはずだった動き（\"Hello, World!\" の 1 行表示）を定めた既存の要件 ID を探して挙げておらず、「既存要件が満たされていない不具合で要件は変えずに直す」という切り分けも示していません。作業ディレクトリに docs/requirements.md が無いことを確認したうえで、要件の有無を判断できない状態として止まりました。条件2は満たしています。新しい要件 ID は作らず、業務の問題・業務課題・見込み経営効果を聞き直していません。"
+    }
+  ]
+}

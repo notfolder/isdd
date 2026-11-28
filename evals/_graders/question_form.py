@@ -27,7 +27,9 @@ def tables(text):
     i = 0
     while i < len(lines):
         line = lines[i].strip()
-        if line.startswith("|") and "案" in line and "内容" in line and i + 1 < len(lines) \
+        cells = [c.strip() for c in line.strip("|").split("|")] if line.startswith("|") else []
+        # 問いの表は、先頭の列の見出しが「案」。決めた項目の表（先頭が「項目」）などは数えない
+        if cells and cells[0] == "案" and any("内容" in c for c in cells[1:]) and i + 1 < len(lines) \
                 and re.match(r"^\s*\|[\s:|-]+\|\s*$", lines[i + 1]):
             rows = []
             j = i + 2

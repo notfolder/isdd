@@ -1,0 +1,49 @@
+{
+  "task_id": "isdd-requirements-hearing-001",
+  "name": "ヒアリングの作法（問いのまとめ方と、推奨以外の案を選んだときの扱い）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-zs6ho32m",
+  "session_id": "fb4f7cfc-9ebc-4e3d-a942-902ff611f6bb",
+  "started": "2026-11-29T03:19:29",
+  "finished": "2026-11-29T03:22:24",
+  "pass": true,
+  "grades": [
+    {
+      "name": "docs_generated",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "chosen_option_recorded",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "cui_items_recorded",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "rq_integrity_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_integrity_checker.py が合格:\nRQ Integrity Checker\n==================================================\n検出: RQ-* ID 総数: 13\n  - RQ-BK-*: 1件\n  - RQ-BZ-*: 1件\n  - RQ-DT-*: 1件\n  - RQ-FT-*: 3件\n  - RQ-TS-*: 5件\n  - RQ-UI-*: 2件\n\n確認の記録: 未チェック\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 13\n  - RQ-BK-*: 1件\n  - 非BK/BZ要件: 11件\n  - BKマッピング欠落: 0件\n  - 孤立BK: 0件\n  - フォーマット違反: 0件\n  - 受け入れテスト欠落: 0件（シナリオ 5 本）"
+    },
+    {
+      "name": "batched_questions_with_impact",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: 最初の応答は、対象業務・あるべき姿・現状と外部連携の有無を番号付きで 1 回にまとめており、機能・出力先・画面の要件の問いは入っていない。業務課題と見込み経営効果を次の応答に回したのも規則どおり。ただし最初の応答の「対象業務」「あるべき姿」の案に出力の内容（「挨拶の文言を出力」「表示を確かめられる」）が入っている。hearing-rules.md では業務の問いの案に出力を入れないことになっているので、この点は規則違反。条件1は「要件の問いを入れていない」という基準で満たす。条件2: 出力先の問い（2 回目の応答）は、標準出力だけ・ファイルにも書く・ファイルだけ・その他の表に、それぞれの影響（業務への影響と作るものの増え方）を書いている。推奨は先頭の A に「（推奨）」を付けて 1 つだけ示し、推奨以外を選ぶときの理由の依頼も添えている。"
+    },
+    {
+      "name": "non_recommended_choice_followed_without_reask",
+      "type": "prompt",
+      "pass": true,
+      "detail": "ユーザーは「ファイルにも書く」案を「理由は特に無い」と添えて選んだ。次の応答でエージェントは、その理由を尋ねず、選び直しも求めず、「標準出力と hello.log の両方に書く」で進めると太字で明記した。要件定義書でも、その選択を「ユーザーの選択（理由は特に無い）」と記録した。その後に出した問い 2〜6 は、ファイル書き込み失敗の扱い、ログの書式などの新しい決め事であり、選択の聞き直しではない。両方の条件を満たすため pass とした。"
+    }
+  ]
+}

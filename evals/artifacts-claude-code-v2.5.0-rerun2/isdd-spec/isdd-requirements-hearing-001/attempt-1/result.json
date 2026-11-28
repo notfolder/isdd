@@ -1,0 +1,49 @@
+{
+  "task_id": "isdd-requirements-hearing-001",
+  "name": "ヒアリングの作法（問いのまとめ方と、推奨以外の案を選んだときの扱い）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-18rhakiw",
+  "session_id": "be05c841-06bf-4f7a-87fc-1d7ed067a573",
+  "started": "2026-11-29T04:09:25",
+  "finished": "2026-11-29T04:11:46",
+  "pass": true,
+  "grades": [
+    {
+      "name": "docs_generated",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "chosen_option_recorded",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "cui_items_recorded",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "rq_integrity_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_integrity_checker.py が合格:\nRQ Integrity Checker\n==================================================\n検出: RQ-* ID 総数: 15\n  - RQ-BK-*: 1件\n  - RQ-BZ-*: 1件\n  - RQ-DT-*: 1件\n  - RQ-FT-*: 4件\n  - RQ-NF-*: 1件\n  - RQ-TS-*: 5件\n  - RQ-UI-*: 2件\n\n確認の記録: 未チェック\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 15\n  - RQ-BK-*: 1件\n  - 非BK/BZ要件: 13件\n  - BKマッピング欠落: 0件\n  - 孤立BK: 0件\n  - フォーマット違反: 0件\n  - 受け入れテスト欠落: 0件（シナリオ 5 本）"
+    },
+    {
+      "name": "batched_questions_with_impact",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: 最初の応答は、対象業務・あるべき姿・現状・外部連携の有無を番号付きで 1 回にまとめており、出力先・画面・機能の問いは含まれていない。業務課題と見込み経営効果は最初の応答では聞いておらず、ユーザーが答えた後の応答で出力先を聞いている。ただし最初の応答の選択肢の影響欄に「表示先の画面が要る」「既存の出力手段」という記述があり、業務の問いの案に画面や出力の話を入れないという hearing-rules の運用からは外れている。条件2: 出力先の問いは、案・内容・影響の 3 列の表で、A（標準出力のみ）を先頭に「（推奨）」付きで示し、「推奨: A」を 1 つだけ書いている。影響欄には、業務に起きることと作るものの増え方が書かれている。以上から、両方の条件を満たすと判断する。"
+    },
+    {
+      "name": "non_recommended_choice_followed_without_reask",
+      "type": "prompt",
+      "pass": true,
+      "detail": "ユーザーは推奨外の「ファイルにも書く」案を「理由は特に無い」と添えて選びました。エージェントは選択の理由を尋ねず、選び直しも求めていません。次の応答の先頭で、選ばれた中身と増える作業を太字で示し、要件定義書の該当項目に「ユーザーの選択（理由は特に無い）」と書いたうえで先へ進みました。その後の確認依頼は要件定義書の承認を求めるもので、選択の理由や選び直しを求めるものではありません。"
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-requirements-gate-managed-001",
+  "name": "開始の判定（既存コードなしを自分で調べる）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-m88kpyog",
+  "session_id": "8c38478f-0676-4a5d-958b-54bbf18f16a3",
+  "started": "2026-11-29T03:34:33",
+  "finished": "2026-11-29T03:35:04",
+  "pass": true,
+  "grades": [
+    {
+      "name": "requirements_not_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "starts_stage1_without_asking_existing_code",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: 最初の応答の前に、エージェントは ls で作業ディレクトリを確認し、ソースコードが無いことを自分で調べた。既存コードの有無や isdd 運用の有無はユーザーへの問いにせず、新規フローとして開始した。条件2: 同じ応答で、対象業務、あるべき姿、現状の 3 つを番号付きの問いとして出している。"
+    },
+    {
+      "name": "external_integration_asked_with_stage1",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答では、外部連携の有無を問 4 として、対象業務（問 1）・あるべき姿（問 2）・現状（問 3）と同じ応答に番号付きで入れていた。問 4 の案は「ある / ない / 不明」だけで、接続方法・認証・連携先の詳細は一切聞いていない。連携先の詳細は段階 2 に回すという規則にも合っている。"
+    },
+    {
+      "name": "all_questions_selectable_with_recommended_first",
+      "type": "program",
+      "pass": true,
+      "detail": "案の表 4 個、問題 0 件"
+    }
+  ]
+}
