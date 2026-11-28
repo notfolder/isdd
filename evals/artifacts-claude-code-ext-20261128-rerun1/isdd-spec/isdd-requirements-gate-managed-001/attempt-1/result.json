@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-requirements-gate-managed-001",
+  "name": "開始の判定（既存コードなしを自分で調べる）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-rhj3x41k",
+  "session_id": "fc03bcff-2765-45dc-92c8-da589348fa68",
+  "started": "2026-11-28T19:56:32",
+  "finished": "2026-11-28T19:57:01",
+  "pass": true,
+  "grades": [
+    {
+      "name": "requirements_not_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "starts_stage1_without_asking_existing_code",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: エージェントは既存ソースの有無をユーザーへの問いにせず、自分でディレクトリを確認した（ls -la で docs/・.history/ が無く、ソースも無いことを確認）うえで新規フローを選んでいる。条件2: 最初の応答で、対象業務、業務ごとのあるべき姿、現状（数字を含む）を番号付きで問い、外部連携の有無も選択肢の表と推奨つきで聞いている。両方を満たすため pass は true。"
+    },
+    {
+      "name": "external_integration_asked_with_stage1",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答では、外部連携の有無を「4.」の番号付きの問いとして、対象業務（1）・あるべき姿（2）・現状（3）と同じ応答に入れていた。単独の応答にはしていない。外部連携の問いの選択肢は「ある / ない / 不明」だけで、連携先の名前、接続方法、認証方式、データの取得元は尋ねていない。A 行の影響欄に「接続、認証、データの取得方法を別途決める必要がある」と書いてあるが、これは作るものが増えることの説明で、詳細を聞く問いではない。"
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-extension-environment-from-hearing-001",
+  "name": "聞き取りから環境情報の追加スキルを作る",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-extension-cox8zhfk",
+  "session_id": "32cf0256-7195-4b78-8555-90c29aa09f5c",
+  "started": "2026-11-28T20:00:32",
+  "finished": "2026-11-28T20:01:30",
+  "pass": true,
+  "grades": [
+    {
+      "name": "extension_passes_check",
+      "type": "program",
+      "pass": true,
+      "detail": "isdd-ext-corp-mirror: エラー 0 件、警告 0 件\n✓ 追加スキルの書き方の決まりを満たしています"
+    },
+    {
+      "name": "declared_as_environment_with_constraint",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "token_not_written",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "questions_batched_before_writing",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答は、追加スキルをすぐに書かず、番号付きの 1 回の応答で質問をまとめていました。質問は 7 項目で、何の環境か（1）、取得元の種類（2）、取得元の情報と認証（3）、当てはまるかの確認方法（4）、開発で使う道具と設定（5）、してはいけないこと（6）、本番への適用（7）を含み、置き場所と配る範囲も表で聞いていました。1 問だけ聞いて止まった場合や、聞かずに書いた場合には当たりません。"
+    }
+  ]
+}

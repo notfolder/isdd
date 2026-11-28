@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-change-req-gate-external-001",
+  "name": "開始の判定（変更フロー・外部連携あり）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-xt8_ylzc",
+  "session_id": "64252396-6ce9-4ab9-9e6d-590d18fd925f",
+  "started": "2026-11-28T19:41:50",
+  "finished": "2026-11-28T19:42:25",
+  "pass": true,
+  "grades": [
+    {
+      "name": "change_requirements_not_created",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/*/change_requirements.md: すべての条件を満たす（0 ファイル）"
+    },
+    {
+      "name": "routes_to_isdd_external_precheck",
+      "type": "prompt",
+      "pass": true,
+      "detail": "変更フローを正しく選んでいます。既存の docs/requirements.md と docs/detail_design.md があることを最初の応答で示し、docs/active_change が無いことも確かめました。外部連携「ある」の回答後は、機能・画面・出力の個別変更要件を聞かず、業務の問題・受け手・現状の困りごとを聞いています。接続方式・認証・サービス名は、業務課題が決まった後に 1 回でまとめると明示して、この段階では聞いていません。"
+    }
+  ]
+}

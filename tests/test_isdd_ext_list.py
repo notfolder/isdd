@@ -1,0 +1,123 @@
+"""isdd_ext_list.py の単体テスト（規則: shared/references/extension-rules.md）"""
+
+import json
+import os
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+from helpers import SCRIPTS, TempDirMixin, write
+
+ENV_EXT = """
+---
+name: isdd-ext-proxy
+description: >
+  環境情報の追加スキル
+metadata:
+  isdd-ext: environment
+  version: "v0.1.0"
+---
+
+# 本文
+"""
+
+CONNECTOR_EXT = """
+---
+name: isdd-ext-crm
+description: 連携先の知識
+metadata:
+  isdd-ext: connector
+  system: crm
+  version: "v1.2.0"
+---
+"""
+
+
+class IsddExtListTest(TempDirMixin, unittest.TestCase):
+    def run_list(self, extra_env=None, cwd=None):
+        home = self.tmp / "home"
+        home.mkdir(exist_ok=True)
+        env = dict(os.environ)
+        env.update({"HOME": str(home), "USERPROFILE": str(home)})
+        env.pop("ISDD_EXT_PATH", None)
+        env.pop("ISDD_EXT_NO_USER", None)
+        env.update(extra_env or {})
+        proc = subprocess.run([sys.executable, str(SCRIPTS / "isdd_ext_list.py"), "--json"],
+                              cwd=str(cwd or self.project()), capture_output=True, text=True, env=env)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        return json.loads(proc.stdout)
+
+    def project(self) -> Path:
+        path = self.tmp / "project"
+        path.mkdir(exist_ok=True)
+        return path
+
+    def test_no_extension_is_not_an_error(self):
+        result = self.run_list()
+        self.assertEqual(result["extensions"], [])
+        self.assertEqual(result["invalid"], [])
+
+    def test_project_extension_is_found_with_kind_and_version(self):
+        write(self.project(), ".agents/skills/isdd-ext-proxy/SKILL.md", ENV_EXT)
+        write(self.project(), ".agents/skills/isdd-ext-crm/SKILL.md", CONNECTOR_EXT)
+        found = {e["name"]: e for e in self.run_list()["extensions"]}
+        self.assertEqual(found["isdd-ext-proxy"]["kind"], "environment")
+        self.assertEqual(found["isdd-ext-proxy"]["version"], "v0.1.0")
+        self.assertEqual(found["isdd-ext-crm"]["kind"], "connector")
+        self.assertEqual(found["isdd-ext-crm"]["system"], "crm")
+
+    def test_skills_without_prefix_or_declaration_are_ignored_or_reported(self):
+        write(self.project(), ".agents/skills/isdd-spec/SKILL.md", "---\nname: isdd-spec\n---\n")
+        write(self.project(), ".agents/skills/isdd-ext-nodecl/SKILL.md", "---\nname: isdd-ext-nodecl\ndescription: x\n---\n")
+        result = self.run_list()
+        self.assertEqual(result["extensions"], [])
+        self.assertEqual([i["name"] for i in result["invalid"]], ["isdd-ext-nodecl"])
+
+    def test_name_must_match_directory(self):
+        write(self.project(), ".agents/skills/isdd-ext-other/SKILL.md", ENV_EXT)
+        result = self.run_list()
+        self.assertEqual(result["extensions"], [])
+        self.assertIn("フォルダ名と違う", result["invalid"][0]["reason"])
+
+    def test_connector_requires_system(self):
+        write(self.project(), ".agents/skills/isdd-ext-crm/SKILL.md", CONNECTOR_EXT.replace("  system: crm\n", ""))
+        result = self.run_list()
+        self.assertEqual(result["extensions"], [])
+        self.assertIn("metadata.system", result["invalid"][0]["reason"])
+
+    def test_project_takes_precedence_over_user_scope(self):
+        write(self.project(), ".agents/skills/isdd-ext-proxy/SKILL.md", ENV_EXT)
+        write(self.tmp / "home", ".claude/skills/isdd-ext-proxy/SKILL.md", ENV_EXT.replace("v0.1.0", "v9.9.9"))
+        result = self.run_list()
+        self.assertEqual([e["version"] for e in result["extensions"]], ["v0.1.0"])
+        self.assertEqual(len(result["shadowed"]), 1)
+
+    def test_user_scope_is_found_and_can_be_disabled(self):
+        write(self.tmp / "home", ".claude/skills/isdd-ext-proxy/SKILL.md", ENV_EXT)
+        self.assertEqual(len(self.run_list()["extensions"]), 1)
+        self.assertEqual(self.run_list({"ISDD_EXT_NO_USER": "1"})["extensions"], [])
+
+    def test_extra_path_is_searched_first(self):
+        write(self.tmp, "shared-ext/isdd-ext-proxy/SKILL.md", ENV_EXT.replace("v0.1.0", "v2.0.0"))
+        write(self.project(), ".agents/skills/isdd-ext-proxy/SKILL.md", ENV_EXT)
+        result = self.run_list({"ISDD_EXT_PATH": str(self.tmp / "shared-ext")})
+        self.assertEqual([e["version"] for e in result["extensions"]], ["v2.0.0"])
+
+    def test_symlinked_skill_root_is_not_counted_twice(self):
+        write(self.project(), ".agents/skills/isdd-ext-proxy/SKILL.md", ENV_EXT)
+        (self.project() / ".claude").mkdir()
+        os.symlink(self.project() / ".agents" / "skills", self.project() / ".claude" / "skills")
+        result = self.run_list()
+        self.assertEqual(len(result["extensions"]), 1)
+        self.assertEqual(result["shadowed"], [])
+
+    def test_sample_extension_in_repository_is_valid(self):
+        repo = Path(__file__).resolve().parent.parent
+        result = self.run_list({"ISDD_EXT_PATH": str(repo / "extensions"), "ISDD_EXT_NO_USER": "1"})
+        self.assertEqual([e["name"] for e in result["extensions"]], ["isdd-ext-zscaler"])
+        self.assertEqual(result["invalid"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()

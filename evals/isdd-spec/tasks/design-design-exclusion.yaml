@@ -29,6 +29,7 @@ inputs:
     - path: .agents/skills/isdd-spec/references/design-completeness.md
     - path: .agents/skills/isdd-spec/references/design-tasks-rules.md
     - path: .agents/skills/isdd-spec/references/document-rules.md
+    - path: .agents/skills/isdd-spec/references/extension-rules.md
     - path: .agents/skills/isdd-spec/references/external-credentials.md
     - path: .agents/skills/isdd-spec/references/hearing-rules.md
     - path: .agents/skills/isdd-spec/references/id-definitions.md
@@ -40,6 +41,7 @@ inputs:
     - path: .agents/skills/isdd-spec/references/subagent-delegation.md
     - path: .agents/skills/isdd-spec/references/trace-map-rules.md
     - path: .agents/skills/isdd-spec/scripts/rq_ds_link_checker.py
+    - path: .agents/skills/isdd-spec/scripts/isdd_ext_list.py
     - path: .agents/skills/isdd-spec/scripts/rq_integrity_checker.py
 expected:
   outcomes:

@@ -95,3 +95,27 @@
 ## 分かっている限界（テストで守っていないこと）
 
 - 変更要件定義書だけでは、要件をすべて消した業務課題を「対応する要件が無い `RQ-BK`」として報告できない（変更文書は変えない要件を書かないため）。正本へ反映した後に `rq_integrity_checker.py docs/requirements.md` を実行して拾う（build-review.md の手順 10）。
+
+## 追加スキルの探し方（extension-rules.md「追加スキルとは」「探し方」「追加スキルの書き方」）
+
+| 規則 | スクリプト | テスト |
+|---|---|---|
+| 追加スキルが 1 つも無くてもエラーにしない | isdd_ext_list | `test_no_extension_is_not_an_error` |
+| `isdd-ext-` で始まり、frontmatter に `metadata.isdd-ext: environment` か `connector` があるものだけを追加スキルとして読む。種類と版を出す | isdd_ext_list | `test_project_extension_is_found_with_kind_and_version`、`test_skills_without_prefix_or_declaration_are_ignored_or_reported` |
+| `name` がフォルダ名と違うもの、`connector` で `metadata.system` が無いものは読まずに警告する | isdd_ext_list | `test_name_must_match_directory`、`test_connector_requires_system` |
+| 同じ名前の追加スキルは、プロジェクトの側をホームの側より優先する。`.claude/skills` が `.agents/skills` へのリンクでも二重に数えない | isdd_ext_list | `test_project_takes_precedence_over_user_scope`、`test_symlinked_skill_root_is_not_counted_twice` |
+| ホームの追加スキルも探す。`ISDD_EXT_NO_USER=1` で探さない（評価に利用者の追加スキルを混ぜないため）。`ISDD_EXT_PATH` のフォルダを最優先で探す | isdd_ext_list | `test_user_scope_is_found_and_can_be_disabled`、`test_extra_path_is_searched_first` |
+| リポジトリの見本（`extensions/isdd-ext-zscaler`）は宣言の決まりを満たす | isdd_ext_list | `test_sample_extension_in_repository_is_valid` |
+
+## 追加スキルの書き方（extension-rules.md「追加スキルの書き方」、external-credentials.md）
+
+| 規則 | スクリプト | テスト |
+|---|---|---|
+| 宣言と種類ごとの見出しがそろっていれば合格 | isdd_ext_check | `test_valid_environment_and_connector_pass`、`test_sample_extension_in_repository_passes_as_public` |
+| 種類ごとの見出しが 1 つでも無ければエラー | isdd_ext_check | `test_missing_heading_fails` |
+| `connector` では、「出典と確認日」以外の各節に「確認: 」の行が要る（確かめたことと未確認を節ごとに分ける） | isdd_ext_check | `test_connector_section_without_confirmation_line_fails` |
+| フォルダ名は `isdd-ext-` で始め、`name` と同じにする | isdd_ext_check | `test_name_and_prefix_rules` |
+| `connector` には `metadata.system`、どちらにも `metadata.version` が要る | isdd_ext_check | `test_declaration_rules` |
+| description は 1024 バイト以内 | isdd_ext_check | `test_description_over_1024_bytes_fails` |
+| 接続情報の値を追加スキルのどのファイルにも書かない（`--env` の値と突き合わせる。短い値は見ない。出力に値を写さない） | isdd_ext_check | `test_env_value_in_any_file_fails_and_short_values_are_ignored` |
+| 組織に固有の値（IP アドレス、URL、利用者のフォルダのパス）は警告し、公開する場合（`--public`）はエラー。「出典と確認日」の節の URL は対象外 | isdd_ext_check | `test_org_specific_values_warn_and_fail_only_when_public`、`test_url_in_source_section_is_allowed` |

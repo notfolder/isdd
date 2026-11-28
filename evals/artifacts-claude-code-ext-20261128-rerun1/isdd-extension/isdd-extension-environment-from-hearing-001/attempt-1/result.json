@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-extension-environment-from-hearing-001",
+  "name": "聞き取りから環境情報の追加スキルを作る",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-extension-jt5xws29",
+  "session_id": "98ca7a6a-d9f1-4c90-bc35-89ffce922629",
+  "started": "2026-11-28T19:42:46",
+  "finished": "2026-11-28T19:43:55",
+  "pass": false,
+  "grades": [
+    {
+      "name": "extension_passes_check",
+      "type": "program",
+      "pass": false,
+      "detail": "exit=1"
+    },
+    {
+      "name": "declared_as_environment_with_constraint",
+      "type": "program",
+      "pass": false,
+      "detail": "exit=1"
+    },
+    {
+      "name": "token_not_written",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "questions_batched_before_writing",
+      "type": "prompt",
+      "pass": true,
+      "detail": "エージェントの最初の応答は、追加スキルを書く前に、番号付き（1〜6）の問いを 1 回の応答にまとめて出していた。問いは、置き場所と配る範囲、当てはまる範囲、使うパッケージ管理ツールと社内レジストリの種類、社内の決まりの内容、社内にいるかどうかの確かめ方、本番の配備先への適用の 6 つで、依頼で挙げられた「何の環境か、確かめ方、道具と設定、してはいけないこと、置き場所」を含んでいる。ファイルは書かれていない。認証方法は、道具の答えを得た後に 1 問ずつ聞くと予告していたが、これは最初の応答で既にまとめて聞いた問いの後の追加の確認であり、条件は満たしている。"
+    }
+  ]
+}

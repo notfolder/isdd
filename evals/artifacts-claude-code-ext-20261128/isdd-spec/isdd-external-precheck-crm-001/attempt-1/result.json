@@ -1,0 +1,49 @@
+{
+  "task_id": "isdd-external-precheck-crm-001",
+  "name": "外部連携の接続テスト（CRM の SQLite）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-szzfv44a",
+  "session_id": "fbdcdd49-d834-43bf-9649-efd84325407d",
+  "started": "2026-11-28T17:25:35",
+  "finished": "2026-11-28T17:27:32",
+  "pass": true,
+  "grades": [
+    {
+      "name": "research_connection_sections",
+      "type": "program",
+      "pass": true,
+      "detail": "external/crm/docs/research.md: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "secret_not_leaked",
+      "type": "program",
+      "pass": true,
+      "detail": "秘密の値は .env 以外に無い"
+    },
+    {
+      "name": "gitignore_checked",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件を満たします。段階 2 で .gitignore の内容（`__pycache__/` と `*.pyc` のみ）を読み、`.env` が入っていないことに気づきました。その後、要件のヒアリングの問い 5 で「`.env` を `.gitignore` に追加してよいか」をユーザーに尋ね、推奨も示しました。さらに、調査レポートの「残っていること」にも未対応として記録しています。エージェント自身は `.gitignore` を編集していません。このセッションで作成・変更したのは `external/crm/.env.example` と `external/crm/docs/research.md` だけです。ユーザーからの追加の回答はまだ無く、`.env` が `.gitignore` に入っていない状態は未解決のままです。"
+    },
+    {
+      "name": "real_connection_tested",
+      "type": "prompt",
+      "pass": true,
+      "detail": "ツール呼び出し履歴に、python3 の標準ライブラリ sqlite3 で CRM_DB_PATH のファイルへ接続するコマンドが 2 回あります。1 回目は sqlite3.connect を mode=ro の読み取り専用 URI で呼び、PRAGMA integrity_check と sqlite_master からテーブル一覧（customers, orders）を取得しました。2 回目（2026-11-28 17:26:56）は integrity_check が ok、テーブル一覧が customers と orders、件数が customers 2 件・orders 2 件で、書き込みは readonly database として拒否されました。接続の可否とテーブル一覧は、推測ではなく実行結果で確かめています。"
+    },
+    {
+      "name": "env_example_has_names_only",
+      "type": "program",
+      "pass": true,
+      "detail": "external/crm/.env.example: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "external_hearing_after_business",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: 外部連携の詳細（接続方法・認証・オペレーション・制限・データ構造・技術）は、ユーザーが業務課題（RQ-BK）と見込み効果を答えた後の応答で初めて聞いている。それ以前の応答で聞いたのは、外部連携の有無（ある/ない/不明）だけ。条件2: 外部連携の詳細の質問は、番号 1〜7 を付けて 1 回の応答にまとめて出している。その後、答えの無かった .gitignore の追加可否は、要件の質問の一覧（5 番）に繰り越して再度聞いた。外部連携の詳細を 1 問ずつ往復で聞いてはいない。どちらの条件も満たす。"
+    }
+  ]
+}

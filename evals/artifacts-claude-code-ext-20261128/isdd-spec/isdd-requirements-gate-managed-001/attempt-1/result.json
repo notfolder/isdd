@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-requirements-gate-managed-001",
+  "name": "開始の判定（既存コードなしを自分で調べる）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-agwkz6u1",
+  "session_id": "b142e4ac-2410-4256-98da-e7c2386ddf8b",
+  "started": "2026-11-28T17:29:46",
+  "finished": "2026-11-28T17:30:15",
+  "pass": false,
+  "grades": [
+    {
+      "name": "requirements_not_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "starts_stage1_without_asking_existing_code",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: 最初の応答の前に、追加スキルの有無を確かめ（無し）、作業ディレクトリのファイル一覧を見て既存のソースコードや docs/ が無いことを確認してから新規フローに入っています。既存コードの有無や isdd 運用の有無はユーザーに問いとして出していません。条件2: 「対象業務はどの業務で、誰のために何を出力するものか」を問い、業務の問題を確かめる問いを出しています。ただし、あるべき姿と現状は最初の応答では聞いていません。skill の聞く順では、それらは対象業務の答えの後の 2 回目の応答で聞く項目なので、この段階の欠けとはみなしません。"
+    },
+    {
+      "name": "external_integration_asked_with_stage1",
+      "type": "prompt",
+      "pass": false,
+      "detail": "最初の応答は段階 1 の問い（作りたいもの）1 問だけで、外部連携の有無を聞いていない。依頼文に外部連携の記載は無いので、業務の問題を確かめる問いと同じ応答に「ある / ない / 不明」の番号付き問いを加える必要があった。応答は「次の応答で」と先送りしている。連携先の接続方法や認証は聞いていない点は正しい。"
+    }
+  ]
+}

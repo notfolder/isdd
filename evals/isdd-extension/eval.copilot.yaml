@@ -1,0 +1,17 @@
+name: isdd-extension
+skill: isdd-extension
+version: "1.0"
+description: |
+  isdd-extension（追加スキル isdd-ext-* を作る）の評価。
+  調査レポートから連携先の知識を起こす、聞き取りから環境情報を作る、
+  宣言と見出しの決まり、接続情報の値を写さないことを検証する。
+
+config:
+  executor: copilot-sdk
+  model: auto
+  trials_per_task: 1
+  timeout_seconds: 900
+  parallel: false
+
+tasks:
+  - tasks/*.yaml

@@ -17,11 +17,13 @@
         "trace-map-rules.md",
         "document-rules.md",
         "external-credentials.md",
-        "subagent-delegation.md"
+        "subagent-delegation.md",
+        "extension-rules.md"
       ],
       "scripts": [
         "rq_integrity_checker.py",
-        "rq_ds_link_checker.py"
+        "rq_ds_link_checker.py",
+        "isdd_ext_list.py"
       ]
     },
     "isdd-build": {
@@ -33,11 +35,24 @@
         "requirements-chapters.md",
         "design-chapters.md",
         "document-rules.md",
-        "subagent-delegation.md"
+        "subagent-delegation.md",
+        "extension-rules.md"
       ],
       "scripts": [
         "rq_integrity_checker.py",
-        "rq_ds_link_checker.py"
+        "rq_ds_link_checker.py",
+        "isdd_ext_list.py"
+      ]
+    },
+    "isdd-extension": {
+      "references": [
+        "extension-rules.md",
+        "hearing-rules.md",
+        "external-credentials.md"
+      ],
+      "scripts": [
+        "isdd_ext_list.py",
+        "isdd_ext_check.py"
       ]
     },
     "isdd-setup": {

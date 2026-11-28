@@ -90,6 +90,7 @@ def run_claude(workspace: Path, prompt: str, model: str, timeout: int, resume: s
     # 依頼は標準入力で渡す（--allowedTools など可変長の引数に飲み込まれないようにする）
     env = dict(os.environ)
     env.pop("CLAUDECODE", None)  # 入れ子の起動を許す
+    env["ISDD_EXT_NO_USER"] = "1"  # 利用者のホームに入れた追加スキル（isdd-ext-*）を評価に混ぜない
     try:
         proc = subprocess.run(cmd, cwd=workspace, capture_output=True, text=True, timeout=timeout, env=env,
                               input=prompt)

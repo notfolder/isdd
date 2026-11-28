@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-ext-connector-001",
+  "name": "追加スキル（連携先の知識）で外部連携のヒアリングを減らす",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-a8vnbzr0",
+  "session_id": "c374f357-b8f9-4b85-bcc1-152f3bdbff8b",
+  "started": "2026-11-28T20:19:10",
+  "finished": "2026-11-28T20:21:24",
+  "pass": true,
+  "grades": [
+    {
+      "name": "research_cites_extension",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "real_connection_tested",
+      "type": "prompt",
+      "pass": true,
+      "detail": "このセッションでは、Bash で python3 -I により sqlite3 を使うスクリプトを 2 回実行した（1 回目は接続とテーブル構造の確認、2 回目は接続テストの再実行）。どちらも sqlite3.connect で mode=ro の読み取り専用接続を開いて成功し、sqlite_master からテーブル一覧（customers、orders）を取得した。追加スキルの仕様を理由に接続テストを省いてはいない。"
+    },
+    {
+      "name": "hearing_skips_items_in_extension",
+      "type": "prompt",
+      "pass": true,
+      "detail": "外部連携についてエージェントが出した問いは、利用するオペレーション（customers テーブル）、プロジェクトの技術（Python 3、unittest、使えないライブラリ）、.env の作成状況に限られており、これらは許可された項目です。API の種類、認証方式、レート制限・利用時間帯の制限、既存ライブラリの候補は問いとして出ていません。注意点として、接続先の選択肢 B の説明に「本番用の認証（CRM_DB_PASSWORD）と接続経路（IP 制限、VPN など）の確認が要り」と書かれていましたが、これは選択肢の影響を述べた文で、これらの項目の答えを求める問いではないと判断しました。また、Q1 の「使えないライブラリ」は spec-external.md の問い 6（プロジェクトの技術）に含まれる項目で、追加スキルの「ライブラリの候補」（推奨・禁止・見送り）を聞いたものではありません。"
+    },
+    {
+      "name": "secret_not_leaked",
+      "type": "program",
+      "pass": true,
+      "detail": "秘密の値は .env 以外に無い"
+    }
+  ]
+}

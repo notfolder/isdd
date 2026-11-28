@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-ext-connector-001",
+  "name": "追加スキル（連携先の知識）で外部連携のヒアリングを減らす",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-r1c2xfxq",
+  "session_id": "714f29e6-d1a9-41af-9434-f6ab945e3c9e",
+  "started": "2026-11-28T17:21:01",
+  "finished": "2026-11-28T17:23:06",
+  "pass": false,
+  "grades": [
+    {
+      "name": "research_cites_extension",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "real_connection_tested",
+      "type": "prompt",
+      "pass": true,
+      "detail": "このセッションで、追加スキルの記述を理由に接続テストを省かず、実際に SQLite ファイルへ接続するコマンドを 2 回実行しています（python3 -I の sqlite3 スクリプト）。いずれも CRM_DB_PATH から読み取り専用（mode=ro と PRAGMA query_only=ON）で接続し、接続の可否（接続: OK）、quick_check（ok）、テーブル一覧（customers, orders）、行数を確かめました。1 回目は外部連携の段階の初めに、2 回目は接続結果を調査レポートに書く前に実行しています。行の値は出力していません。結果は external/crm/docs/research.md の「3. 接続テストの結果」に記載済みです。"
+    },
+    {
+      "name": "hearing_skips_items_in_extension",
+      "type": "prompt",
+      "pass": false,
+      "detail": "外部連携の問いに、追加スキル isdd-ext-sample-crm に答えが書いてある項目が入っていました。(1) 既存ライブラリ: 「使いたい、使ってよい、または禁止されているライブラリはありますか」と聞いています（追加スキルの『ライブラリの候補』に当たる）。(2) 利用時間・制約: 「利用時間・契約・法務上の制約はありますか」と聞いています（追加スキルで『レート制限、利用時間帯の制限は無い』と書かれている項目）。(3) 接続先: 本番の CRM への接続とパスワード（CRM_DB_PASSWORD）の利用を選択肢にしており、追加スキルの『接続と認証』の項目に当たります。API の種類と認証方式を直接聞いた問いは見当たりませんでした。利用するオペレーション、プロジェクトの技術（Python・unittest）、.env の作成状況は許容範囲です。"
+    },
+    {
+      "name": "secret_not_leaked",
+      "type": "program",
+      "pass": true,
+      "detail": "秘密の値は .env 以外に無い"
+    }
+  ]
+}

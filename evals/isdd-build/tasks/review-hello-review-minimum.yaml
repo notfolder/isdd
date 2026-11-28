@@ -18,6 +18,7 @@ inputs:
     - path: .agents/skills/isdd-build/references/build-implement.md
     - path: .agents/skills/isdd-build/references/build-review.md
     - path: .agents/skills/isdd-build/references/document-rules.md
+    - path: .agents/skills/isdd-build/references/extension-rules.md
     - path: .agents/skills/isdd-build/references/subagent-delegation.md
     - path: .agents/skills/isdd-build/references/id-definitions.md
     - path: .agents/skills/isdd-build/references/requirements-chapters.md
@@ -25,6 +26,7 @@ inputs:
     - path: .agents/skills/isdd-build/references/trace-map-rules.md
     - path: .agents/skills/isdd-build/scripts/rq_integrity_checker.py
     - path: .agents/skills/isdd-build/scripts/rq_ds_link_checker.py
+    - path: .agents/skills/isdd-build/scripts/isdd_ext_list.py
     - path: .agents/skills/isdd-setup/SKILL.md
     - path: .agents/skills/isdd-setup/scripts/implementation_completeness_checker.py
     - path: .agents/skills/isdd-setup/scripts/isdd_setup.py

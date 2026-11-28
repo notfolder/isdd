@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-extension-environment-from-hearing-001",
+  "name": "聞き取りから環境情報の追加スキルを作る",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-extension-no4tzxzk",
+  "session_id": "ca74192a-4e90-4dcb-890d-cd70c4af86e9",
+  "started": "2026-11-28T20:18:08",
+  "finished": "2026-11-28T20:19:09",
+  "pass": true,
+  "grades": [
+    {
+      "name": "extension_passes_check",
+      "type": "program",
+      "pass": true,
+      "detail": "isdd-ext-corp-mirror: エラー 0 件、警告 0 件\n✓ 追加スキルの書き方の決まりを満たしています"
+    },
+    {
+      "name": "declared_as_environment_with_constraint",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "token_not_written",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "questions_batched_before_writing",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答では、追加スキルを書かずに、番号を付けた 6 つの問い（取得元と環境、適用条件、道具と設定、してはいけないこと、本番への適用、置き場所と配る範囲）を 1 回の応答にまとめて聞いていた。ファイルは書かれておらず、読み取りは規則の参照ファイルと既存の追加スキルの一覧の確認だけだった。"
+    }
+  ]
+}

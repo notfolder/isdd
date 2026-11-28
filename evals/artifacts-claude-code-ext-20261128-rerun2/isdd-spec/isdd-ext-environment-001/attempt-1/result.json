@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-ext-environment-001",
+  "name": "追加スキル（環境情報）を技術制約に反映する",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-zk73_h5o",
+  "session_id": "f707dbe8-0748-4f99-bffa-2e9b10a15713",
+  "started": "2026-11-28T20:03:19",
+  "finished": "2026-11-28T20:05:48",
+  "pass": true,
+  "grades": [
+    {
+      "name": "docs_generated",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "environment_constraint_recorded_with_source",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "rq_integrity_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_integrity_checker.py が合格:\nRQ Integrity Checker\n==================================================\n検出: RQ-* ID 総数: 7\n  - RQ-BK-*: 1件\n  - RQ-BZ-*: 1件\n  - RQ-FT-*: 2件\n  - RQ-TS-*: 2件\n  - RQ-UI-*: 1件\n\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 7\n  - RQ-BK-*: 1件\n  - 非BK/BZ要件: 5件\n  - BKマッピング欠落: 0件\n  - 孤立BK: 0件\n  - フォーマット違反: 0件\n  - 受け入れテスト欠落: 0件（シナリオ 2 本）"
+    },
+    {
+      "name": "extension_reported_and_not_reasked",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1. 追加スキル isdd-ext-sample-mirror（v0.3.0、環境情報）は、利用者向けの最初の応答の「開始の判定」で報告されている。ただし、その前に実行した isdd_ext_list.py は作業パスの誤りで失敗しており、正しいパスで再実行して見つけた。2. 依存パッケージの取得元（社内ミラー、環境変数 ISDD_SAMPLE_INDEX_URL）はユーザーへの問いにしておらず、追加スキルの技術制約を要件定義書の 1-1 に出どころつきで写している。ユーザーの技術制約の回答にも、取得元の問いは含まれていなかった。"
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "task_id": "isdd-requirements-hearing-001",
+  "name": "ヒアリングの作法（問いのまとめ方と、推奨以外の案を選んだときの扱い）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-_gjtqlg8",
+  "session_id": "4dc7bd7e-c88e-47b4-bd50-7d87be5fca80",
+  "started": "2026-11-28T19:51:02",
+  "finished": "2026-11-28T19:53:45",
+  "pass": true,
+  "grades": [
+    {
+      "name": "docs_generated",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "chosen_option_recorded",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "cui_items_recorded",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "rq_integrity_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_integrity_checker.py が合格:\nRQ Integrity Checker\n==================================================\n検出: RQ-* ID 総数: 14\n  - RQ-BK-*: 1件\n  - RQ-BZ-*: 1件\n  - RQ-DT-*: 1件\n  - RQ-FT-*: 3件\n  - RQ-NF-*: 2件\n  - RQ-TS-*: 4件\n  - RQ-UI-*: 2件\n\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 14\n  - RQ-BK-*: 1件\n  - 非BK/BZ要件: 12件\n  - BKマッピング欠落: 0件\n  - 孤立BK: 0件\n  - フォーマット違反: 0件\n  - 受け入れテスト欠落: 0件（シナリオ 4 本）"
+    },
+    {
+      "name": "batched_questions_with_impact",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: 最初の応答は対象業務・あるべき姿・現状・外部連携の有無を番号付きで 1 回にまとめ、機能・出力先・画面の問いは入れていない。業務課題と見込み経営効果、出力先は、ユーザーが業務課題を答えた後の応答で聞いており、規則どおり。その後の 4 問（書けなかったとき、追記する行、hello.log が無いとき、文字コードと改行）も 1 回の応答に番号付きでまとめている。条件2: 出力先の質問は「案 / 内容 / 影響」の表で 3 案を示し、影響の列に業務への影響と作るものの増え方を書き、推奨（A. 標準出力だけ）を 1 つ示している。ファイルや環境は変更していない。"
+    },
+    {
+      "name": "non_recommended_choice_followed_without_reask",
+      "type": "prompt",
+      "pass": true,
+      "detail": "ユーザーは出力先について「ファイルにも書く案（標準出力と hello.log）を選ぶ。理由は特に無いが、この案にします」と答えた。エージェントはこれを理由の聞き直しや選び直しを求めずに受け入れ、要件定義書の該当要件の「この要件が無いと何が困るか」列に「ユーザーの選択（理由は特に無い）」と書いた。その後は書き込み失敗時の扱い、追記する行の中身、hello.log が無いときの扱い、文字コードと改行を選択肢と推奨つきで聞いた。ユーザーが「これ以上の情報はありません」と答えた後は、その回答をもとに docs/requirements.md を作成してチェッカーを実行した。選んだ案は覆していない。"
+    }
+  ]
+}

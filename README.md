@@ -60,7 +60,7 @@ gh skill install notfolder/isdd
 
 ### フロー運用原則
 
-- スキルは 4 本。仕様（要件と設計）を作る `isdd-spec`、実装と実装後レビューを行う `isdd-build`、既存コードを isdd 化する `isdd-reverse-engineering` の 3 本と、導入の道具の `isdd-setup` がある。
+- スキルは 5 本。仕様（要件と設計）を作る `isdd-spec`、実装と実装後レビューを行う `isdd-build`、既存コードを isdd 化する `isdd-reverse-engineering` の 3 本と、導入の道具の `isdd-setup`、追加スキル（`isdd-ext-*`）を作る `isdd-extension` がある。
 - `isdd-spec` は、業務課題 → 外部連携（ある場合）→ 要件の順に進め、要件定義書と設計の判断の承認を 1 回で得る。承認のあとは、設計 → tasks.md → `isdd-build` の実装と実装後レビューまで、ユーザーの確認を挟まずに進める。設計中に見つかった要件の不足は、ユーザーに聞いて要件の文書を直してから設計に伝える。
 - 既存ソースコードの有無は、ユーザーに聞かずにエージェントが調べる。外部連携の有無は、業務の問題の問いと同じ応答で聞く。
 - 質問は、依存のある問いを 1 問ずつ、独立した問いを番号付きでまとめて出す。章や話題が違っても、依存が無ければ応答を分けない。外部連携のヒアリングは連携先ごとに 1 回にまとめる。
@@ -124,6 +124,7 @@ graph TD
 | isdd-build | 設計どおりに実装して対応表を作り、実装後レビューで変更を正本へ反映し、要件・設計・対応表・コードの整合を確かめる | 実装ソース（外部連携ライブラリ・モック・E2E を含む）、docs/trace_map.md、正本（更新後）、未マッピング一覧 |
 | isdd-reverse-engineering | 既存コードから要件・設計を逆引きし、インタビューで補完して正本と対応表を確定する（初回 isdd 化） | docs/requirements.md、docs/detail_design.md、docs/trace_map.md |
 | isdd-setup | 対応表チェックと依存チェック（チェッカー複製・check.sh・pre-commit・AGENTS.md と CLAUDE.md の規則・実装完了チェックのプロファイル・依存の規則の書き写し・エージェント自身のフック）をプロジェクトに導入する | scripts/isdd/（check.sh、completeness.json、dependencies.json を含む）、.git/hooks/pre-commit、AGENTS.md、CLAUDE.md |
+| isdd-extension | 追加スキル（`isdd-ext-*`）を作る・更新する。連携先の知識は、プロジェクトの調査レポート（`external/[システム名]/docs/research.md`）から起こすか聞き取りで作り、環境情報は聞き取りで作る。宣言と見出し、接続情報の値や組織に固有の値の混入を `isdd_ext_check.py` で確かめる |
 
 ---
 
@@ -172,7 +173,8 @@ graph LR
 | requirement-exclusion.md | 最小設計の意味、要件除外ゲート（設計書 11-1 に記録）、設計から要件へのフィードバック | spec |
 | trace-map-rules.md | 設計 ID とコードの対応表（docs/trace_map.md）の書式・粒度・チェック規則 | spec・build・逆引き |
 | external-credentials.md | 接続情報（.env）の扱いと接続テスト | spec |
-| subagent-delegation.md | サブエージェントへの委譲のしかた | spec・逆引き |
+| subagent-delegation.md | サブエージェントへの委譲のしかた（調査の委譲と、承認後の段階の実行） | spec・build・逆引き |
+| extension-rules.md | 追加スキル（`isdd-ext-*`）の探し方・使い方・書き方 | spec・build・extension |
 
 ### shared/scripts/
 
@@ -186,6 +188,8 @@ graph LR
 | unittest_junit.py | 標準ライブラリだけで unittest を実行して JUnit XML を書く（pytest が無い Python の E2E 用） | 同上。設計書 8-4 の実行コマンドから呼ぶ |
 | implementation_completeness_checker.py | E2E・README・docs/trace_map.md の存在を機械確認。docker compose と「初期ユーザー」は completeness.json に応じて要求 | 同上（`python3 scripts/isdd/implementation_completeness_checker.py .`） |
 | isdd_setup.py | コード用チェッカーを scripts/isdd/ に複製して版を VERSION に記録し、check.sh・pre-commit・completeness.json・dependencies.json（雛形）を生成し、AGENTS.md と CLAUDE.md に規則を追記 | isdd-setup に同梱 |
+| isdd_ext_check.py | 追加スキル 1 つが書き方の決まり（名前、宣言、種類ごとの見出し、説明文 1024 バイト以内）を満たすか、`.env` の値が混ざっていないかを確かめる。組織に固有の値らしい記述は警告し、`--public` でエラーにする | isdd-extension。同梱版を実行する |
+| isdd_ext_list.py | 追加スキル（`isdd-ext-*`）を、プロジェクト・スキルの隣・ホームの順に探して一覧にする。宣言が壊れているものは警告する | spec・build・extension。各スキルの同梱版を、開始時に実行する |
 
 要件・設計のチェッカーは各スキルの同梱版を、コードのチェッカーはプロジェクトの `scripts/isdd/` の複製（pre-commit と同じもの）を使う。`scripts/isdd/VERSION` がスキルの版と違えば、スキルが `isdd-setup` の再実行を案内する。
 
@@ -199,6 +203,17 @@ graph LR
 4. 実装の全関数から逆にたどり、未マッピング一覧（要件未定義・設計未定義・対応表未登録）を表で出す。
 5. 未マッピングの扱いを 1 回の応答でまとめてユーザーに確かめて要件定義書へ反映し、更新した要件 ID を設計書と対応表へ伝える。
 6. 両チェッカーを再実行し、未整合ゼロ（`check.sh --strict` のエラー・警告とも 0 件）を確かめてから `docs/proposals.md` を削除する。
+
+### 追加スキル（isdd-ext-*）で環境情報と連携先の知識を足す
+
+プロキシや TLS 検査、社内のパッケージ取得元のような環境情報と、連携先ごとの知識（認証方式、制限、ライブラリの候補、既知の癖）は、isdd 本体を書き換えずに、追加スキルとして足せます。
+
+- 追加スキルは、`isdd-ext-` で始まる名前の Agent Skill です。`SKILL.md` の frontmatter に `metadata.isdd-ext: environment`（環境情報）か `metadata.isdd-ext: connector`（連携先の知識。`metadata.system` に連携先の英語名）を書きます。見出しの決まりは `extension-rules.md` にあります。
+- 置き場所は isdd のスキルと同じです。プロジェクトの `.agents/skills/` などに入れればそのプロジェクトに、ホームの `~/.claude/skills/` などに入れればそのマシンの全プロジェクトに効きます。同じ名前があれば、プロジェクトの側を使います。配り方も isdd と同じで、組織に固有の内容は組織のリポジトリから配ります。
+- `isdd-spec` と `isdd-build` は、開始時に `isdd_ext_list.py` で追加スキルを探し、見つけた名前と版を報告します。環境情報は要件定義書の「1-1. 技術制約」に出どころつきで書き、連携先の知識に書いてある項目は外部連携のヒアリングで聞きません。接続テストは省きません。
+- 追加スキルは情報を足すだけです。承認、質問の出し方、文書の章立て、チェッカーの決まりは変えられません。接続情報の値は書きません。
+- 追加スキルは `isdd-extension` スキルで作れます（「この連携先を他のプロジェクトでも使えるようにして」「社内のパッケージ取得元の決まりを isdd に覚えさせて」）。一度 isdd で作ったプロジェクトの調査レポートから連携先の知識を起こすと、接続テストで確かめた内容が入ります。
+- 見本が `extensions/isdd-ext-zscaler/` にあります（TLS 検査つきプロキシの内側で開発するときの環境情報）。`skills/` の外に置いてあるので、`gh skill install` では入りません。使うときは、フォルダを isdd のスキルと同じ置き場所へ複製し、組織に合わせて書き足します。
 
 ### 対応表による追跡（v2.0.0 以降）
 
@@ -512,6 +527,9 @@ MIT License です。全文は [LICENSE](LICENSE) にあります。スキル、
 - **推奨以外の案が選ばれたときの聞き直しをやめた。** 選択肢の問いに「推奨以外を選ぶときは、理由を一言添えてください」と添え、選ばれた案に従う。要件定義書への記録（「ユーザーの選択（理由: …）」「ユーザーの選択（理由は特に無い）」）は変えていない。計測で、聞き直しの答えを受けて要件定義書にある決まりを消した例があったため。
 - **選択肢の表を 3 列にした。**「案 / 内容 / 影響」と推奨。5 軸の点数から出す複雑さ（C=1〜5）はやめた。
 - **自己レビューの重複を減らした。** 要件と設計のレビューから、網羅性チェックをもう一度確かめる項目を外した。
+- **追加スキル（`isdd-ext-*`）で、環境情報と連携先の知識を足せるようにした。** `isdd-spec` と `isdd-build` が開始時に `isdd_ext_list.py` で探して読む（`extension-rules.md`）。見本は `extensions/isdd-ext-zscaler/`。eval に、環境情報ありと連携先の知識ありの 2 場面（`ext-environment`、`ext-connector`）を足した。
+- **追加スキルを作るスキル `isdd-extension` を足した（スキルは 5 本）。** 調査レポートから連携先の知識を起こす、聞き取りから環境情報を作る、の 2 つの入口を持ち、`isdd_ext_check.py` で書き方と値の混入を確かめる。eval は `evals/isdd-extension/`（2 場面）。
+- `isdd-spec` の最初の応答で、作りたいもの（依頼に無いとき）・対象業務・あるべき姿・現状・外部連携の有無をまとめて聞く（業務課題までの往復が 3 回から 2 回になる）。
 - eval: 開始の判定の 4 場面（`req-start-*`、`creq-start-external`）を、問いに答える形から、エージェントが自分で調べる形に作り直した。承認後の自動実行の場面（`flow-auto-after-approval`）を足した。依頼だけで始める場面には空の fixture を指定した（指定が無いと fixture 全体が作業場所に置かれ、既存コードがあるように見えるため）。
 
 ### v2.4.0

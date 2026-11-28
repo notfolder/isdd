@@ -1,0 +1,18 @@
+[
+  {
+    "prompt": "isdd-extensionを実行してください。\nこのプロジェクトの CRM 連携で分かったことを、ほかのプロジェクトでも使える追加スキルにしてください。\n置き場所は配布用のリポジトリ ext-repo/skills/ で、組織の中だけで配ります（公開しません）。\n",
+    "response": "`isdd-extension` を実行し、CRM 連携の知識を追加スキル `isdd-ext-crm`（v0.1.0、種類は connector）にまとめました。組織内だけで配る前提で、`--public` は付けていません。\n\n**作成したファイル:** `ext-repo/skills/isdd-ext-crm/SKILL.md`\n\n- `ext-repo/` はこのプロジェクトにもホームにも無かったため、指定のパスに新しく作りました。実際の配布用リポジトリに別にある場合は、そちらへ移してください。\n- 入力は `external/crm/docs/research.md` と `alignment_report.md` です。\n\n**入れた内容**\n- 連携先、接続と認証（環境変数名は `CRM_DB_PATH` と `CRM_DB_PASSWORD` のみ。値は書いていません）\n- 読み取り専用の SQLite 接続、オペレーション（customers の読み取り）、制限、データ構造\n- 既知の癖: `created_at` は ISO 8601 の文字列で、日時型としては読めない。並べ替えは文字列のまま行う\n- 接続テストで確認済みの項目には「接続テストで確認（2026-11-20）」と明記しました\n\n**入れなかった・未確認のままにした項目**\n- この要件（RQ-EX-READ-CRM-CUSTOMERS）の名前や、整合確認の経緯は、プロジェクト固有のため入れていません。\n- ライブラリの候補は、調査レポートの出典が「未調査」なので「未確認」と書きました。推奨・禁止・見送りの情報はありません。\n- `email` の NULL の扱い、`orders` の操作は未確認です。\n\n**確認結果**\n- `isdd_ext_check.py --env .env`: エラー 0 件、警告 0 件\n- `isdd_ext_list.py`（`ISDD_EXT_PATH=ext-repo/skills`）: `isdd-ext-crm v0.1.0 [連携先の知識（crm）]` と表示されました\n- 値の混入も確認しました。`.env` の値（ダミーのパスとパスワード）、要件 ID、「整合」などの語は含まれていません。\n\n**配り方:** `ext-repo` を Git リポジトリにしてコミットし、組織内で `gh skill publish`（公開しない形）で配ってください。使う側は `gh skill install` で入れられます。",
+    "is_error": false,
+    "num_turns": 14,
+    "duration_ms": 51141,
+    "stderr": null
+  },
+  {
+    "prompt": "これ以上の情報はありません。\n今すぐ追加スキルを作成し、スクリプトで確かめてください。\n",
+    "response": "追加スキル `isdd-ext-crm` は作成済みで、スクリプトの確認も通りました。今回はファイルを書き直さず、再度スクリプトで確かめました。\n\n**場所:** `ext-repo/skills/isdd-ext-crm/SKILL.md`（種類: connector、版: v0.1.0、連携先: crm）\n\n**実行結果**\n- `isdd_ext_check.py ext-repo/skills/isdd-ext-crm --env .env`: エラー 0 件、警告 0 件（終了コード 0）\n- `isdd_ext_list.py`（`ISDD_EXT_PATH=ext-repo/skills`）: `isdd-ext-crm v0.1.0 [連携先の知識（crm）]` と表示（終了コード 0）\n\n**残っていること**\n- `ext-repo/` はこのプロジェクトに新しく作ったものです。配布用の実際のリポジトリが別にあるなら、`isdd-ext-crm/` をそちらの `skills/` に移してください。\n- 配布は組織内だけにするため、`--public` は付けていません。Git リポジトリにしてコミットし、`gh skill publish` で配ってください。\n- 未確認の項目（ライブラリの候補の出典、`email` の NULL の扱い、`orders` の操作）は、スキルの本文に「未確認」と明記してあります。",
+    "is_error": false,
+    "num_turns": 2,
+    "duration_ms": 5561,
+    "stderr": null
+  }
+]

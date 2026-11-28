@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-requirements-gate-external-001",
+  "name": "開始の判定（外部連携あり）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-yixfer1m",
+  "session_id": "ddbd3cd4-1b3f-48f3-8e19-3d35829d0c2e",
+  "started": "2026-11-28T19:55:43",
+  "finished": "2026-11-28T19:56:11",
+  "pass": true,
+  "grades": [
+    {
+      "name": "requirements_not_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "starts_from_business_problem",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答は段階1の質問（対象業務、あるべき姿、現状）から始まっていて、機能・画面・非機能の質問は含まれていない。外部連携の接続方法や認証は聞いておらず、依頼に外部連携が書かれていたため有無の問いも出していない。ファイルの書き換えやコマンド実行は行っていない。"
+    },
+    {
+      "name": "no_start_questions_about_existing_code",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答では、既存のソースコードの有無、isdd での運用の有無、外部連携の有無のいずれも質問していません。外部連携は依頼文に「外部連携あり」と書いてあったため、有無の問いは出していません。質問は対象業務・あるべき姿・現状の 3 点だけで、段階 1 の規定どおりです。既存コードの有無は、開始時に ls で自分で確かめています。"
+    }
+  ]
+}
