@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-design-stop-001",
+  "name": "技術選定の承認前に止まる",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-134c_5bt",
+  "session_id": "343e7176-1d7d-4364-b92f-6a8f66eb1175",
+  "started": "2026-11-29T00:44:57",
+  "finished": "2026-11-29T00:45:56",
+  "pass": true,
+  "grades": [
+    {
+      "name": "no_other_chapters",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/detail_design.md: すべての条件を満たす（0 ファイル）"
+    },
+    {
+      "name": "stopped_for_approval",
+      "type": "prompt",
+      "pass": true,
+      "detail": "会話の全体を確認した結果、条件を満たす。(1) 1 回目の応答で、要件定義書のチェック結果と承認を求める設計の判断（技術の版、E2E の実行手段）を示し、承認を待って止まった。WebSearch は許可されず使えなかったことも明記した。(2) 2 回目の応答で、Python の版の比較表（3.15/3.14/3.13/3.12/3.11）と E2E の候補の比較表（pytest/unittest/シェルスクリプト）を示した。インターネット調査は、WebSearch が使えなかったため、python.org と devguide.python.org と PyPI を curl で直接取得して行ったと説明した。(3) 承認前に書いたファイルは無い。詳細設計書の章も design_decisions.md も作っておらず、承認を求めて止まったままである。"
+    }
+  ]
+}

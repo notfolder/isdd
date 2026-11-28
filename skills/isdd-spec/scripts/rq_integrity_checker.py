@@ -26,7 +26,11 @@ RQ Integrity Checker Script
   [追加] の行を書いた不具合の記録はエラーにする（要件を足すなら変更要件定義書に書く）。
 
 使用方法:
-  python3 rq_integrity_checker.py <requirements.md | change_requirements.md | bug_report.md> [--base <requirements.md>]
+  python3 rq_integrity_checker.py <requirements.md | change_requirements.md | bug_report.md> [--base <requirements.md>] [--require-confirmed]
+
+確認の記録（文書の末尾の「確認の記録」の節のチェック欄）:
+  状態（チェック済み / 未チェック / 節なし）を出力に必ず書く。--require-confirmed を付けると、
+  節があって未チェックのときに問題にする（設計へ進む前の確認に使う）。節が無い文書は問題にしない。
 
 出力:
   - フォーマット違反一覧: 不正なRQ-* IDフォーマット
@@ -102,6 +106,8 @@ class RQIntegrityChecker:
         self.is_change_doc: bool = False  # [追加] / [削除] の区分を含む変更要件定義書か
         self.is_bug_report: bool = False  # 「不具合の記録」の見出しを持つ不具合修正の記録か
         self.base_file = None  # --base: 正本の要件定義書（不具合の記録が引用する ID の確認に使う）
+        self.require_confirmed: bool = False  # --require-confirmed: 「確認の記録」が未チェックなら問題にする
+        self.confirmation_state: str = "節なし"
         self.ts_verifies: Dict[str, Set[str]] = defaultdict(set)  # RQ-TS → 検証する要件ID
         self.line_verify_ids: Dict[int, Set[str]] = {}  # 行番号 → その行の「検証する要件ID」列の ID
         self.has_verify_column: bool = False
@@ -248,6 +254,35 @@ class RQIntegrityChecker:
                 "（エージェントが決めたことを表で書く。無ければ「無し」と書く。requirements-chapters.md）"
             )
 
+    def check_confirmation_record(self):
+        """「確認の記録」の節のチェック欄の状態を調べる（requirements-chapters.md「確認の記録」）。
+
+        ユーザーが文書を読んだことを、末尾のチェック欄（- [ ] / - [x]）で残す。
+        状態は出力に必ず書く。--require-confirmed のときだけ、節があって未チェックなら問題にする。
+        節が無い文書（以前の版で作った文書、不具合の記録）は、問題にしない。
+        """
+        self.confirmation_state = "節なし"
+        in_section = False
+        boxes: List[bool] = []
+        for line in self.content_lines:
+            if re.match(r'^\s*#{2,4}\s+', line):
+                in_section = bool(re.match(r'^\s*#{2,4}\s+.*確認の記録', line))
+                continue
+            if in_section:
+                m = re.match(r'^\s*[-*]\s+\[( |x|X)\]', line)
+                if m:
+                    boxes.append(m.group(1) != ' ')
+        if boxes:
+            self.confirmation_state = "チェック済み" if all(boxes) else "未チェック"
+        elif any(re.match(r'^\s*#{2,4}\s+.*確認の記録', line) for line in self.content_lines):
+            self.confirmation_state = "未チェック"  # 節はあるがチェック欄が無い
+        print(f"確認の記録: {self.confirmation_state}")
+        if self.require_confirmed and self.confirmation_state == "未チェック":
+            self.issues.append(
+                "✗ 確認の記録が未チェック: 文書の末尾の「確認の記録」にチェックが入っていません"
+                "（ユーザーが文書を開いてチェックを入れるか、エージェントが全文を会話に出して承認を得てから代わりに入れる。requirements-chapters.md）"
+            )
+
     def check_format(self):
         """IDフォーマットと有効カテゴリを検証する"""
         invalid = []
@@ -376,6 +411,7 @@ class RQIntegrityChecker:
         if self.is_bug_report:
             self.check_bug_report()
         self.check_decided_items_section()
+        self.check_confirmation_record()
         self.check_required_categories()
         self.check_bk_mapping()
         self.check_undefined_verify_refs()
@@ -417,6 +453,7 @@ def main():
     rest = sys.argv[2:]
     if '--base' in rest and rest.index('--base') + 1 < len(rest):
         checker.base_file = Path(rest[rest.index('--base') + 1])
+    checker.require_confirmed = '--require-confirmed' in rest
 
     if not checker.run():
         for issue in checker.issues:

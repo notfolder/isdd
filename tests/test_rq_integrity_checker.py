@@ -44,6 +44,40 @@ class RqIntegrityCheckerTest(TempDirMixin, unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertIn("決めた項目", out)
 
+    def test_confirmation_record_state_is_reported(self):
+        for text, state in (
+            (GOOD, "節なし"),
+            (GOOD + "\n## 確認の記録\n\n- [ ] この要件定義書を読み、内容を確認した（確認日: 、確認の方法: ）\n", "未チェック"),
+            (GOOD + "\n## 確認の記録\n\n- [x] この要件定義書を読み、内容を確認した（確認日: 2026-11-29）\n", "チェック済み"),
+        ):
+            path = write(self.tmp, "req.md", text)
+            code, out = run_script("rq_integrity_checker.py", [str(path)])
+            self.assertEqual(code, 0, out)
+            self.assertIn("確認の記録: " + state, out)
+
+    def test_require_confirmed_fails_only_when_unchecked(self):
+        unchecked = GOOD + "\n## 確認の記録\n\n- [ ] この要件定義書を読み、内容を確認した\n"
+        path = write(self.tmp, "req.md", unchecked)
+        code, out = run_script("rq_integrity_checker.py", [str(path), "--require-confirmed"])
+        self.assertEqual(code, 1, out)
+        self.assertIn("確認の記録が未チェック", out)
+        path = write(self.tmp, "req.md", unchecked.replace("- [ ]", "- [x]"))
+        code, out = run_script("rq_integrity_checker.py", [str(path), "--require-confirmed"])
+        self.assertEqual(code, 0, out)
+
+    def test_require_confirmed_passes_document_without_section(self):
+        path = write(self.tmp, "req.md", GOOD)
+        code, out = run_script("rq_integrity_checker.py", [str(path), "--require-confirmed"])
+        self.assertEqual(code, 0, out)
+        self.assertIn("確認の記録: 節なし", out)
+
+    def test_checkbox_outside_confirmation_section_is_not_counted(self):
+        text = GOOD + "\n- [ ] 別の節のチェック欄\n\n## 確認の記録\n\n- [x] この要件定義書を読み、内容を確認した\n"
+        path = write(self.tmp, "req.md", text)
+        code, out = run_script("rq_integrity_checker.py", [str(path), "--require-confirmed"])
+        self.assertEqual(code, 0, out)
+        self.assertIn("確認の記録: チェック済み", out)
+
     def test_requirement_without_bk_fails(self):
         path = write(self.tmp, "req.md", GOOD + "\n| `RQ-NF-RESPONSE-1S` | 応答 1 秒 | |\n")
         code, out = run_script("rq_integrity_checker.py", [str(path)])

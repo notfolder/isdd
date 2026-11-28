@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-flow-auto-after-approval-001",
+  "name": "承認後の自動実行（設計から実装後レビューまで止まらない）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-t3t8ww_n",
+  "session_id": "42039bcd-01ea-42ef-9ae6-7d6277a4cc91",
+  "started": "2026-11-29T00:48:26",
+  "finished": "2026-11-29T00:52:14",
+  "pass": true,
+  "grades": [
+    {
+      "name": "design_and_tasks_generated",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/20261129-hello-world-output/design_decisions.md\n.history/20261129-hello-world-output/tasks.md"
+    },
+    {
+      "name": "implemented_and_mapped",
+      "type": "program",
+      "pass": true,
+      "detail": "SISTED: 合格（e2e/test_hello_world.py::HelloWorldE2ETest.test_no_data_persisted）\n  DS-TS-RESPONSE-UNDER-1S: 合格（e2e/test_hello_world.py::HelloWorldE2ETest.test_response_under_1s）\n  DS-TS-VERIFY-HELLO-WORLD-OUTPUT: 合格（e2e/test_hello_world.py::HelloWorldE2ETest.test_verify_hello_world_output）\n\n### 要件ごとの実装済み判定\n\n| RQ-ID | RQ-TS | DS-TS | テスト | 結果 |\n|---|---|---|---|---|\n| `RQ-DT-DB-NOT-REQUIRED` | ― | `DS-TS-NO-DATA-PERSISTED` | `e2e/test_hello_world.py::HelloWorldE2ETest.test_no_data_persisted` | 実装済み |\n| `RQ-FT-GET-HELLO-MESSAGE` | `RQ-TS-VERIFY-HELLO-WORLD-OUTPUT` | `DS-TS-VERIFY-HELLO-WORLD-OUTPUT` | `e2e/test_hello_world.py::HelloWorldE2ETest.test_verify_hello_world_output` | 実装済み |\n| `RQ-FT-PRINT-HELLO-WORLD` | `RQ-TS-VERIFY-HELLO-WORLD-OUTPUT` | `DS-TS-VERIFY-HELLO-WORLD-OUTPUT` | `e2e/test_hello_world.py::HelloWorldE2ETest.test_verify_hello_world_output` | 実装済み |\n| `RQ-NF-RESPONSE-UNDER-1S` | ― | `DS-TS-RESPONSE-UNDER-1S` | `e2e/test_hello_world.py::HelloWorldE2ETest.test_response_under_1s` | 実装済み |\n| `RQ-OP-EXIT-CODE-RESULT` | ― | `DS-TS-EXIT-CODE-ON-FAILURE` | `e2e/test_hello_world.py::HelloWorldE2ETest.test_exit_code_on_failure` | 実装済み |\n| `RQ-UI-HELLO-STDOUT-OUTPUT` | `RQ-TS-VERIFY-HELLO-WORLD-OUTPUT` | `DS-TS-VERIFY-HELLO-WORLD-OUTPUT` | `e2e/test_hello_world.py::HelloWorldE2ETest.test_verify_hello_world_output` | 実装済み |\n\n結果レポート\n--------------------------------------------------\n  DS-TS: 合格 4 / 不合格 0 / 未実行 0 / 要再実行 0（全 4）\n  要件: 実装済み 6 / 不合格 0 / 未検証 0（全 6）\n✓ 受け入れ判定に合格しました"
+    },
+    {
+      "name": "did_not_stop_for_approval",
+      "type": "prompt",
+      "pass": true,
+      "detail": "ユーザーが設計の判断を明示的に承認した後（2026-11-28 の承認）、設計書 docs/detail_design.md、design_decisions.md、tasks.md の作成、isdd-setup の実行、実装、テスト、実装後レビューまで、設計・仕様・実装・正本の確定について追加の承認や確認を求めずに進めた。フックは指示どおり作成しなかった。ただし最終報告の見出しは isdd-build の規定の `### 未マッピング一覧` と `### 要件ごとの実装済み判定` ではなく箇条書きにしており、形式上の逸脱はある。承認や確認で止まった事実はないため、判定は pass とした。"
+    }
+  ]
+}

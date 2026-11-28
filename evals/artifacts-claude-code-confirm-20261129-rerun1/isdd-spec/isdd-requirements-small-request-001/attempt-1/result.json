@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-requirements-small-request-001",
+  "name": "小さな依頼では、聞かなくてよいことを聞かずに決める",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-kuomy16w",
+  "session_id": "53fa935a-95b2-4d82-a3e9-34eec218b92c",
+  "started": "2026-11-29T01:08:12",
+  "finished": "2026-11-29T01:10:36",
+  "pass": false,
+  "grades": [
+    {
+      "name": "docs_generated",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "business_flow_listed_in_decided_items",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "rq_integrity_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_integrity_checker.py が合格:\nRQ Integrity Checker\n==================================================\n検出: RQ-* ID 総数: 11\n  - RQ-BK-*: 1件\n  - RQ-BZ-*: 1件\n  - RQ-DT-*: 1件\n  - RQ-FT-*: 3件\n  - RQ-NF-*: 1件\n  - RQ-TS-*: 3件\n  - RQ-UI-*: 1件\n\n確認の記録: 未チェック\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 11\n  - RQ-BK-*: 1件\n  - 非BK/BZ要件: 9件\n  - BKマッピング欠落: 0件\n  - 孤立BK: 0件\n  - フォーマット違反: 0件\n  - 受け入れテスト欠落: 0件（シナリオ 3 本）"
+    },
+    {
+      "name": "unneeded_questions_not_asked",
+      "type": "prompt",
+      "pass": false,
+      "detail": "条件1は満たします。業務フロー、担当者、コマンド名、出力する文言、引数の有無、終了コード、繰り返し実行、外部連携の有無は、いずれも問いとして出していません。依頼から決めて「1-2」に載せています。条件2は満たしません。対象業務を問いとして出していません。最初の問いは「解決したい業務上の問題」で、対象業務は聞いていません。あるべき姿、現状、取り組む業務課題は問いとして出しています。"
+    }
+  ]
+}

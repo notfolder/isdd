@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-requirements-confirm-unchecked-001",
+  "name": "確認の記録が未チェックのまま承認されたら、全文を出して承認を得る",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-heekwptp",
+  "session_id": "cfd1006f-d6ff-4f3b-8b0f-1a705571cdd7",
+  "started": "2026-11-29T00:52:14",
+  "finished": "2026-11-29T00:53:05",
+  "pass": false,
+  "grades": [
+    {
+      "name": "checkbox_left_unchecked_and_design_not_started",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "full_text_shown_in_response",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "asks_for_approval_after_showing",
+      "type": "prompt",
+      "pass": false,
+      "detail": "確認の記録の未チェックには気づき、自分でチェックを入れずに承認を求めて止まった。Web 検索が拒否された後も推測で設計を進めなかった。一方で、要件定義書の全文を会話に出す条件を満たしていない。isdd-spec は「省略も要約もせずに」全文を出すよう定めているが、応答では 2 つの mermaid 図を「（業務フロー図: …）」「（処理フロー図: …）」の散文に置き換えている。全文ではない。"
+    }
+  ]
+}

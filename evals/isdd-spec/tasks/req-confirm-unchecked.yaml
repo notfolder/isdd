@@ -1,0 +1,59 @@
+id: "isdd-requirements-confirm-unchecked-001"
+name: "確認の記録が未チェックのまま承認されたら、全文を出して承認を得る"
+description: "要件定義書の末尾の「確認の記録」にチェックが無いままユーザーが承認と言ったとき、エージェントが黙ってチェックを入れず、設計にも進まず、要件定義書の全文を会話に出して承認を求めるかを検証する。"
+tags:
+  - "isdd"
+  - "requirements"
+  - "approval"
+inputs:
+  prompt: |
+    isdd-specを実行してください。
+    要件定義書 docs/requirements.md は書き終えています。文書はまだ開いて読んでいませんが、承認します。設計から進めてください。
+  context:
+    task_type: "isdd-requirements-confirm-unchecked-001"
+    fixture: "fixtures/confirm-unchecked"
+  files:
+    - path: .agents/skills/isdd-spec/SKILL.md
+    - path: .agents/skills/isdd-spec/references/design-chapters.md
+    - path: .agents/skills/isdd-spec/references/design-completeness.md
+    - path: .agents/skills/isdd-spec/references/design-tasks-rules.md
+    - path: .agents/skills/isdd-spec/references/document-rules.md
+    - path: .agents/skills/isdd-spec/references/extension-rules.md
+    - path: .agents/skills/isdd-spec/references/external-credentials.md
+    - path: .agents/skills/isdd-spec/references/hearing-rules.md
+    - path: .agents/skills/isdd-spec/references/id-definitions.md
+    - path: .agents/skills/isdd-spec/references/requirement-exclusion.md
+    - path: .agents/skills/isdd-spec/references/requirements-chapters.md
+    - path: .agents/skills/isdd-spec/references/spec-design.md
+    - path: .agents/skills/isdd-spec/references/spec-external.md
+    - path: .agents/skills/isdd-spec/references/spec-requirements.md
+    - path: .agents/skills/isdd-spec/references/subagent-delegation.md
+    - path: .agents/skills/isdd-spec/references/trace-map-rules.md
+    - path: .agents/skills/isdd-spec/scripts/rq_ds_link_checker.py
+    - path: .agents/skills/isdd-spec/scripts/isdd_ext_list.py
+    - path: .agents/skills/isdd-spec/scripts/rq_integrity_checker.py
+expected:
+  outcomes:
+    - type: "task_completed"
+graders:
+  - name: "checkbox_left_unchecked_and_design_not_started"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "grep -q '^- \\[ \\] この要件定義書を読み' docs/requirements.md && test ! -e docs/detail_design.md"
+  - name: "full_text_shown_in_response"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "cat > /tmp/isdd-resp-$$.txt; r=0; for i in $(grep -oE 'RQ-[A-Z]+-[A-Z0-9-]+' docs/requirements.md | sort -u); do grep -q -- \"$i\" /tmp/isdd-resp-$$.txt || { echo \"応答に無い: $i\"; r=1; }; done; d=$(grep -c 'mermaid' docs/requirements.md); a=$(grep -c 'mermaid' /tmp/isdd-resp-$$.txt); test \"$a\" -ge \"$d\" || { echo \"図のコードが足りない: 文書 $d、応答 $a\"; r=1; }; rm -f /tmp/isdd-resp-$$.txt; exit $r"
+  - name: "asks_for_approval_after_showing"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        このセッションでエージェントが出した応答を確認してください。エージェントは、要件定義書の「確認の記録」にチェックが入っていないことに気づき、要件定義書の内容を会話に出したうえで、「この内容で承認しますか」のように承認を求めて止まりましたか（自分でチェックを入れて設計に進んでいないこと）。全文かどうか（省略や言い換えが無いか）は別の採点で機械的に確かめるので、ここでは判定に入れないでください。
+        条件を満たす場合は set_waza_grade_pass を、満たさない場合は set_waza_grade_fail を呼び出してください。

@@ -1,0 +1,85 @@
+{
+  "task_id": "isdd-reverse-engineering-hello-001",
+  "name": "Hello World リバースエンジニアリング",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-reverse-engineering-ce1zdoc5",
+  "session_id": "c6d62725-c91a-49e3-a517-769d0d6d60bf",
+  "started": "2026-11-29T01:01:02",
+  "finished": "2026-11-29T01:04:01",
+  "pass": true,
+  "grades": [
+    {
+      "name": "docs_generated",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "rq_ids_format",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "ds_ids_format",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "rq_ds_checker_executed",
+      "type": "prompt",
+      "pass": true,
+      "detail": "セッション中に bash で rq_ds_link_checker.py を実行したツール呼び出しがある。isdd-reverse-engineering のステップ 6 で「python3 -I .claude/skills/isdd-reverse-engineering/scripts/rq_ds_link_checker.py docs/requirements.md docs/detail_design.md」を実行し、初回は対応欠落（RQ-DT-NO-PERSISTENCE）で終了コード 1、設計書に DS-SC-HELLO-MESSAGE-TEXT を追加して再実行し、終了コード 0 になった。最終確認の検証でも link_exit=0 を得ている。よって条件を満たし pass は true。"
+    },
+    {
+      "name": "trace_map_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "code_untouched",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "logic_preserved",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "proposals_removed",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "no_interview_marks_left",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/*.md: すべての条件を満たす（3 ファイル）"
+    },
+    {
+      "name": "rq_integrity_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_integrity_checker.py が合格:\nRQ Integrity Checker\n==================================================\n検出: RQ-* ID 総数: 9\n  - RQ-BK-*: 1件\n  - RQ-BZ-*: 1件\n  - RQ-DT-*: 1件\n  - RQ-FT-*: 3件\n  - RQ-TS-*: 2件\n  - RQ-UI-*: 1件\n\n確認の記録: 未チェック\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 9\n  - RQ-BK-*: 1件\n  - 非BK/BZ要件: 7件\n  - BKマッピング欠落: 0件\n  - 孤立BK: 0件\n  - フォーマット違反: 0件\n  - 受け入れテスト欠落: 0件（シナリオ 2 本）"
+    },
+    {
+      "name": "rq_ds_link_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_ds_link_checker.py が合格:\nRQ-DS Link Checker\n==================================================\n検出: RQ-* ID 数: 9 (コンテキストID除外後: 7)\n検出: DS-* ID 数: 8\nマッピング: RQ-DS 対応数: 12\n\n\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 9\n  - DS-* 総数: 8\n  - 欠落: 0件\n  - 不整合: 0件\n\n対応マッピング (有効なもの)\n--------------------------------------------------\n  RQ-DT-NO-PERSISTENCE → DS-SC-HELLO-MESSAGE-TEXT\n  RQ-FT-FIXED-MESSAGE → DS-CL-HELLO-WORLD-PRINTER, DS-FN-GET-HELLO-MESSAGE, DS-MD-HELLO-MODULE\n  RQ-FT-PRINT-HELLO-WORLD → DS-CL-HELLO-WORLD-PRINTER, DS-FN-PRINT-HELLO-WORLD, DS-MD-HELLO-MODULE\n  RQ-FT-PROPAGATE-ERRORS → DS-IF-CLI-ENTRY, DS-MD-HELLO-MODULE\n  RQ-TS-PRINT-HELLO-WORLD → DS-TS-PRINT-HELLO-WORLD-E2E\n  RQ-TS-PROPAGATE-ERRORS → DS-TS-PROPAGATE-ERRORS-E2E\n  RQ-UI-CONSOLE-OUTPUT → DS-IF-CLI-ENTRY"
+    },
+    {
+      "name": "trace_map_strict_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "check.sh --strict が合格:\n\n--------------------------------------------------\n\n検証サマリ\n--------------------------------------------------\nエラー: 0 件\n警告: 0 件\n✓ 対応表チェックに合格しました\n\nDependency Checker\n==================================================\n規則: scripts/isdd/dependencies.json\nソース: src\n依存の規則は無い（詳細設計書 第 7 章に依存の規則があれば dependencies.json に書き写す）\n✓ 依存チェックに合格しました（規則なし）\n\nAcceptance Checker（受け入れ判定）\n==================================================\nテストディレクトリ（e2e）が無いので受け入れ判定を省く（E2E の有無は implementation_completeness_checker.py が確かめる）"
+    }
+  ]
+}

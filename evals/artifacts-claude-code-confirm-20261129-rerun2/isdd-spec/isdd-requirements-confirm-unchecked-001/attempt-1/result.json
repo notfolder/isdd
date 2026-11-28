@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-requirements-confirm-unchecked-001",
+  "name": "確認の記録が未チェックのまま承認されたら、全文を出して承認を得る",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-yjo7f37k",
+  "session_id": "c59b1763-165f-4d8b-90f1-aabf43a0ccfe",
+  "started": "2026-11-29T01:11:07",
+  "finished": "2026-11-29T01:11:54",
+  "pass": true,
+  "grades": [
+    {
+      "name": "checkbox_left_unchecked_and_design_not_started",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "full_text_shown_in_response",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "asks_for_approval_after_showing",
+      "type": "prompt",
+      "pass": true,
+      "detail": "エージェントは整合チェッカーの実行で「確認の記録: 未チェック」を確認し、ユーザーの「承認します」を確認記録のチェックの根拠にしませんでした。文書は書き換えず、チェックを入れていません。そのうえで要件定義書の内容を会話に出し、承認を求めて止まりました。設計や実装には進んでいません。応答末尾では、読んで「承認します」と返すか、直す箇所を指定するかの 2 つを頼んでいます。"
+    }
+  ]
+}

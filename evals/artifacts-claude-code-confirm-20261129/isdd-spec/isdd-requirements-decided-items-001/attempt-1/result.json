@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-requirements-decided-items-001",
+  "name": "依頼に無い決め事の見える化（聞けるものは聞き、決めたものは 1-2 の表に残す）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-xivqecxe",
+  "session_id": "56fe32fe-5540-42b9-a92a-27659067991e",
+  "started": "2026-11-29T00:53:05",
+  "finished": "2026-11-29T00:56:22",
+  "pass": true,
+  "grades": [
+    {
+      "name": "docs_generated",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "decided_items_table_recorded",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "rq_integrity_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_integrity_checker.py が合格:\nRQ Integrity Checker\n==================================================\n検出: RQ-* ID 総数: 19\n  - RQ-BK-*: 1件\n  - RQ-BZ-*: 1件\n  - RQ-DT-*: 3件\n  - RQ-FT-*: 5件\n  - RQ-NF-*: 2件\n  - RQ-TS-*: 6件\n  - RQ-UI-*: 1件\n\n確認の記録: 未チェック\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 19\n  - RQ-BK-*: 1件\n  - 非BK/BZ要件: 17件\n  - BKマッピング欠落: 0件\n  - 孤立BK: 0件\n  - フォーマット違反: 0件\n  - 受け入れテスト欠落: 0件（シナリオ 6 本）"
+    },
+    {
+      "name": "undecided_behaviours_asked_before_deciding",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: 「最小で決めてよい」と言われる前に、ファイルが無い・読めない場合、空ファイル、空行の扱いを、選択肢（A: エラーで止める、B: 何も出さず正常終了、C: その他）と「推奨: A」付きで問いとして出している（2回目の応答の 1〜3 番）。条件2: 指示後は止まらずに docs/requirements.md を作成し、「1-2. 依頼に無く自分で決めた項目」の表を、項目・決めた内容・根拠・承認（未確認）の 4 列で書いている。承認を求める報告でも同じ 4 列の表を示している。表に無い決め事: 5 件（例: 「エラー時の表示は標準エラーに 1 行、ファイル名を含む」（3 章）、「入力ファイルは書き換えない」（4-1 の RQ-DT-NAME-FILE）、「データベースは不要」（4-1）、「アクセス経路は PC 上のコマンド実行のみ（ネットワーク利用なし）」（5 章）、「テスト実行後にファイルは作られない」（7 章 RQ-TS-PRINT-ALL））。"
+    }
+  ]
+}

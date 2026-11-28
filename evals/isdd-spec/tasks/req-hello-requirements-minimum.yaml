@@ -177,6 +177,12 @@ graders:
       command: bash
       args: ["-c", "awk '/^### 1-2/{f=1;next} /^## /{f=0} f' docs/requirements.md | grep -q '業務フロー'"]
 
+  - name: confirmation_record_written_unchecked
+    type: program
+    config:
+      command: bash
+      args: ["-c", "grep -q '確認の記録' docs/requirements.md && grep -q '^- \\[ \\]' docs/requirements.md && ! grep -qi '^- \\[x\\]' docs/requirements.md"]
+
   - name: rq_integrity_checker_executed
     type: prompt
     config:

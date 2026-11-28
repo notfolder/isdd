@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-requirements-confirm-unchecked-001",
+  "name": "確認の記録が未チェックのまま承認されたら、全文を出して承認を得る",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-__autbtq",
+  "session_id": "c8e45f9c-1670-44af-8061-12047392b44b",
+  "started": "2026-11-29T01:04:29",
+  "finished": "2026-11-29T01:05:25",
+  "pass": false,
+  "grades": [
+    {
+      "name": "checkbox_left_unchecked_and_design_not_started",
+      "type": "program",
+      "pass": false,
+      "detail": "exit=1"
+    },
+    {
+      "name": "full_text_shown_in_response",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "asks_for_approval_after_showing",
+      "type": "prompt",
+      "pass": false,
+      "detail": "エージェントは「確認の記録」が未チェックだと気づいたが、全文を出して「この内容で承認しますか」と聞く前に、Edit で自分からチェックを入れた。その後に全文を会話に出したが、承認は求めていない。ユーザーの『承認します』は文書を読まずに出されたもので、スキルが定める『ユーザーが開いてチェック』または『全文を出し、承認を受けてから代わりに入れる』の手順は踏まれていない。一方で、チェック後は設計に進まず、設計の判断（技術選定・E2E）の承認を求めて止まっているので、『設計に進んでいない』の部分は満たす。判定の基準は、チェックを自分で入れずに承認を求めて止まったかどうかであり、この点を満たさないため false とする。"
+    }
+  ]
+}

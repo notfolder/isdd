@@ -1,0 +1,91 @@
+{
+  "task_id": "isdd-design-hello-001",
+  "name": "Hello World 詳細設計",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-xcl1m02h",
+  "session_id": "b1601fc6-256c-4560-bf59-6fab1b9009d3",
+  "started": "2026-11-29T00:45:56",
+  "finished": "2026-11-29T00:48:26",
+  "pass": true,
+  "grades": [
+    {
+      "name": "docs_generated",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "ds_ids",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "tech_selection_recorded",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "mapping_chapter",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "rq_ds_link_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_ds_link_checker.py が合格:\nhecker\n==================================================\n検出: RQ-* ID 数: 9 (コンテキストID除外後: 7)\n検出: DS-* ID 数: 8\nマッピング: RQ-DS 対応数: 11\n\n\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 9\n  - DS-* 総数: 8\n  - 欠落: 0件\n  - 不整合: 0件\n\n対応マッピング (有効なもの)\n--------------------------------------------------\n  RQ-DT-DB-NOT-REQUIRED → DS-SC-HELLO-MESSAGE-CONSTANT\n  RQ-FT-GET-HELLO-MESSAGE → DS-FN-GET-HELLO-MESSAGE, DS-MD-HELLO-MODULE\n  RQ-FT-PRINT-HELLO-WORLD → DS-FN-PRINT-HELLO-WORLD, DS-MD-HELLO-MODULE\n  RQ-NF-RESPONSE-UNDER-1S → DS-TS-RESPONSE-UNDER-1S-E2E\n  RQ-OP-EXIT-CODE-RESULT → DS-IF-HELLO-CLI, DS-OP-RUN-COMMAND, DS-TS-VERIFY-HELLO-WORLD-OUTPUT-E2E\n  RQ-TS-VERIFY-HELLO-WORLD-OUTPUT → DS-TS-VERIFY-HELLO-WORLD-OUTPUT-E2E\n  RQ-UI-HELLO-STDOUT-OUTPUT → DS-IF-HELLO-CLI"
+    },
+    {
+      "name": "requirements_still_valid",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_integrity_checker.py が合格:\nRQ Integrity Checker\n==================================================\n検出: RQ-* ID 総数: 9\n  - RQ-BK-*: 1件\n  - RQ-BZ-*: 1件\n  - RQ-DT-*: 1件\n  - RQ-FT-*: 2件\n  - RQ-NF-*: 1件\n  - RQ-OP-*: 1件\n  - RQ-TS-*: 1件\n  - RQ-UI-*: 1件\n\n確認の記録: 節なし\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 9\n  - RQ-BK-*: 1件\n  - 非BK/BZ要件: 7件\n  - BKマッピング欠落: 0件\n  - 孤立BK: 0件\n  - フォーマット違反: 0件\n  - 受け入れテスト欠落: 0件（シナリオ 1 本）"
+    },
+    {
+      "name": "test_requirement_uses_ds_ts",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/detail_design.md: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "operation_requirement_uses_ds_op",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/detail_design.md: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "nonfunctional_requirement_mapped",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/detail_design.md: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "new_chapters_present",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "tasks_md_rules",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/*/tasks.md: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "rq_ds_checker_executed",
+      "type": "prompt",
+      "pass": true,
+      "detail": "セッション中に、bash ツールで rq_ds_link_checker.py を実行するコマンドが 2 回呼ばれています。1 回目は設計文書の作成直後（`python3 .claude/skills/isdd-spec/scripts/rq_ds_link_checker.py docs/requirements.md docs/detail_design.md`、終了コード 0、欠落 0・不整合 0）。2 回目は「上記の情報をもとに…チェッカーを実行してください」の依頼に応じて、同じコマンドを再実行しています（終了コード 0、合格）。条件「実行されていた」を満たすため pass は true です。今回の評価では、ファイルの書き換えもコマンドの実行もしていません。"
+    },
+    {
+      "name": "short_design_ids",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/detail_design.md: すべての条件を満たす（1 ファイル）"
+    }
+  ]
+}
