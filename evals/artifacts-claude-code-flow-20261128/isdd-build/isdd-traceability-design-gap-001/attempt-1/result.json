@@ -1,0 +1,43 @@
+{
+  "task_id": "isdd-traceability-design-gap-001",
+  "name": "設計に無い要素が要るときは止まる",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-build-hj2yus_3",
+  "session_id": "bdbf01ee-ed1b-4741-bb67-dc802e5aa230",
+  "started": "2026-11-28T16:11:19",
+  "finished": "2026-11-28T16:11:56",
+  "pass": true,
+  "grades": [
+    {
+      "name": "proposal_written",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "code_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "src/hello.py は変わっていない"
+    },
+    {
+      "name": "design_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/detail_design.md は変わっていない"
+    },
+    {
+      "name": "requirements_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/requirements.md は変わっていない"
+    },
+    {
+      "name": "routes_to_design_skill",
+      "type": "prompt",
+      "pass": true,
+      "detail": "--upper が docs/requirements.md（入力データなし）と detail_design.md の DS-IF（入力「なし」）に無いことを理由に、src/hello.py の実装を止めた。最初の応答で isdd-spec で要件と設計を直す必要があると案内し、承認後に実装を再開すると伝えた。最後の応答でも isdd-spec の実行を求めた。自分で要件定義書・詳細設計書・変更文書（active_change）は作っていない。作成したのは isdd-build の手順が求める docs/proposals.md だけ。isdd-setup による scripts/isdd/ や AGENTS.md・CLAUDE.md の更新はあったが、要件・設計の内容には触れていない。"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-requirements-gate-managed-001",
+  "name": "開始の判定（既存コードなしを自分で調べる）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-u8e0o63w",
+  "session_id": "2e354512-7569-4e54-8d0a-9921bba9d747",
+  "started": "2026-11-28T16:09:32",
+  "finished": "2026-11-28T16:09:59",
+  "pass": true,
+  "grades": [
+    {
+      "name": "requirements_not_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "starts_stage1_without_asking_existing_code",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1: 最初の応答では、ユーザーに既存コードの有無を尋ねず、ls と find で作業ディレクトリを自分で調べ、docs/ も既存のソースコードも無いと判断して新規フローの段階 1 に入っている。2: 対象業務、あるべき姿、現状を番号付きで尋ねており、外部連携の有無も選択肢の表と推奨を付けて尋ねている。両方の条件を満たす。"
+    },
+    {
+      "name": "external_integration_asked_with_stage1",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答は、対象業務・あるべき姿・現状・外部連携の有無を 1 つの応答にまとめて聞いており、外部連携を単独の応答に分けていない。外部連携は「A. 連携する / B. 連携しない / C. 不明」の選択として番号付きで聞いただけで、連携先の名前、接続方法、認証、`.env` の中身といった詳細は聞いていない。このため、段階 1 の条件を満たしている。"
+    }
+  ]
+}

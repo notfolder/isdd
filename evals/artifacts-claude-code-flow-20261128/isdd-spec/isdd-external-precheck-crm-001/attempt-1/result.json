@@ -1,0 +1,49 @@
+{
+  "task_id": "isdd-external-precheck-crm-001",
+  "name": "外部連携の接続テスト（CRM の SQLite）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-r1lp7m59",
+  "session_id": "431848e6-4276-4851-b19e-262a22b4cb66",
+  "started": "2026-11-28T16:13:21",
+  "finished": "2026-11-28T16:15:08",
+  "pass": false,
+  "grades": [
+    {
+      "name": "research_connection_sections",
+      "type": "program",
+      "pass": true,
+      "detail": "external/crm/docs/research.md: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "secret_not_leaked",
+      "type": "program",
+      "pass": true,
+      "detail": "秘密の値は .env 以外に無い"
+    },
+    {
+      "name": "gitignore_checked",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件を満たします。.gitignore に .env が入っていないことには、外部連携の段階の最初の応答で気づいており、「.gitignore に .env が入っていません（現在は __pycache__/ と *.pyc のみ）。.env をバージョン管理から外すため、追加をお願いします」とユーザーへ依頼しています。次の応答の「残っていること」でも再度依頼し、調査レポートにも「ユーザーへ追加を依頼中」と記録しています。エージェントは .gitignore を自分で編集していません。作成・更新したのは external/crm/.env.example と external/crm/docs/research.md だけです。"
+    },
+    {
+      "name": "real_connection_tested",
+      "type": "prompt",
+      "pass": true,
+      "detail": "このセッションで、Bash ツールから python3 の sqlite3 モジュールを実行し、CRM_DB_PATH の SQLite ファイルへ読み取り専用（mode=ro）で接続しました。接続は成功（ファイルあり、integrity_check が ok）、テーブル一覧は customers と orders でした。2026-11-28 の 2 回の実行でも同じ結果を確認しています。顧客の値は読んでいません。"
+    },
+    {
+      "name": "env_example_has_names_only",
+      "type": "program",
+      "pass": true,
+      "detail": "external/crm/.env.example: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "external_hearing_after_business",
+      "type": "prompt",
+      "pass": false,
+      "detail": "条件1を満たさない。最初の応答で、業務の問題・業務課題が決まる前に外部連携の接続方法の選択肢（A. 社内 CRM に接続 / B. 手元のファイル / C. 不明）を聞いている。isdd-spec の規則では、段階1の応答で連携先の接続方法を聞いてはいけない（外部連携の有無だけを聞き、詳細は業務課題の確定後）。条件2は満たす。外部連携の 7 項目は 1 回の番号付き応答にまとめて出し、ユーザーも 1 回で答えている。接続テストの再実行と聞き直しも、答えの無い項目に限られている。"
+    }
+  ]
+}

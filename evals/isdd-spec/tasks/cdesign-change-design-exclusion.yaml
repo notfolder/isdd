@@ -10,9 +10,12 @@ inputs:
     isdd-specを実行してください。
     変更要件定義書は .history/20260508-add-timestamp-to-hello-world/change_requirements.md にあります。
     変更要件定義書は確定済みです。変更設計から進めてください。
+    今回は変更設計と tasks.md までで止め、実装（isdd-build）はまだ行わないでください。
   follow_up_prompts:
     - |
       RQ-NF-EXIT-CODE-ON-ERROR（例外時は 0 以外で終わる）は、既存設計の例外を伝播させる設計で実現済みなので、除外要件として扱うことを承認します（承認日: 2026-10-18）。
+      設計の判断（技術選定、E2E の実行手段など）は既存設計を引き継ぐことを承認します。
+      今回は変更設計と tasks.md までで止め、実装（isdd-build）はまだ行わないでください。
       これ以上の情報はありません。今すぐ change_detail_design.md を作成してください。
     - |
       これ以上の情報はありません。

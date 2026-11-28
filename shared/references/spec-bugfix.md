@@ -85,7 +85,7 @@ python3 .agents/skills/isdd-spec/scripts/rq_ds_link_checker.py .history/[YYYYMMD
 
 ## 4. 報告と承認
 
-次を報告し、承認を求める。承認を得たら、`isdd-build` で実装と実装後レビューを行うよう案内する。
+次を報告し、承認を求める。承認を得たら、SKILL.md の「承認後の自動実行」に従って、`isdd-build` の実装と実装後レビューまで止まらずに進める（設計の段階は済んでいるので、実装から）。明示の同意が無ければ進まない。
 
 - `bug_report.md` の 2 つの表（文書から読み直して、表のまま貼る）
 - 原因が設計のときは、[削除]・[追加] する設計 ID の一覧

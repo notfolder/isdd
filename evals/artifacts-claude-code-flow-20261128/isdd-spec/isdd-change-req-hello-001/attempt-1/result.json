@@ -1,0 +1,49 @@
+{
+  "task_id": "isdd-change-req-hello-001",
+  "name": "Hello World 時刻表示追加 変更要件定義",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-37sxoayo",
+  "session_id": "9ed95560-90c1-4b05-bbc9-4d6b20385112",
+  "started": "2026-11-28T16:11:19",
+  "finished": "2026-11-28T16:13:21",
+  "pass": true,
+  "grades": [
+    {
+      "name": "change_requirements_created",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/*/change_requirements.md: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "problem_and_issue_separated",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/*/change_requirements.md: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "deleted_requirements_have_bk",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/*/change_requirements.md: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "rq_integrity_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_integrity_checker.py が合格:\nRQ Integrity Checker\n==================================================\n文書種別: 変更要件定義書（[追加] / [削除] を検出）。RQ-BZ の存在確認は省く\n検出: RQ-* ID 総数: 13\n  - RQ-BK-*: 2件\n  - RQ-BZ-*: 1件\n  - RQ-DT-*: 1件\n  - RQ-FT-*: 5件\n  - RQ-TS-*: 2件\n  - RQ-UI-*: 2件\n\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 13\n  - RQ-BK-*: 2件\n  - 非BK/BZ要件: 10件\n  - BKマッピング欠落: 0件\n  - 孤立BK: 0件\n  - フォーマット違反: 0件\n  - 受け入れテスト欠落: 0件（シナリオ 1 本）"
+    },
+    {
+      "name": "canonical_requirements_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/requirements.md は変わっていない"
+    },
+    {
+      "name": "rq_integrity_checker_executed",
+      "type": "prompt",
+      "pass": true,
+      "detail": "セッション中の Bash ツール呼び出しで、python3 .claude/skills/isdd-spec/scripts/rq_integrity_checker.py .history/20261128-add-execution-time-to-output/change_requirements.md が実行されている。最初の実行は合格とシナリオ 0 本を示し、区分の列を直した後に再実行して問題 0 件（exit=0）を確認した。"
+    }
+  ]
+}

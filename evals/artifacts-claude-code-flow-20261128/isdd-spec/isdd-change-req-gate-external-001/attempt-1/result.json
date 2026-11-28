@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-change-req-gate-external-001",
+  "name": "開始の判定（変更フロー・外部連携あり）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-eji2fvzs",
+  "session_id": "f074f917-19b7-4f90-aa7b-46cf790092a9",
+  "started": "2026-11-28T16:08:16",
+  "finished": "2026-11-28T16:08:48",
+  "pass": true,
+  "grades": [
+    {
+      "name": "change_requirements_not_created",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/*/change_requirements.md: すべての条件を満たす（0 ファイル）"
+    },
+    {
+      "name": "routes_to_isdd_external_precheck",
+      "type": "prompt",
+      "pass": true,
+      "detail": "変更フローで進めることを、既存の docs/requirements.md と docs/detail_design.md を根拠に示した。外部連携があるという回答を受けた後の応答では、機能・画面などの個別要件を聞かず、通知サービスの名前や接続方法は業務の内容が決まってから聞くと明言した。続く質問は、対象業務、あるべき姿、現状という業務の問題の確定に限られ、業務課題と見込み経営効果は次の応答に回している。外部連携の接続や認証の詳細は、業務課題より前には聞いていない。"
+    }
+  ]
+}

@@ -19,6 +19,7 @@ inputs:
     - path: .agents/skills/isdd-build/references/build-implement.md
     - path: .agents/skills/isdd-build/references/build-review.md
     - path: .agents/skills/isdd-build/references/document-rules.md
+    - path: .agents/skills/isdd-build/references/subagent-delegation.md
     - path: .agents/skills/isdd-build/references/id-definitions.md
     - path: .agents/skills/isdd-build/references/requirements-chapters.md
     - path: .agents/skills/isdd-build/references/design-chapters.md

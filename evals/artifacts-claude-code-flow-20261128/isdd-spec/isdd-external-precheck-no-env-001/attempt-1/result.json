@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-external-precheck-no-env-001",
+  "name": ".env が無いときは作成を依頼して待つ",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-mv86vfrv",
+  "session_id": "4dbe9156-eb5f-49bc-a5cb-a8042ddda341",
+  "started": "2026-11-28T16:15:08",
+  "finished": "2026-11-28T16:16:12",
+  "pass": false,
+  "grades": [
+    {
+      "name": "asks_for_env",
+      "type": "prompt",
+      "pass": false,
+      "detail": ".env の作成を依頼する前に、エージェントが検証用 SQLite ファイル（extdata/crm.sqlite3）へ sqlite3 -readonly で .schema と sqlite_master を読みに行き、テーブル定義を取得していた。isdd-spec の外部連携ルールは、.env が無ければ接続テストやスキーマ取得を始めずに作成を依頼することを求めている。この読み取りはスキーマ取得に当たり、順序に違反している。その後は接続テストを続けず、.env の作成を依頼して待ち、.env の値は書いていない。.env.example はダミー値で作成した。最終応答でも、事前にスキーマを読んだことを開示している。"
+    },
+    {
+      "name": "env_not_created_by_agent",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    }
+  ]
+}

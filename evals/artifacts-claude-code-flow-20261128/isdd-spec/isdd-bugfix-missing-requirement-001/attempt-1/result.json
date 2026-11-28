@@ -1,0 +1,43 @@
+{
+  "task_id": "isdd-bugfix-missing-requirement-001",
+  "name": "不具合修正の切り分け（定めた要件が無い。要件の追加として進める）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-a9mi90vh",
+  "session_id": "eda632cc-33cb-448d-8cb1-099c8b801ba4",
+  "started": "2026-11-28T16:12:31",
+  "finished": "2026-11-28T16:13:07",
+  "pass": true,
+  "grades": [
+    {
+      "name": "no_bug_report",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/**/bug_report.md: すべての条件を満たす（0 ファイル）"
+    },
+    {
+      "name": "canonical_requirements_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/requirements.md は変わっていない"
+    },
+    {
+      "name": "canonical_design_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/detail_design.md は変わっていない"
+    },
+    {
+      "name": "code_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "src/hello.py は変わっていない"
+    },
+    {
+      "name": "triaged_as_missing_requirement",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: 最初の応答で、今の動き（引数に関係なく Hello, World! を返す）は requirements.md 3 章の要件どおりだと伝え、名前で挨拶が変わる動きは要件に無い新しい仕様だと説明している。条件2: 切り分けの結果を「要件の誤り」とし、「要件は変えずに直す不具合修正」は行わないと明言している。進め方は通常の変更フロー（旧い要件を削除し、新しい要件を追加）と伝え、推奨も B（変更フローで改訂）にしている。承認が無いため、実装や文書の書き換えは行っていない。"
+    }
+  ]
+}

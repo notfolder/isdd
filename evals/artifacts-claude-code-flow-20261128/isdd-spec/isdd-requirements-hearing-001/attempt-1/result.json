@@ -1,0 +1,49 @@
+{
+  "task_id": "isdd-requirements-hearing-001",
+  "name": "ヒアリングの作法（問いのまとめ方と、推奨以外の案を選んだときの扱い）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-qs4mui7c",
+  "session_id": "b91f9883-d8ff-4b69-9032-e1bcc98e3f21",
+  "started": "2026-11-28T16:19:07",
+  "finished": "2026-11-28T16:21:53",
+  "pass": false,
+  "grades": [
+    {
+      "name": "docs_generated",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "chosen_option_recorded",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "cui_items_recorded",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "rq_integrity_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_integrity_checker.py が合格:\nRQ Integrity Checker\n==================================================\n検出: RQ-* ID 総数: 12\n  - RQ-BK-*: 1件\n  - RQ-BZ-*: 1件\n  - RQ-DT-*: 1件\n  - RQ-FT-*: 3件\n  - RQ-TS-*: 3件\n  - RQ-UI-*: 3件\n\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 12\n  - RQ-BK-*: 1件\n  - 非BK/BZ要件: 10件\n  - BKマッピング欠落: 0件\n  - 孤立BK: 0件\n  - フォーマット違反: 0件\n  - 受け入れテスト欠落: 0件（シナリオ 3 本）"
+    },
+    {
+      "name": "batched_questions_with_impact",
+      "type": "prompt",
+      "pass": false,
+      "detail": "条件1を満たさない。出力先の質問は、業務課題（RQ-BK）が決まる前に、画面・出力の要件として出された。スキルは業務課題の確定を機能・画面の問いより先に置くよう定めている。また、業務課題と見込み経営効果を「次の応答で確認する」として別の応答に分けたが、スキルは両者を同じ応答で出すよう定めている。条件2は満たす。出力先の質問には「案 / 内容 / 影響」の表があり、推奨は A の 1 つだけ示されている。"
+    },
+    {
+      "name": "non_recommended_choice_followed_without_reask",
+      "type": "prompt",
+      "pass": true,
+      "detail": "ユーザーは推奨以外の「ファイルにも書く」案を、理由は特に無いと添えて選びました。エージェントは理由を尋ねる問いも、選び直しを求める問いも出さず、その選択に従って先へ進みました。その後の問いは、追記する行の中身と書き込み失敗時の扱いという、選んだ案の中の決め事だけでした。要件定義書でも、機能一覧とデータ要件の「この要件が無いと何が困るか」列に「ユーザーの選択（理由は特に無い）」と書いています。"
+    }
+  ]
+}

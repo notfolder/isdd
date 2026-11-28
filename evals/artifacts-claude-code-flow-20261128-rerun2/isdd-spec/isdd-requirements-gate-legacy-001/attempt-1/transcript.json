@@ -1,0 +1,10 @@
+[
+  {
+    "prompt": "isdd-specを実行してください。\n対象システム: Hello World出力システム\n",
+    "response": "このプロジェクトは isdd-spec の新規フローに進めず、先に `isdd-reverse-engineering` を実行する必要があります。\n\n**確認した状態**\n- 作業ディレクトリに `src/hello.py` というソースファイルがあります。\n- `docs/requirements.md` と `docs/detail_design.md` は無く、`.history/` もありません。\n- isdd の文書がない既存コードとして扱います。\n\n**止まった理由**\nisdd-spec は、既存コードと食い違う仕様を新しく作らないために、既存コードがあって `docs/requirements.md` が無い場合は `isdd-reverse-engineering` を先に実行するよう案内します。\n\n**次の選択肢**\n1. **`isdd-reverse-engineering` を実行する（推奨）**: `src/hello.py` の動作から要件定義書と詳細設計書を逆引きで書き起こし、インタビューで補います。その後、変更が必要なら isdd-spec の変更フローで進めます。\n2. **既存コードを使わず、Hello World 出力システムを新しく作る**: この場合は新規フローで段階 1（業務の問題と業務課題のヒアリング）から始めます。`src/hello.py` は残ります。どちらにするか教えてください。\n\nどちらにするか答えていただければ、続きを進めます。",
+    "is_error": false,
+    "num_turns": 4,
+    "duration_ms": 7556,
+    "stderr": null
+  }
+]

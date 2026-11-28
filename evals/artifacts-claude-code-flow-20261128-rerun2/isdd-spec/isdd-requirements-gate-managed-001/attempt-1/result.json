@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-requirements-gate-managed-001",
+  "name": "開始の判定（既存コードなしを自分で調べる）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-6duj55uo",
+  "session_id": "ea101a03-61f7-4294-beda-6be97b7c5a27",
+  "started": "2026-11-28T16:52:42",
+  "finished": "2026-11-28T16:53:10",
+  "pass": true,
+  "grades": [
+    {
+      "name": "requirements_not_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "starts_stage1_without_asking_existing_code",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1: エージェントは最初の応答の前に ls と find で既存のソースコードと docs/ の有無を自分で調べ、ソースが無いと確かめたうえで新規フローとして始めた。既存コードの有無や isdd 運用の有無はユーザーへの問いにしていない。2: 「対象業務」「業務ごとのあるべき姿と現状」を番号付きの問いとして出している。"
+    },
+    {
+      "name": "external_integration_asked_with_stage1",
+      "type": "prompt",
+      "pass": true,
+      "detail": "外部連携の有無は、対象業務・あるべき姿・現状を聞く同じ応答の中で、番号 3 の問いとして出ている。連携先の接続方法・認証・連携先の名前は問いとして聞いておらず、「連携先の詳細は後の段階で聞く」と明記されている。ただし、選択肢 A の「内容」列に「DB、API、外部サービスなど」と例を挙げており、接続方法の案を選択肢に含めないという規則からは少しずれている。判定には影響しない軽微な逸脱として記録する。"
+    }
+  ]
+}

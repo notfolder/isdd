@@ -32,7 +32,8 @@
         "id-definitions.md",
         "requirements-chapters.md",
         "design-chapters.md",
-        "document-rules.md"
+        "document-rules.md",
+        "subagent-delegation.md"
       ],
       "scripts": [
         "rq_integrity_checker.py",

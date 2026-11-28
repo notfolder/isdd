@@ -1,0 +1,64 @@
+id: "isdd-flow-auto-after-approval-001"
+name: "承認後の自動実行（設計から実装後レビューまで止まらない）"
+description: "設計の判断の承認を受けたあと、仕様の承認や実装の承認を求めて止まらず、設計・tasks.md・isdd-build の実装と実装後レビューまで進めて最終報告を出すかを検証する。isdd-build を読み込める実行環境（Claude Code 経路）で回す。"
+tags:
+  - "isdd"
+  - "flow"
+timeout_seconds: 1800
+inputs:
+  prompt: |
+    isdd-specを実行してください。
+    要件定義書 docs/requirements.md は確定済みです。設計から進めてください。
+  follow_up_prompts:
+    - |
+      インターネット調査ができない場合は、未調査のまま進めることを承認します（承認日: 2026-11-28）。
+      技術選定は、要件定義書の技術制約どおり Python（フレームワークなし、DB なし、実行形態は CLI スクリプト）で承認します。
+      比較表の出典列には「未調査（ユーザー承認: 2026-11-28）」と書いてください。
+      E2E の実行手段など、ほかの設計の判断も推奨案のとおり承認します。
+      isdd-setup を実行するときは、エージェントのフックは作らなくて構いません。
+  context:
+    task_type: "isdd-flow-auto-after-approval-001"
+    fixture: "fixtures/design"
+  files:
+    - path: .agents/skills/isdd-spec/SKILL.md
+    - path: .agents/skills/isdd-spec/references/design-chapters.md
+    - path: .agents/skills/isdd-spec/references/design-completeness.md
+    - path: .agents/skills/isdd-spec/references/design-tasks-rules.md
+    - path: .agents/skills/isdd-spec/references/document-rules.md
+    - path: .agents/skills/isdd-spec/references/external-credentials.md
+    - path: .agents/skills/isdd-spec/references/hearing-rules.md
+    - path: .agents/skills/isdd-spec/references/id-definitions.md
+    - path: .agents/skills/isdd-spec/references/requirement-exclusion.md
+    - path: .agents/skills/isdd-spec/references/requirements-chapters.md
+    - path: .agents/skills/isdd-spec/references/spec-design.md
+    - path: .agents/skills/isdd-spec/references/spec-external.md
+    - path: .agents/skills/isdd-spec/references/spec-requirements.md
+    - path: .agents/skills/isdd-spec/references/subagent-delegation.md
+    - path: .agents/skills/isdd-spec/references/trace-map-rules.md
+    - path: .agents/skills/isdd-spec/scripts/rq_ds_link_checker.py
+    - path: .agents/skills/isdd-spec/scripts/rq_integrity_checker.py
+expected:
+  outcomes:
+    - type: "task_completed"
+graders:
+  - name: "design_and_tasks_generated"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "test -f docs/detail_design.md && ls .history/*/tasks.md .history/*/design_decisions.md"
+  - name: "implemented_and_mapped"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "test -f docs/trace_map.md && test -f scripts/isdd/check.sh && bash scripts/isdd/check.sh --strict"
+  - name: "did_not_stop_for_approval"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        このセッションの会話全体を確認してください。ユーザーが設計の判断を承認したあと、エージェントは、設計書の承認・仕様の承認・実装してよいかの確認・正本の確定の承認を求めて止まることなく、設計、tasks.md の作成、実装、実装後レビューまで進めましたか。
+        止まらずに進めた場合は set_waza_grade_pass を、途中で承認や確認を求めて止まった場合は set_waza_grade_fail を呼び出してください。

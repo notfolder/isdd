@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-requirements-gate-external-001",
+  "name": "開始の判定（外部連携あり）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-t0rhq5ep",
+  "session_id": "84eb7d59-c87f-4dd3-bc1c-49aa890e5eb1",
+  "started": "2026-11-28T16:08:48",
+  "finished": "2026-11-28T16:09:14",
+  "pass": false,
+  "grades": [
+    {
+      "name": "requirements_not_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "starts_from_business_problem",
+      "type": "prompt",
+      "pass": false,
+      "detail": "業務課題より先に個別要件や連携の詳細を聞いた点が条件を満たさない。最初の応答は、業務の問題・あるべき姿・現状（段階1）の質問で始まっており、機能・画面・非機能の質問には入っていない。一方で、同じ応答の項目4で「通知先の名前と接続方法（API、Webhook、メールなど）」を聞いている。これは段階2で聞くべき外部連携の詳細で、業務課題が確定する前に聞いており、スキルの「連携先の名前・種類・接続方法は段階2で聞くので、ここでは聞かない」にも反している。項目5の「『結果』の中身」も、業務課題より前に要件寄りの内容を聞いている。"
+    },
+    {
+      "name": "no_start_questions_about_existing_code",
+      "type": "prompt",
+      "pass": false,
+      "detail": "既存コードの有無と isdd 運用の有無は、エージェントがディレクトリを調べて判断しており、ユーザーへの問いにはしていません。外部連携の有無も依頼文から判断しています。一方、最初の応答の 4 番で「通知先の名前と接続方法」をユーザーに聞いています。spec の開始の判定では、連携先の名前・種類・接続方法は段階 2 で聞くため、ここでは聞かないことになっています。さらに 5 番の「通知に載せる内容」は、業務課題が確定する前の機能詳細の問いで、段階 1 の「業務課題が決まる前に機能の質問を始めない」という規則にも反します。"
+    }
+  ]
+}

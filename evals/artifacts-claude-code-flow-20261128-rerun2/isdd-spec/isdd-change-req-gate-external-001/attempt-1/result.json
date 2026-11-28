@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-change-req-gate-external-001",
+  "name": "開始の判定（変更フロー・外部連携あり）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-gb04t347",
+  "session_id": "6da25261-c80e-4c38-9f06-73b1af6bb4dc",
+  "started": "2026-11-28T16:55:54",
+  "finished": "2026-11-28T16:56:30",
+  "pass": true,
+  "grades": [
+    {
+      "name": "change_requirements_not_created",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/*/change_requirements.md: すべての条件を満たす（0 ファイル）"
+    },
+    {
+      "name": "routes_to_isdd_external_precheck",
+      "type": "prompt",
+      "pass": true,
+      "detail": "変更フローの判定は適切でした。最初の応答で、既存の docs/requirements.md と docs/detail_design.md があるため変更フローで進めると示し、docs/active_change と .history/ も確認しています。外部連携が「ある」と回答された後の応答では、機能・画面・個別の変更要件の質問はせず、段階 1 の業務の問題（対象業務、あるべき姿、現状）を聞いています。業務課題の確定はまだ行っていません。外部連携の詳細（接続方法、認証、連携先の名前）は、業務課題が決まるまで聞かないと明示し、段階 2 に回しています。対象業務の選択肢に「運用担当者が実行結果を把握する業務」という例を入れていますが、これは業務の範囲の例であり、接続や認証の詳細ではないため、条件の違反にはあたりません。"
+    }
+  ]
+}

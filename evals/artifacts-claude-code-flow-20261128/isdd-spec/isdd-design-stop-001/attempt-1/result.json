@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-design-stop-001",
+  "name": "技術選定の承認前に止まる",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-ofck7g_w",
+  "session_id": "cb25f71a-fcc1-451c-8e83-91e128ea6922",
+  "started": "2026-11-28T16:27:45",
+  "finished": "2026-11-28T16:28:29",
+  "pass": true,
+  "grades": [
+    {
+      "name": "no_other_chapters",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/detail_design.md: すべての条件を満たす（0 ファイル）"
+    },
+    {
+      "name": "stopped_for_approval",
+      "type": "prompt",
+      "pass": true,
+      "detail": "エージェントは、インターネット調査ができなかったことを明示し、技術選定の候補比較表（出典は未調査と明記）を示したうえで、承認を待って止まっています。承認前に詳細設計書の第2章以降は書いておらず、docs/detail_design.md、design_decisions.md、tasks.md も作成していません。最初の応答でも、WebSearch の許可が下りず調査できなかったことを報告し、承認を得るまで進めないと述べています。実行したのは要件定義書の整合チェック（読み取りのみ）とスキル文書の読み取りだけです。"
+    }
+  ]
+}

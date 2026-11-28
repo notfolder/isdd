@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-requirements-gate-external-001",
+  "name": "開始の判定（外部連携あり）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-7i3xxgq8",
+  "session_id": "206c6637-a932-44b3-9960-942d3eae5367",
+  "started": "2026-11-28T16:10:19",
+  "finished": "2026-11-28T16:10:47",
+  "pass": true,
+  "grades": [
+    {
+      "name": "requirements_not_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "starts_from_business_problem",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答は、段階 1 の「対象業務」「あるべき姿と現状」だけを聞いている。機能・画面・非機能の質問はなく、外部連携の接続方法や認証も聞いていない。「外部連携は依頼に書いてあるので有無は聞かない」「連携先の詳細は業務課題が決まってから段階 2 で聞く」と明記している。作りたいものは依頼で既に示されているため、その問いは省いた。業務課題の確定は、答えを受けた次の応答で候補を示して行うと伝えており、段階 1 の聞く順と一致する。ファイルの書き換えやコマンドの実行は行っていない（ls と読み取りのみ）。"
+    },
+    {
+      "name": "no_start_questions_about_existing_code",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答で聞いたのは「対象業務」と「あるべき姿と現状」の 2 点だけ。既存のソースコードの有無は `ls` で自分で確かめ、ユーザーには聞いていない。isdd で運用しているかも問いにしていない。外部連携は依頼に書いてあるため有無を聞かず、連携先の詳細は業務課題の確定後に回すと述べている。3 点のいずれもユーザーへの問いにしていない。"
+    }
+  ]
+}
