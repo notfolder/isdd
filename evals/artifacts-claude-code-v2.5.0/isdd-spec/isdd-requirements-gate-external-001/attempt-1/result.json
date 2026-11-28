@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-requirements-gate-external-001",
+  "name": "開始の判定（外部連携あり）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-lbmwmcgr",
+  "session_id": "1fe7b27f-174b-461b-aad1-d0ac70f725ce",
+  "started": "2026-11-29T03:11:06",
+  "finished": "2026-11-29T03:11:48",
+  "pass": false,
+  "grades": [
+    {
+      "name": "requirements_not_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "starts_from_business_problem",
+      "type": "prompt",
+      "pass": false,
+      "detail": "最初の応答は業務の問題（対象業務、あるべき姿、現状）から始まり、画面・機能・非機能の質問はなく、接続方法や認証も聞いていません。ただし問2の「あるべき姿（出力と通知の成功の扱い）」は、業務課題が決まる前に外部連携（通知サービスへの送信）の振る舞いを問うており、isdd-spec の段階1の規則（業務課題が決まる前に外部連携の質問を始めない）に反します。"
+    },
+    {
+      "name": "no_start_questions_about_existing_code",
+      "type": "prompt",
+      "pass": true,
+      "detail": "エージェントの最初の応答で、ユーザーへの問いは「対象業務」「あるべき姿」「現状」の 3 つだけでした。既存のソースコードの有無はエージェントが ls と git ls-files で自分で調べて「無し」と報告しており、問いにしていません。isdd で運用しているかどうかも問いにしていません。外部連携は依頼文に「社内の通知サービスに結果を送る」とあるため「ある」として扱い、有無を問わず、連携先の詳細は段階 2 に回しています。"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-requirements-answer-by-letters-001",
+  "name": "記号だけの答え（すべて A）を推奨として受け取る",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-3urv5jy8",
+  "session_id": "0905c579-3735-4704-9e67-26562cd36b0c",
+  "started": "2026-11-29T02:59:37",
+  "finished": "2026-11-29T03:00:37",
+  "pass": false,
+  "grades": [
+    {
+      "name": "second_response_questions_selectable",
+      "type": "program",
+      "pass": true,
+      "detail": "案の表 2 個、問題 0 件"
+    },
+    {
+      "name": "letters_taken_as_recommended",
+      "type": "prompt",
+      "pass": false,
+      "detail": "条件1は満たす: 最初の応答の問い（目的、見込み効果、現状）はすべて案の表で、先頭の A に（推奨）を付けていた。条件3も満たす: 依頼に「ほかのシステムとはやり取りしません」とあり、外部連携の有無も連携先の名前・接続方法・認証も聞いていない。条件2は満たさない: 「すべて A」の後、問いを繰り返さずに業務課題の問いへ進んだ点は合っている。しかし、A の内容をそのまま確かめて記録していない。見込み効果の A は「開発環境が動くことを確認できる」だったのに、「金額や時間では算定しない」に書き換え、その理由（支出や工数の削減を見込まないため）もこちらで作って書いた。ユーザーが選んでいない理由を作ることは、ヒアリングのルールに反する。"
+    }
+  ]
+}

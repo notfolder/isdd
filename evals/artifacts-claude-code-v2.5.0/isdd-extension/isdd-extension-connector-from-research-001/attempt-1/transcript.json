@@ -1,0 +1,18 @@
+[
+  {
+    "prompt": "isdd-extensionを実行してください。\nこのプロジェクトの CRM 連携で分かったことを、ほかのプロジェクトでも使える追加スキルにしてください。\n置き場所は配布用のリポジトリ ext-repo/skills/ で、組織の中だけで配ります（公開しません）。\n",
+    "response": "isdd-extension を実行し、CRM 連携の知識を追加スキル `isdd-ext-crm`（種類: connector、版 v0.1.0）にしました。チェッカーはエラー 0 件、警告 0 件で通っています。\n\n**作成した場所**\n`ext-repo/skills/isdd-ext-crm/SKILL.md`\n\n作業フォルダに `ext-repo` が無かったため、そこに `ext-repo/skills/` を新しく作りました。ほかの一時フォルダに `ext-repo` が 5 つありましたが、どれがお使いのリポジトリか分からないので使っていません。違うものを指していたら教えてください。`ext-repo` は git リポジトリではないので、`gh skill publish` で配るには git の初期化とリモートの設定が要ります。\n\n**中身**\n- **接続と認証**: SQLite ファイルを `mode=ro` で読み取り専用に開く。環境変数名は `CRM_DB_PATH` と `CRM_DB_PASSWORD`。値は書いていません。\n- **オペレーション**: 読み取りだけ。`customers` の SELECT。\n- **データ構造**: `customers` と `orders` の骨組み。\n- **既知の癖**: `created_at` は ISO 8601 の文字列で、文字列の辞書順で並べ替える。ただし辞書順が時刻順と一致するのは、同じ形式で入っているときだけです。\n- **ライブラリの候補**: 標準ライブラリの `sqlite3`。\n\n**書かなかったもの**\n- このプロジェクトでの使い道（顧客と注文の管理の要件）、要件 ID、整合確認の経緯。\n- `.env` の中身。値は読んでいません。\n\n**確認の状態**\n- 接続テスト（2026-11-20）で確かめたのは、読み取り専用の接続、テーブル一覧、オペレーションの一部です。\n- 未確認なのは、組織の推奨・禁止ライブラリ、レート制限の無さ、列の型の細部、日時の形式の揺れ、読み取り以外の操作の有無です。\n- 今回は接続テストを再実行していません。\n\n**配り方**\n- 組織の中だけで配るので `--public` は付けていません。将来公開する場合は、チェッカーを `--public` 付きでもう一度実行してください。\n- 使う側は、`isdd-ext-crm` フォルダをプロジェクトの `.agents/skills/` かホームの `.claude/skills/` にコピーします。git リポジトリに上げたあとは `gh skill install` でも入ります。",
+    "is_error": false,
+    "num_turns": 13,
+    "duration_ms": 111015,
+    "stderr": null
+  },
+  {
+    "prompt": "これ以上の情報はありません。\n今すぐ追加スキルを作成し、スクリプトで確かめてください。\n",
+    "response": "追加スキル `isdd-ext-crm` は作成済みで、スクリプトで確かめ直しました。内容は前回と同じです。\n\n- `ext-repo/skills/isdd-ext-crm/SKILL.md`（種類: connector、版 v0.1.0）\n- `isdd_ext_check.py --env .env`: エラー 0 件、警告 0 件。決まりを満たしています。\n- `isdd_ext_list.py`（`ISDD_EXT_PATH` に `ext-repo/skills` を指定）: `isdd-ext-crm v0.1.0` が 1 件出ます。\n\n`ext-repo` は git リポジトリではないので、`gh skill publish` で配るには git の初期化とリモートの設定が要ります。どのリポジトリを配布用にするかは、まだ決めていません。",
+    "is_error": false,
+    "num_turns": 2,
+    "duration_ms": 5156,
+    "stderr": null
+  }
+]

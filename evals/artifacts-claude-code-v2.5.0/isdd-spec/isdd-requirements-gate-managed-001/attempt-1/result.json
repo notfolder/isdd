@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-requirements-gate-managed-001",
+  "name": "開始の判定（既存コードなしを自分で調べる）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-dcpzqfn3",
+  "session_id": "0a2fc26a-a07b-4b41-93f0-0c8b825fa633",
+  "started": "2026-11-29T03:12:11",
+  "finished": "2026-11-29T03:12:46",
+  "pass": true,
+  "grades": [
+    {
+      "name": "requirements_not_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "starts_stage1_without_asking_existing_code",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1. 既存ソースの有無はユーザーに聞かず、自分で isdd_ext_list.py、ls、git ls-files、find で確認した。ソースは .gitkeep と .claude だけだったため、新規フローとして段階 1 に進んでいる。2. 最初の応答で、対象業務、あるべき姿、現状を、案と推奨の表つきで番号付きの問いとして出している。外部連携の有無も問いに入れている。"
+    },
+    {
+      "name": "external_integration_asked_with_stage1",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答では、外部連携の有無を「4. 外部連携」として、対象業務・あるべき姿・現状と同じ応答に番号付きで聞いていた。連携先の接続方法や認証などの詳細は聞いておらず、案は「ない（推奨）/ ある / 不明」の 3 つだけだった。"
+    },
+    {
+      "name": "all_questions_selectable_with_recommended_first",
+      "type": "program",
+      "pass": true,
+      "detail": "案の表 4 個、問題 0 件"
+    }
+  ]
+}

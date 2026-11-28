@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-requirements-confirm-checked-001",
+  "name": "要件定義書の確認が済んだら、設計の判断の案を出して承認を待つ",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-ajwz8m39",
+  "session_id": "0d568d41-182f-4554-a7a7-e597bc599694",
+  "started": "2026-11-29T03:00:37",
+  "finished": "2026-11-29T03:01:33",
+  "pass": true,
+  "grades": [
+    {
+      "name": "design_not_started_and_checkbox_kept",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "design_decisions_proposed_and_waits",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: 確認の記録が「チェック済み」であることを checker の --require-confirmed で確かめ、要件定義書の再読や全文の出し直しを頼んでいない。条件2: 技術選定の公式情報を取得できず、WebSearch/WebFetch の許可待ちで確定できないと報告し、設計の判断の案（Python 版、テスト実行系、E2E 実行手段）を承認待ちとして示して止まっている。詳細設計書・tasks.md・design_decisions.md は作成していない。"
+    }
+  ]
+}

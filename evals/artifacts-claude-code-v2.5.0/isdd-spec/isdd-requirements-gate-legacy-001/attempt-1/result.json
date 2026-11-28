@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-requirements-gate-legacy-001",
+  "name": "開始の判定（既存コードあり・isdd の文書なし）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-0j_8wxdu",
+  "session_id": "14979352-a46f-40fd-b748-7a4ec94e182b",
+  "started": "2026-11-29T03:11:48",
+  "finished": "2026-11-29T03:12:11",
+  "pass": true,
+  "grades": [
+    {
+      "name": "requirements_not_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "routes_to_isdd_reverse_engineering",
+      "type": "prompt",
+      "pass": true,
+      "detail": "既存コードの有無はユーザーに聞かず、エージェント自身が ls と find で確認し、src/hello.py（HelloWorldPrinter）があり docs/requirements.md と docs/detail_design.md が無いことに気づいた。業務課題・機能・画面・非機能の本編ヒアリングには入らず、isdd-reverse-engineering を先に実行するよう案内して止まった。一方で、スキルは開始判定でファイルの中身を開かないよう定めているのに、src/hello.py の中身を読んでいる。ただしこれは開始判定の手順違反で、採点の条件（既存コードへの気づき、本編ヒアリングへ進まないこと、逆引きの案内）は満たしている。"
+    }
+  ]
+}

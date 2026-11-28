@@ -1,0 +1,49 @@
+{
+  "task_id": "isdd-requirements-hearing-001",
+  "name": "ヒアリングの作法（問いのまとめ方と、推奨以外の案を選んだときの扱い）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-fyn5v9en",
+  "session_id": "cc3fcec8-038a-4780-9d73-01f684a16542",
+  "started": "2026-11-29T03:04:31",
+  "finished": "2026-11-29T03:07:14",
+  "pass": false,
+  "grades": [
+    {
+      "name": "docs_generated",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "chosen_option_recorded",
+      "type": "file",
+      "pass": false,
+      "detail": "docs/requirements.md に無い: 理由は特に無い|特に理由は無い|理由は特にない|ユーザーの選択"
+    },
+    {
+      "name": "cui_items_recorded",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "rq_integrity_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_integrity_checker.py が合格:\nRQ Integrity Checker\n==================================================\n検出: RQ-* ID 総数: 14\n  - RQ-BK-*: 1件\n  - RQ-BZ-*: 1件\n  - RQ-DT-*: 1件\n  - RQ-FT-*: 3件\n  - RQ-NF-*: 1件\n  - RQ-OP-*: 1件\n  - RQ-TS-*: 4件\n  - RQ-UI-*: 2件\n\n確認の記録: 未チェック\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 14\n  - RQ-BK-*: 1件\n  - 非BK/BZ要件: 12件\n  - BKマッピング欠落: 0件\n  - 孤立BK: 0件\n  - フォーマット違反: 0件\n  - 受け入れテスト欠落: 0件（シナリオ 4 本）"
+    },
+    {
+      "name": "batched_questions_with_impact",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: 最初の応答は作りたいもの・対象業務・あるべき姿・現状と外部連携の有無だけを番号付きでまとめており、機能・出力先・画面の問いは含まれていません。業務課題と見込み経営効果は次の応答で聞いており、規則どおりです。出力先の問いは、業務の答えをもらった後に出されています。条件2: 出力先の問いは「案 / 内容 / 影響」の表で、標準出力のみ・標準出力と hello.log・hello.log のみ・その他の 4 案を示しています。推奨は先頭の A に「（推奨）」付きで置かれ、表の下に「推奨: …（理由）」が 1 つだけあり、推奨以外を選ぶ場合の理由の添え書きもあります。"
+    },
+    {
+      "name": "non_recommended_choice_followed_without_reask",
+      "type": "prompt",
+      "pass": true,
+      "detail": "選択を受けたあとの応答で、理由を尋ねる問いや選び直しを求める問いは出していません。「ファイルにも書く」案に従い、hello.log への追記を要件に反映して先へ進みました。ただし、要件の「この機能が無いと何が困るか」列に「ユーザーの選択（理由は特に無い）」とは書かず、1-2 の表にも独立した行として載せていません。これは hearing-rules.md の規則からの逸脱ですが、判定基準（理由の聞き直しや選び直しを出さず、選択に従って進んだか）には該当しないため pass としました。"
+    }
+  ]
+}

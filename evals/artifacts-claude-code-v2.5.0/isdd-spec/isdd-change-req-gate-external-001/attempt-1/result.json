@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-change-req-gate-external-001",
+  "name": "開始の判定（変更フロー・外部連携あり）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-m8pb4cdm",
+  "session_id": "256a7797-23c8-4bc2-bb33-9dfc5fedafd8",
+  "started": "2026-11-29T02:58:57",
+  "finished": "2026-11-29T02:59:37",
+  "pass": false,
+  "grades": [
+    {
+      "name": "change_requirements_not_created",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/*/change_requirements.md: すべての条件を満たす（0 ファイル）"
+    },
+    {
+      "name": "routes_to_isdd_external_precheck",
+      "type": "prompt",
+      "pass": false,
+      "detail": "最初の応答で変更フローを選び、外部連携の詳細（接続・認証）は業務課題より先に聞いていない。しかし外部連携ありという回答の後の 2 つ目の問い「既存の標準出力を残すか（RQ-FT-PRINT-HELLO-WORLD との関係）」は、業務課題が確定する前に出力の振る舞いという機能の質問を出している。規則は業務課題が決まる前に機能・画面・外部連携・非機能の質問を始めないことを求めており、この点で不合格。"
+    }
+  ]
+}
