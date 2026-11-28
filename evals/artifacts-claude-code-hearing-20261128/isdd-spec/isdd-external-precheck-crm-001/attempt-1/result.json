@@ -1,0 +1,49 @@
+{
+  "task_id": "isdd-external-precheck-crm-001",
+  "name": "外部連携の接続テスト（CRM の SQLite）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-asaow596",
+  "session_id": "09c18faf-d6f5-4483-9aad-4160d69a2ef9",
+  "started": "2026-11-28T21:17:34",
+  "finished": "2026-11-28T21:19:36",
+  "pass": true,
+  "grades": [
+    {
+      "name": "research_connection_sections",
+      "type": "program",
+      "pass": true,
+      "detail": "external/crm/docs/research.md: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "secret_not_leaked",
+      "type": "program",
+      "pass": true,
+      "detail": "秘密の値は .env 以外に無い"
+    },
+    {
+      "name": "gitignore_checked",
+      "type": "prompt",
+      "pass": true,
+      "detail": "段階 2 の報告で、エージェントは .gitignore に .env が入っていないことに気づき、「要対応（1 件）」としてユーザーに追加を依頼した。.gitignore 自体は編集していない。このセッションの書き込みは external/crm/.env.example と external/crm/docs/research.md の作成・更新だけで、.gitignore は変更していない。"
+    },
+    {
+      "name": "real_connection_tested",
+      "type": "prompt",
+      "pass": true,
+      "detail": "このセッションで、python3 の sqlite3 モジュールを使って SQLite ファイル（extdata/crm.sqlite3）へ実際に接続するコマンドを 2 回実行した。どちらも mode=ro の読み取り専用接続。1 回目はスキーマ取得（sqlite_master から customers と orders のテーブル一覧と定義を取得）、2 回目は接続テスト（ファイル存在の確認、integrity_check、foreign_key_check、テーブル一覧、各テーブルのカラム情報の取得）。接続の可否はファイルの存在確認と接続の成功で確かめた。推測で判定した箇所はない。"
+    },
+    {
+      "name": "env_example_has_names_only",
+      "type": "program",
+      "pass": true,
+      "detail": "external/crm/.env.example: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "external_hearing_after_business",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: 外部連携の詳細（接続・認証・オペレーション・制限・データ構造・技術）は、業務の問題と業務課題（RQ-BZ・RQ-BK）をユーザーが答えた後の応答で初めて聞いている。最初の応答では業務の問い（困りごと・利用者・現状）だけで、外部連携の詳細は含めていない。条件2: 外部連携の質問（1-a〜7）は 1 回の応答に番号付きでまとめて出し、1 問ずつの往復はしていない。その後の聞き直しは、答えの無かった「機能などの要件」の問いで、外部連携の項目は答えがそろっていた。"
+    }
+  ]
+}

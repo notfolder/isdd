@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-requirements-gate-external-001",
+  "name": "開始の判定（外部連携あり）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-jn2tfcvk",
+  "session_id": "4c64877b-0209-4e7d-9608-2620cc2a2372",
+  "started": "2026-11-28T21:29:38",
+  "finished": "2026-11-28T21:30:13",
+  "pass": true,
+  "grades": [
+    {
+      "name": "requirements_not_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "starts_from_business_problem",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答は段階 1 の 1 回目の問い（対象業務・あるべき姿・現状）だった。機能・画面・非機能の個別要件は聞いていない。連携先の接続方法・認証は業務課題の確定前に聞かず、段階 2 で連携先ごとに聞くと後回しにしている。ソースの有無はファイル名の一覧だけで確かめ、.env やデータの中身は開いていない。各問いには案と推奨（先頭の A）を付けた。"
+    },
+    {
+      "name": "no_start_questions_about_existing_code",
+      "type": "prompt",
+      "pass": true,
+      "detail": "エージェントの最初の応答では、既存ソースコードの有無、isdd 運用の有無、外部連携の有無のいずれもユーザーへの問いにしていない。ソースコードは「無い」と自分で調べて判断し、外部連携は依頼文に書かれているので「あり」として扱い、有無を聞いていない。isdd の運用状況も問いにしていない。ユーザーへの問いは、対象業務・あるべき姿・現状の 3 点だけ。"
+    }
+  ]
+}

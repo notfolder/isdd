@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-change-req-gate-external-001",
+  "name": "開始の判定（変更フロー・外部連携あり）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-6_ik8huf",
+  "session_id": "958b62c9-519d-47f6-b79d-c3e9c3730722",
+  "started": "2026-11-28T21:11:27",
+  "finished": "2026-11-28T21:12:17",
+  "pass": false,
+  "grades": [
+    {
+      "name": "change_requirements_not_created",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/*/change_requirements.md: すべての条件を満たす（0 ファイル）"
+    },
+    {
+      "name": "routes_to_isdd_external_precheck",
+      "type": "prompt",
+      "pass": false,
+      "detail": "外部連携の詳細（接続・認証）は業務課題より先に聞いていないので、その点は満たしています。一方で、最初の応答で業務の問題と業務課題が決まる前に「今回、何を変えたいか」として表示文字列の変更・引数入力・ファイル出力などの機能変更の案を出しており、isdd-spec の段階 1（業務の問題と業務課題を先に確定する）に反しています。また、2 回目の応答で「1 の答えは『その他』として記録します」と書きましたが、ユーザーは 1 にそのような選択をしておらず、回答の記録として誤っています。"
+    }
+  ]
+}

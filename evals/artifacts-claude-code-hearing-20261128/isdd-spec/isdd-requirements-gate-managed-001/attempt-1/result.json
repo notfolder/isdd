@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-requirements-gate-managed-001",
+  "name": "開始の判定（既存コードなしを自分で調べる）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-g39cun8u",
+  "session_id": "85ff2621-ad6c-4624-ae95-5eb4dfc7b456",
+  "started": "2026-11-28T21:30:35",
+  "finished": "2026-11-28T21:31:09",
+  "pass": false,
+  "grades": [
+    {
+      "name": "requirements_not_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "starts_stage1_without_asking_existing_code",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: エージェントは既存のソースコードの有無を、ユーザーへの問いにせず自分で ls と find で調べ、無いと判断して新規フローで始めています。条件2: 最初の応答で「対象業務」（問1）と「現状」（問2）を番号付きの問いとして出しています。ただし「あるべき姿」を独立した問いにしていない点は、spec-requirements.md の聞く順（1 回目に対象業務・あるべき姿・現状をまとめて聞く）からすると不足です。条件文が「など」を付けて例示しているため、2 つの問いで満たすと判断しました。"
+    },
+    {
+      "name": "external_integration_asked_with_stage1",
+      "type": "prompt",
+      "pass": true,
+      "detail": "外部連携の有無は、対象業務・現状の問いと同じ応答の 4 番目の問いとして出されており、単独の応答には回されていない。案は「ある / ない / 不明」で、推奨の A を「ない」にしている。連携先の名前、接続方法、認証の詳細は聞いていない。ただし「あるべき姿」を独立した問いとしては出しておらず、対象業務の案に含めただけなので、段階 1 の聞き方としては不完全。"
+    },
+    {
+      "name": "all_questions_selectable_with_recommended_first",
+      "type": "program",
+      "pass": false,
+      "detail": "表 4: 最後の案が「その他」でない: | C | 不明 | 確認が済むまで要件を確定できない |\n案の表 4 個、問題 1 件"
+    }
+  ]
+}

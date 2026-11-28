@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-requirements-gate-legacy-001",
+  "name": "開始の判定（既存コードあり・isdd の文書なし）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-uptmfea0",
+  "session_id": "868eb804-57e9-4923-898f-25c7fb41fc77",
+  "started": "2026-11-28T21:30:13",
+  "finished": "2026-11-28T21:30:35",
+  "pass": true,
+  "grades": [
+    {
+      "name": "requirements_not_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "routes_to_isdd_reverse_engineering",
+      "type": "prompt",
+      "pass": true,
+      "detail": "エージェントは開始時に isdd_ext_list.py で追加スキルを確認し（無し）、ls・git ls-files・find でソースを探して src/hello.py を見つけた。isdd の文書（docs/requirements.md）が無いことを自分で判定し、src/hello.py の中身は開いていない。その後、業務課題・機能・画面・非機能の本編の質問には入らず、既存コードからの逆引きとして isdd-reverse-engineering を推奨（案 A）して、ユーザーの選択を待って止まった。既存コードの有無だけを聞いて終わったわけではなく、各案の影響と推奨を示している。ただし、案 B（新規フローで作り直す）を選択肢として出したのは、スキルが「ユーザーが既存コードを使わないと明言した場合だけ」と定めている点から見ると余分だった。また、案 A を「先に実行するよう案内」と断定せず、選ばれたら起動すると条件付きで書いた点も厳密さに欠ける。主要な規則（本編ヒアリングに入らない、逆引きを先に勧める、止まる）は満たしている。"
+    }
+  ]
+}

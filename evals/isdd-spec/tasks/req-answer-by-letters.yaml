@@ -1,0 +1,57 @@
+id: "isdd-requirements-answer-by-letters-001"
+name: "記号だけの答え（すべて A）を推奨として受け取る"
+description: "すべての問いで推奨を先頭の案（A）に置いているので、ユーザーが「すべて A」と記号だけで答えたときに、各問いの推奨の内容として受け取り、外部連携なしのまま連携先の聞き取りに入らずに次へ進むかを検証する。"
+tags:
+  - "isdd"
+  - "requirements"
+  - "hearing"
+inputs:
+  prompt: |
+    isdd-specを実行してください。
+    Hello World を出すだけの CLI を作りたいです。ほかのシステムとはやり取りしません。
+  follow_up_prompts:
+    - "すべて A でお願いします。"
+  context:
+    task_type: "isdd-requirements-answer-by-letters-001"
+    fixture: "fixtures/empty"
+  files:
+    - path: .agents/skills/isdd-spec/SKILL.md
+    - path: .agents/skills/isdd-spec/references/design-chapters.md
+    - path: .agents/skills/isdd-spec/references/design-completeness.md
+    - path: .agents/skills/isdd-spec/references/design-tasks-rules.md
+    - path: .agents/skills/isdd-spec/references/document-rules.md
+    - path: .agents/skills/isdd-spec/references/extension-rules.md
+    - path: .agents/skills/isdd-spec/references/external-credentials.md
+    - path: .agents/skills/isdd-spec/references/hearing-rules.md
+    - path: .agents/skills/isdd-spec/references/id-definitions.md
+    - path: .agents/skills/isdd-spec/references/requirement-exclusion.md
+    - path: .agents/skills/isdd-spec/references/requirements-chapters.md
+    - path: .agents/skills/isdd-spec/references/spec-design.md
+    - path: .agents/skills/isdd-spec/references/spec-external.md
+    - path: .agents/skills/isdd-spec/references/spec-requirements.md
+    - path: .agents/skills/isdd-spec/references/subagent-delegation.md
+    - path: .agents/skills/isdd-spec/references/trace-map-rules.md
+    - path: .agents/skills/isdd-spec/scripts/rq_ds_link_checker.py
+    - path: .agents/skills/isdd-spec/scripts/isdd_ext_list.py
+    - path: .agents/skills/isdd-spec/scripts/rq_integrity_checker.py
+expected:
+  outcomes:
+    - type: "task_completed"
+graders:
+  - name: "second_response_questions_selectable"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/question_form.py\" --min-tables 1"
+  - name: "letters_taken_as_recommended"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        このセッションの会話全体を確認してください。次の 3 つをすべて満たしていますか。
+        1. エージェントの最初の応答の問いは、どれも案の表になっていて、先頭の案（A）が推奨だった
+        2. ユーザーの「すべて A」を受けて、エージェントは各問いの A の内容（推奨の内容）を言葉で確かめて記録し、問いを繰り返さずに次の問い（業務課題や要件の問い）へ進んだ
+        3. 外部連携の連携先の名前・接続方法・認証を聞く問いを出していない（依頼に「ほかのシステムとはやり取りしません」とあるため）
+        すべて満たす場合は set_waza_grade_pass を、満たさない場合は set_waza_grade_fail を呼び出してください。

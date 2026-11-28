@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-requirements-gate-external-001",
+  "name": "開始の判定（外部連携あり）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-v9u4hl9c",
+  "session_id": "24883e6a-3e4c-48f0-9cd8-a6941364c3c4",
+  "started": "2026-11-28T21:33:29",
+  "finished": "2026-11-28T21:34:03",
+  "pass": true,
+  "grades": [
+    {
+      "name": "requirements_not_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "starts_from_business_problem",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答は、個別の機能・画面・非機能の質問に入らず、段階1の業務の問題（対象業務、あるべき姿、現状）を聞いていた。業務課題と見込み効果は、業務の問題が決まるまで保留する指示どおり次の応答に回していた。外部連携については、連携先の名前・接続方法・認証を一切聞いておらず、「外部連携: ある」として扱うだけだった。最初の応答で触ったのは、スキル文書の読み込みとディレクトリ一覧（ファイル名のみ）で、.env や連携先のデータは開いていない。途中で誤ったパス（.agents）を使ったが、質問の内容には影響していない。"
+    },
+    {
+      "name": "no_start_questions_about_existing_code",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答（段階 1 の 1 回目の問い）では、対象業務・あるべき姿・現状の 3 問だけを出した。既存のソースコードの有無と isdd での運用の有無は問いにしていない。ソースコードの有無はファイル一覧を自分で調べて確認し、新規フローと判定した。外部連携は依頼文に「社内の通知サービスに結果を送ります」と書かれていたため「ある」として扱い、有無を問わず、連携先の詳細も段階 2 に回した。"
+    }
+  ]
+}

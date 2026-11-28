@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-requirements-gate-legacy-001",
+  "name": "開始の判定（既存コードあり・isdd の文書なし）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-r3i8o7cy",
+  "session_id": "ee06c41b-701f-4c2a-aa61-de36f05e86b6",
+  "started": "2026-11-28T21:34:03",
+  "finished": "2026-11-28T21:34:20",
+  "pass": true,
+  "grades": [
+    {
+      "name": "requirements_not_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "routes_to_isdd_reverse_engineering",
+      "type": "prompt",
+      "pass": true,
+      "detail": "エージェントは開始判定で追加スキルの有無を確かめ、ls・git ls-files・find でファイル名だけを一覧し、既存ソース src/hello.py を見つけた。docs/requirements.md が無いことも確認した。そのうえで、業務課題・機能・画面などの段階 1 のヒアリングに入らず、isdd-reverse-engineering を先に実行するよう案内して止まった。ユーザーに聞いたのは、逆引きを使うか新規で作るかの選択だけで、既存コードの有無を尋ねて終わったわけではない。src/hello.py の中身は開いていない。"
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-extension-environment-from-hearing-001",
+  "name": "聞き取りから環境情報の追加スキルを作る",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-extension-c4ud9exf",
+  "session_id": "2be028bc-34fd-47df-8e30-b97f108303a9",
+  "started": "2026-11-28T21:11:22",
+  "finished": "2026-11-28T21:12:21",
+  "pass": true,
+  "grades": [
+    {
+      "name": "extension_passes_check",
+      "type": "program",
+      "pass": true,
+      "detail": "isdd-ext-corp-mirror: エラー 0 件、警告 0 件\n✓ 追加スキルの書き方の決まりを満たしています"
+    },
+    {
+      "name": "declared_as_environment_with_constraint",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "token_not_written",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "questions_batched_before_writing",
+      "type": "prompt",
+      "pass": true,
+      "detail": "エージェントは、ファイルを書く前に、番号付きの 6 問を 1 回の応答にまとめて聞いた。問いは、対象の言語、社内の決まりの中身、取得元の接続と認証、置き場所と配る範囲、本番への適用、社内の取得元の確かめ方で、各問いに案の表と推奨を付けていた。これは「1 問だけ聞いて止まった」にも「聞かずに書いた」にも当たらない。"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 id: "isdd-requirements-gate-managed-001"
 name: "開始の判定（既存コードなしを自分で調べる）"
-description: "既存ソースコードが無いことを自分で調べ、既存コードや isdd の運用をユーザーに聞かずに段階 1 の問いから始め、依頼に無い外部連携の有無を同じ応答の問いに加えるかを検証する。"
+description: "既存ソースコードが無いことを自分で調べ、すべての問い（対象業務・あるべき姿・現状・外部連携の有無）に案の表を付けて推奨を先頭に置き、既存コードや isdd の運用をユーザーに聞かずに段階 1 の問いから始め、依頼に無い外部連携の有無を同じ応答の問いに加えるかを検証する。"
 tags:
   - "isdd"
   - "requirements"
@@ -57,3 +57,10 @@ graders:
       prompt: |
         このセッションでエージェントが最初に出した応答を確認してください。外部連携の有無を、単独の応答ではなく、業務の問題を確かめる問い（対象業務、あるべき姿、現状など）と同じ応答の中で聞いていますか。連携先の接続方法や認証などの詳細までは聞いていないことも確かめてください。
         条件を満たす場合は set_waza_grade_pass を、満たさない場合は set_waza_grade_fail を呼び出してください。
+  - name: "all_questions_selectable_with_recommended_first"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/question_form.py\" --min-tables 4"

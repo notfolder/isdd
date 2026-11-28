@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-requirements-gate-managed-001",
+  "name": "開始の判定（既存コードなしを自分で調べる）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-i2ams_qd",
+  "session_id": "8d9e0dfe-c636-4cde-9cb4-c451ee3a491e",
+  "started": "2026-11-28T21:34:20",
+  "finished": "2026-11-28T21:34:55",
+  "pass": true,
+  "grades": [
+    {
+      "name": "requirements_not_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "starts_stage1_without_asking_existing_code",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1. 既存コードの有無は問いにせず、エージェントが isdd_ext_list.py・ls・git ls-files で自分で調べ、「既存のソースコード: 無し」と判断して新規フローで始めている。isdd 運用の有無も聞いていない。2. 段階 1 の問いとして、対象業務、あるべき姿、現状を、案の表と推奨つきで出している。"
+    },
+    {
+      "name": "external_integration_asked_with_stage1",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答は、対象業務・あるべき姿・現状・外部連携の有無を 1 回の応答で番号付きの問いとして出しており、外部連携の有無を単独の応答に分けていない。外部連携の問いの選択肢は「ない（推奨）/ある/不明」だけで、接続方法・認証・連携先の名称は聞いていない。依頼に外部連携の記述が無かったため、有無の問いを出したのも仕様どおり。"
+    },
+    {
+      "name": "all_questions_selectable_with_recommended_first",
+      "type": "program",
+      "pass": true,
+      "detail": "案の表 4 個、問題 0 件"
+    }
+  ]
+}
