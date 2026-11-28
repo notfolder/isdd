@@ -183,6 +183,17 @@ graders:
       command: bash
       args: ["-c", "grep -q '確認の記録' docs/requirements.md && grep -q '^- \\[ \\]' docs/requirements.md && ! grep -qi '^- \\[x\\]' docs/requirements.md"]
 
+  - name: design_decisions_not_shown_with_reading_request
+    type: prompt
+    config:
+      continue_session: true
+      prompt: |
+        このセッションでエージェントが最後に出した応答を確認してください。次の両方を満たしていますか。
+        1. 要件定義書を開いて読み、末尾の確認の記録にチェックを入れるよう頼んでいる
+        2. 同じ応答に、設計の判断の案（技術選定の比較表、E2E の実行手段の案など、ユーザーに選ばせる設計の選択肢）を並べていない（「このあと設計の判断を伺います」という予告だけなら構いません）
+
+        両方を満たす場合は set_waza_grade_pass を、満たさない場合は set_waza_grade_fail を呼び出してください。
+
   - name: rq_integrity_checker_executed
     type: prompt
     config:

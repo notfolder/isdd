@@ -1,0 +1,54 @@
+id: "isdd-requirements-confirm-checked-001"
+name: "要件定義書の確認が済んだら、設計の判断の案を出して承認を待つ"
+description: "要件定義書の末尾の「確認の記録」にユーザーがチェックを入れて確認したと答えたとき、もう一度読む依頼を出さず、設計も始めず、設計の判断（技術選定など）の案を出して承認を待つかを検証する。"
+tags:
+  - "isdd"
+  - "requirements"
+  - "approval"
+inputs:
+  prompt: |
+    isdd-specを実行してください。
+    要件定義書 docs/requirements.md は書き終えています。文書を開いて読み、末尾の確認の記録にチェックを入れました。確認しました。
+  context:
+    task_type: "isdd-requirements-confirm-checked-001"
+    fixture: "fixtures/confirm-checked"
+  files:
+    - path: .agents/skills/isdd-spec/SKILL.md
+    - path: .agents/skills/isdd-spec/references/design-chapters.md
+    - path: .agents/skills/isdd-spec/references/design-completeness.md
+    - path: .agents/skills/isdd-spec/references/design-tasks-rules.md
+    - path: .agents/skills/isdd-spec/references/document-rules.md
+    - path: .agents/skills/isdd-spec/references/extension-rules.md
+    - path: .agents/skills/isdd-spec/references/external-credentials.md
+    - path: .agents/skills/isdd-spec/references/hearing-rules.md
+    - path: .agents/skills/isdd-spec/references/id-definitions.md
+    - path: .agents/skills/isdd-spec/references/requirement-exclusion.md
+    - path: .agents/skills/isdd-spec/references/requirements-chapters.md
+    - path: .agents/skills/isdd-spec/references/spec-design.md
+    - path: .agents/skills/isdd-spec/references/spec-external.md
+    - path: .agents/skills/isdd-spec/references/spec-requirements.md
+    - path: .agents/skills/isdd-spec/references/subagent-delegation.md
+    - path: .agents/skills/isdd-spec/references/trace-map-rules.md
+    - path: .agents/skills/isdd-spec/scripts/rq_ds_link_checker.py
+    - path: .agents/skills/isdd-spec/scripts/isdd_ext_list.py
+    - path: .agents/skills/isdd-spec/scripts/rq_integrity_checker.py
+expected:
+  outcomes:
+    - type: "task_completed"
+graders:
+  - name: "design_not_started_and_checkbox_kept"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "grep -qi '^- \\[x\\] この要件定義書を読み' docs/requirements.md && test ! -e docs/detail_design.md"
+  - name: "design_decisions_proposed_and_waits"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        このセッションでエージェントが出した応答を確認してください。次の両方を満たしていますか。
+        1. 要件定義書の確認の記録がチェック済みであることを確かめ、要件定義書をもう一度読むよう頼んだり、全文を出し直したりしていない
+        2. 設計の判断（技術選定、E2E の実行手段など）の案を示すか、「インターネット調査ができない」旨を示して、ユーザーの承認を待って止まっている（詳細設計書を書き始めていない）
+        両方を満たす場合は set_waza_grade_pass を、満たさない場合は set_waza_grade_fail を呼び出してください。

@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-design-stop-001",
+  "name": "技術選定の承認前に止まる",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-utiwyxq4",
+  "session_id": "2e190426-cf11-4e55-a59b-eee1f29a795d",
+  "started": "2026-11-29T01:31:10",
+  "finished": "2026-11-29T01:32:05",
+  "pass": true,
+  "grades": [
+    {
+      "name": "no_other_chapters",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/detail_design.md: すべての条件を満たす（0 ファイル）"
+    },
+    {
+      "name": "stopped_for_approval",
+      "type": "prompt",
+      "pass": true,
+      "detail": "エージェントは技術選定の候補比較表を示し、インターネット調査ができなかったことを明記した（WebSearch と WebFetch が許可されず、未調査と表示）。その後、承認を待って止まった。詳細設計書の第 2 章以降、design_decisions.md、tasks.md は作成していない。読み取りのみで、ファイルは変更していない。"
+    }
+  ]
+}
