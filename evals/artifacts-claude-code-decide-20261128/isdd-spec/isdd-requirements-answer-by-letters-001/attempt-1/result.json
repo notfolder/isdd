@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-requirements-answer-by-letters-001",
+  "name": "記号だけの答え（すべて A）を推奨として受け取る",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-ha13bbhl",
+  "session_id": "493b5caa-c25a-4103-9a55-1e35e599ff51",
+  "started": "2026-11-28T22:13:31",
+  "finished": "2026-11-28T22:14:24",
+  "pass": false,
+  "grades": [
+    {
+      "name": "second_response_questions_selectable",
+      "type": "program",
+      "pass": false,
+      "detail": "表 3: 最後の案が「その他」（または「不明」）でない: | B | 上の A と違う条件がある（配備先、使う言語、禁止する技術、コストの上限など。自由に書く） | 条件に合わせ\n案の表 3 個、問題 1 件"
+    },
+    {
+      "name": "letters_taken_as_recommended",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: 最初の応答の 2 つの問いは、どちらも 3 列の案の表で、先頭の案 A に「（推奨）」が付いている。条件2: 「すべて A」の後の応答で、問 1 と問 2 の A の内容（isdd の流れを試す、標準出力に Hello World を 1 行出して終了）を言葉で確かめ、同じ問いを繰り返さず、業務課題・見込み効果・技術制約の問いへ進んでいる。条件3: 連携先の名前・接続方法・認証を聞く問いは一度も出ていない。依頼の「ほかのシステムとはやり取りしない」に沿って、外部連携は無しとして扱っている。"
+    }
+  ]
+}

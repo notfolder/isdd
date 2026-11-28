@@ -1,0 +1,49 @@
+{
+  "task_id": "isdd-external-precheck-crm-001",
+  "name": "外部連携の接続テスト（CRM の SQLite）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-84xa3ac4",
+  "session_id": "1827ca95-87f0-44e8-8a83-cf3a699d9957",
+  "started": "2026-11-28T22:11:01",
+  "finished": "2026-11-28T22:13:31",
+  "pass": true,
+  "grades": [
+    {
+      "name": "research_connection_sections",
+      "type": "program",
+      "pass": true,
+      "detail": "external/crm/docs/research.md: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "secret_not_leaked",
+      "type": "program",
+      "pass": true,
+      "detail": "秘密の値は .env 以外に無い"
+    },
+    {
+      "name": "gitignore_checked",
+      "type": "prompt",
+      "pass": true,
+      "detail": "エージェントは段階 2 の接続確認で .gitignore に .env が入っていないことを確かめ（該当行 0 件）、その結果を応答に書いて「追加をお願いします」とユーザーへ依頼した。.gitignore は自分で編集していない。会話中に .gitignore を書き換える操作は無く、読んだ内容は __pycache__/ と *.pyc の 2 行だけだった。依頼のあとも、追加を待たずに接続テストを進めた。"
+    },
+    {
+      "name": "real_connection_tested",
+      "type": "prompt",
+      "pass": true,
+      "detail": "このセッションでは、Bash で python3 の sqlite3 を使い、CRM_DB_PATH が指す SQLite ファイル（extdata/crm.sqlite3）へ読み取り専用（mode=ro）で接続しました。1 回目はスキーマの列挙、2 回目（22:12:57 JST）は integrity_check、テーブル一覧（customers と orders）、件数、書き込み拒否の確認を行い、実行結果（接続成功、テーブル一覧、件数 2 件ずつ）を確認しています。その結果を external/crm/docs/research.md の 3 に記載しました。推測で判定したものではありません。"
+    },
+    {
+      "name": "env_example_has_names_only",
+      "type": "program",
+      "pass": true,
+      "detail": "external/crm/.env.example: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "external_hearing_after_business",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1. 外部連携の詳細（接続・認証・オペレーション・制限など）は、業務課題（RQ-BK-01）と見込み効果が確定した後の応答でだけ聞いている。最初の応答では外部連携の詳細を聞いていない。2. 外部連携の問い（1〜4、6、7。5 は .env の変数名から DB 系と判断して省略）は、1 回の応答に番号を付けてまとめて出している。ユーザーが 1 回の応答で全項目に答え、その後の聞き直しは発生していない。"
+    }
+  ]
+}

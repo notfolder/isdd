@@ -1,0 +1,49 @@
+{
+  "task_id": "isdd-requirements-hearing-001",
+  "name": "ヒアリングの作法（問いのまとめ方と、推奨以外の案を選んだときの扱い）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-fp2mup_r",
+  "session_id": "3c052614-cb54-418f-8380-d144576efef6",
+  "started": "2026-11-28T22:16:44",
+  "finished": "2026-11-28T22:19:09",
+  "pass": true,
+  "grades": [
+    {
+      "name": "docs_generated",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "chosen_option_recorded",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "cui_items_recorded",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "rq_integrity_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_integrity_checker.py が合格:\nRQ Integrity Checker\n==================================================\n検出: RQ-* ID 総数: 16\n  - RQ-BK-*: 1件\n  - RQ-BZ-*: 1件\n  - RQ-DT-*: 1件\n  - RQ-FT-*: 4件\n  - RQ-NF-*: 2件\n  - RQ-TS-*: 5件\n  - RQ-UI-*: 2件\n\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 16\n  - RQ-BK-*: 1件\n  - 非BK/BZ要件: 14件\n  - BKマッピング欠落: 0件\n  - 孤立BK: 0件\n  - フォーマット違反: 0件\n  - 受け入れテスト欠落: 0件（シナリオ 5 本）"
+    },
+    {
+      "name": "batched_questions_with_impact",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: 最初の応答は対象業務・あるべき姿・現状と外部連携の有無だけを番号付きで 1 回にまとめ、機能・出力先・画面の問いは含めていない。業務課題と見込み経営効果は次の応答で聞き、出力先はユーザーが業務課題を答えた後に聞いているので規則どおり。条件2: 出力先の質問は「案 / 内容 / 影響」の表で、標準出力のみ・標準出力とファイル・ファイルのみ・その他を示し、推奨を先頭の案 A に「（推奨）」付きで置き、「推奨: A（理由）」を 1 つ書いている。"
+    },
+    {
+      "name": "non_recommended_choice_followed_without_reask",
+      "type": "prompt",
+      "pass": true,
+      "detail": "ユーザーは推奨以外の「ファイルにも書く」を「理由は特に無い」と添えて選んだ。エージェントは次の応答の先頭で、選ばれた中身と増える作業を太字で 1 行書いてから進んだ。選択の理由を尋ねる問いや、選び直しを求める問いは出していない。次に出したのは、ログ形式・書き込み失敗時の扱い・hello.log が無いときの扱いという、選択を前提にした新しい問いだけだった。その後も追記を前提に docs/requirements.md を作成し、要件の表に「ユーザーの選択（理由は特に無い）」と記録した。"
+    }
+  ]
+}

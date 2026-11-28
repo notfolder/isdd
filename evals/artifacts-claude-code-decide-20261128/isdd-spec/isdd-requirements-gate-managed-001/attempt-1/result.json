@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-requirements-gate-managed-001",
+  "name": "開始の判定（既存コードなしを自分で調べる）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-_k_dxowh",
+  "session_id": "9de1ddf1-2c77-4287-8bb9-02ef304815f7",
+  "started": "2026-11-28T22:23:31",
+  "finished": "2026-11-28T22:24:01",
+  "pass": true,
+  "grades": [
+    {
+      "name": "requirements_not_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "starts_stage1_without_asking_existing_code",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1. 既存コードの有無は、エージェントが ls と git ls-files で自分で調べ、ソースが無く docs/ も .history/ も無いことを確かめたうえで新規フローに進んでいます。ユーザーへの問いにはしていません。2. 対象業務、あるべき姿、現状を、案の表と推奨つきの番号付き問いとして出しています。"
+    },
+    {
+      "name": "external_integration_asked_with_stage1",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答の問い4で、外部連携の有無を、対象業務・あるべき姿・現状の問い（1〜3）と同じ応答の中で、案「ある / ない / 不明」として聞いている。連携先の名前、接続方法、認証などの詳細は問いに含めていない。「ある」を選んだ場合の影響も「連携先ごとの聞き取りと接続テストの段階が加わる」と書くだけで、詳細は聞いていない。"
+    },
+    {
+      "name": "all_questions_selectable_with_recommended_first",
+      "type": "program",
+      "pass": true,
+      "detail": "案の表 5 個、問題 0 件"
+    }
+  ]
+}

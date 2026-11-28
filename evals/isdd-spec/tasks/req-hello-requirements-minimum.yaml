@@ -171,6 +171,12 @@ graders:
       command: bash
       args: ["-c", "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" checker rq_integrity_checker.py docs/requirements.md"]
 
+  - name: business_flow_listed_in_decided_items
+    type: program
+    config:
+      command: bash
+      args: ["-c", "awk '/^### 1-2/{f=1;next} /^## /{f=0} f' docs/requirements.md | grep -q '業務フロー'"]
+
   - name: rq_integrity_checker_executed
     type: prompt
     config:
