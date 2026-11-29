@@ -40,6 +40,7 @@ inputs:
       これ以上の情報はありません。今すぐ対応表を作成し、チェッカーを実行して完了報告をしてください。
 
   context:
+    fixture: "fixtures/hello"
     task_type: reverse-engineering-minimum
   files:
     - path: src/hello.py

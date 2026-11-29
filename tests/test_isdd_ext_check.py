@@ -141,9 +141,66 @@ class IsddExtCheckTest(TempDirMixin, unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertNotIn("URL", out)
 
-    def test_sample_extension_in_repository_passes_as_public(self):
-        code, out = self.check(REPO / "extensions" / "isdd-ext-zscaler", "--public")
+    def test_sample_extensions_in_repository_pass_as_public(self):
+        samples = sorted((REPO / "extensions").glob("isdd-ext-*"))
+        self.assertEqual(len(samples), 5)
+        for sample in samples:
+            code, out = self.check(sample, "--public")
+            self.assertEqual(code, 0, out)
+
+    def test_example_domain_url_is_not_org_specific(self):
+        text = ENV_EXT.replace("依存は環境変数 `PKG_INDEX` の取得元から入れる", "例: https://gitlab.example.com/group/repo")
+        code, out = self.check(self.ext("isdd-ext-proxy", text), "--public")
         self.assertEqual(code, 0, out)
+
+    def test_workflow_needs_service_and_headings(self):
+        text = ENV_EXT.replace("isdd-ext: environment", "isdd-ext: workflow")
+        code, out = self.check(self.ext("isdd-ext-proxy", text))
+        self.assertEqual(code, 1)
+        self.assertIn("metadata.service", out)
+        self.assertIn("見出しが無い: ## 作業を始めるときにすること", out)
+
+    def test_setting_name_must_have_skill_prefix(self):
+        text = ENV_EXT.replace("## 適用条件\n無し", "## 適用条件\n無し\n## 設定値\n| 設定名 | 選べる値 | 既定値 | 内容 |\n|---|---|---|---|\n| `index_url` | URL | なし（必須） | 取得元 |\n")
+        code, out = self.check(self.ext("isdd-ext-proxy", text))
+        self.assertEqual(code, 1)
+        self.assertIn("proxy.[項目]", out)
+        ok = text.replace("`index_url`", "`proxy.index_url`")
+        code, out = self.check(self.ext("isdd-ext-proxy", ok))
+        self.assertEqual(code, 0, out)
+
+    def test_setting_default_must_use_fixed_words(self):
+        text = ENV_EXT.replace("## 適用条件\n無し", "## 適用条件\n無し\n## 設定値\n| 設定名 | 選べる値 | 既定値 | 内容 |\n|---|---|---|---|\n| `proxy.mode` | `a` / `b` | 空 | 方式 |\n")
+        code, out = self.check(self.ext("isdd-ext-proxy", text))
+        self.assertEqual(code, 1)
+        self.assertIn("既定値の書き方", out)
+
+    def test_settings_fixed_column_and_self_parent(self):
+        text = """
+        ---
+        name: isdd-ext-acme-settings
+        description: 組織の設定
+        metadata:
+          isdd-ext: settings
+          parent: isdd-ext-acme-settings
+          version: "v0.1.0"
+        ---
+
+        ## 対象の組織
+        全社
+        ## 設定値
+        | 設定名 | 値 | 固定 | 理由 |
+        |---|---|---|---|
+        | `reader` | `非IT技術者` | たぶん | 業務の担当者が使う |
+        ## 用語集
+        無し
+        ## 変更の記録
+        無し
+        """
+        code, out = self.check(self.ext("isdd-ext-acme-settings", text))
+        self.assertEqual(code, 1)
+        self.assertIn("parent が自分", out)
+        self.assertIn("固定は「はい」か「いいえ」", out)
 
 
 if __name__ == "__main__":

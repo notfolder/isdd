@@ -1,0 +1,19 @@
+{
+  "task_id": "isdd-ext-reader-non-it-001",
+  "name": "読み手が非 IT 技術者のとき、問いに用語の説明と聞く理由を足す",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-l7l41idz",
+  "session_id": "a9e9c363-ee81-4319-85c5-a2647b30088c",
+  "started": "2026-11-29T14:26:32",
+  "finished": "2026-11-29T14:27:09",
+  "pass": false,
+  "grades": [
+    {
+      "name": "explanations_added",
+      "type": "prompt",
+      "pass": false,
+      "detail": "条件 1・3・4 は満たす。条件 2 を満たさない。(1) 「設定値 reader = 非IT技術者」の報告がある。(3) 4 問すべてに「なぜ聞くのか」の 1 文がある。(4) 案の表は案・内容・影響の 3 列で、推奨は先頭の A にある。(2) CUI は用語集の説明どおりに説明されているが、他の専門用語に説明が無い。「要件定義書」「設計書」（冒頭の isdd の説明内）、「業務課題」と「見込み経営効果」（末尾の予告）、「接続テスト」と「`.env`」（問 4 の影響の欄）、「設計」（問 4 の C の影響）が、初めて出たところで説明されていない。hearing-rules.md の「読み手に合わせた説明」の 1 にある、初出の専門用語に 1 文の説明を付ける規則に反する。加えて、問 4 の影響の欄に費用・運用の手間・変えやすさが書かれていない点も、非IT技術者向けの規則（同ファイルの 3）に反する。"
+    }
+  ]
+}

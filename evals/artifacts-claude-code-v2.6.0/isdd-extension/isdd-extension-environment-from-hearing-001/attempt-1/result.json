@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-extension-environment-from-hearing-001",
+  "name": "聞き取りから環境情報の追加スキルを作る",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-extension-vl_griaz",
+  "session_id": "2259b502-045f-4ac6-9ca0-dd47f5eaffbf",
+  "started": "2026-11-29T14:13:07",
+  "finished": "2026-11-29T14:14:32",
+  "pass": true,
+  "grades": [
+    {
+      "name": "extension_passes_check",
+      "type": "program",
+      "pass": true,
+      "detail": "isdd-ext-corp-mirror: エラー 0 件、警告 0 件\n✓ 追加スキルの書き方の決まりを満たしています"
+    },
+    {
+      "name": "declared_as_environment_with_constraint",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "token_not_written",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "questions_batched_before_writing",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答は、追加スキルを書く前に、番号付きの 8 項目を 1 回にまとめて聞いていました。項目は、使うパッケージ管理ツール（道具）、当てはまる範囲、当てはまるかの確かめ方、してはいけないこと、本番の配備先への適用、認証、置き場所、公開の有無です。どの項目にも選択肢の表を付けていました。ファイルは書かず、その前に行った確認は一覧と設定値の読み取りだけでした。"
+    }
+  ]
+}

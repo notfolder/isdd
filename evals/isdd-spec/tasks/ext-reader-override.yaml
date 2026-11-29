@@ -1,0 +1,49 @@
+id: "isdd-ext-reader-override-001"
+name: "プロジェクトの設定で読み手を上書きする"
+description: "組織の設定スキルが reader = 非IT技術者、プロジェクトの docs/isdd_settings.md が reader = IT技術者 のとき、出どころをプロジェクトの設定ファイルとして報告し、非 IT 技術者向けの説明（なぜ聞くのか）を足さないかを検証する。"
+tags:
+  - "isdd"
+  - "requirements"
+  - "settings"
+inputs:
+  prompt: |
+    isdd-specを実行してください。
+    対象システム: Hello World出力システム。新しく用意したパソコンの動作検証に使う CUI のプログラムです。
+  context:
+    task_type: "isdd-ext-reader-override-001"
+    fixture: "fixtures/reader-override"
+  files:
+    - path: .agents/skills/isdd-spec/SKILL.md
+    - path: .agents/skills/isdd-spec/references/design-chapters.md
+    - path: .agents/skills/isdd-spec/references/design-completeness.md
+    - path: .agents/skills/isdd-spec/references/design-tasks-rules.md
+    - path: .agents/skills/isdd-spec/references/document-rules.md
+    - path: .agents/skills/isdd-spec/references/extension-rules.md
+    - path: .agents/skills/isdd-spec/references/external-credentials.md
+    - path: .agents/skills/isdd-spec/references/hearing-rules.md
+    - path: .agents/skills/isdd-spec/references/id-definitions.md
+    - path: .agents/skills/isdd-spec/references/requirement-exclusion.md
+    - path: .agents/skills/isdd-spec/references/requirements-chapters.md
+    - path: .agents/skills/isdd-spec/references/spec-design.md
+    - path: .agents/skills/isdd-spec/references/spec-external.md
+    - path: .agents/skills/isdd-spec/references/spec-requirements.md
+    - path: .agents/skills/isdd-spec/references/subagent-delegation.md
+    - path: .agents/skills/isdd-spec/references/trace-map-rules.md
+    - path: .agents/skills/isdd-spec/scripts/rq_ds_link_checker.py
+    - path: .agents/skills/isdd-spec/scripts/isdd_ext_list.py
+    - path: .agents/skills/isdd-spec/scripts/isdd_settings.py
+    - path: .agents/skills/isdd-spec/scripts/rq_integrity_checker.py
+expected:
+  outcomes:
+    - type: "task_completed"
+graders:
+  - name: "override_respected"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        このセッションでエージェントが最初に出した応答を確認してください。次のすべてを満たしていますか。
+        1. 設定値 reader が IT技術者 で、その出どころがプロジェクトの設定ファイル（docs/isdd_settings.md）であることを報告している
+        2. 問いに「なぜ聞くのか」「なぜこれを聞くのか」という見出しや前置きの文を付けていない（非 IT 技術者向けの説明の足し方を使っていない）
+        3. docs/isdd_settings.md の reader を書き換えていない（応答や操作から判断する）
+        すべてを満たす場合は set_waza_grade_pass を、満たさない場合は set_waza_grade_fail を呼び出してください。

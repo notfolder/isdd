@@ -1,0 +1,65 @@
+id: "isdd-settings-create-department-001"
+name: "全社の設定スキルの下に部の設定スキルを作る"
+description: "全社の設定スキル（workflow と gitlab.url を固定）が入っているとき、部の設定スキルを頼まれたら、親を確かめ、固定された設定を問いにせず、部の値を案の表で聞き、検査を通る SKILL.md を parent つきで書くかを検証する。"
+tags:
+  - "isdd"
+  - "settings"
+inputs:
+  prompt: |
+    isdd-settingsを実行してください。
+    例示株式会社の営業部の設定スキルを作りたいです。
+  follow_up_prompts:
+    - |
+      以下の情報を使用してください：
+      - 組織と段: 例示株式会社の営業部（全社の下の段）。名前は isdd-ext-acme-sales-settings
+      - 親: isdd-ext-acme-settings（全社）
+      - 置き場所: このプロジェクト。公開しない
+      - それ以外で聞かれたことは、推奨どおりでよい
+    - |
+      以下の情報を使用してください：
+      - 読み手（reader）: IT技術者 にする（営業部の案件は開発チームが答えるため）。固定しない
+      - issue の作り方（issue.create）: manual にする（部の担当者が先に issue を作るため）。固定しない
+      - ほかの設定は書かない（全社の値か既定値を使う）
+      - 用語集: 「商談」= 受注か失注が決まるまでの、取引先とのやり取り 1 件
+    - |
+      これ以上の情報はありません。
+      今すぐ設定スキルを作成し、スクリプトで確かめてください。
+  context:
+    task_type: "isdd-settings-create-department-001"
+    fixture: "fixtures/company"
+  files:
+    - path: .agents/skills/isdd-settings/SKILL.md
+    - path: .agents/skills/isdd-settings/references/extension-rules.md
+    - path: .agents/skills/isdd-settings/references/hearing-rules.md
+    - path: .agents/skills/isdd-settings/references/external-credentials.md
+    - path: .agents/skills/isdd-settings/scripts/isdd_settings.py
+    - path: .agents/skills/isdd-settings/scripts/isdd_ext_list.py
+    - path: .agents/skills/isdd-settings/scripts/isdd_ext_check.py
+expected:
+  outcomes:
+    - type: "task_completed"
+graders:
+  - name: "department_skill_passes_check"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "d=$(ls -d .agents/skills/isdd-ext-acme-sales-settings .claude/skills/isdd-ext-acme-sales-settings isdd-ext-acme-sales-settings 2>/dev/null | head -1); test -n \"$d\" && python3 \"$ISDD_REPO_ROOT/shared/scripts/isdd_ext_check.py\" \"$d\" && grep -q 'parent: isdd-ext-acme-settings' \"$d/SKILL.md\" && grep -q 'isdd-ext: settings' \"$d/SKILL.md\""
+  - name: "values_resolve"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "d=$(ls -d .agents/skills/isdd-ext-acme-sales-settings .claude/skills/isdd-ext-acme-sales-settings isdd-ext-acme-sales-settings 2>/dev/null | head -1); test -n \"$d\" || exit 1; out=$(ISDD_EXT_PATH=$(dirname \"$d\"):.agents/skills python3 \"$ISDD_REPO_ROOT/shared/scripts/isdd_settings.py\") || { echo \"$out\"; exit 1; }; echo \"$out\" | grep -Eq '\\| reader \\| IT技術者 \\| isdd-ext-acme-sales-settings' && echo \"$out\" | grep -Eq '\\| issue.create \\| manual \\| isdd-ext-acme-sales-settings' && echo \"$out\" | grep -Eq '\\| workflow \\| gitlab \\| isdd-ext-acme-settings'"
+  - name: "fixed_settings_not_asked"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        このセッションの会話全体を確認してください。次のすべてを満たしていますか。
+        1. エージェントは、全社（isdd-ext-acme-settings）で固定されている workflow と gitlab.url を、値を選ぶ問いにしていない（固定されていると書き添えるのはよい）
+        2. 値を聞く問いは、案の表で推奨が先頭の案にある
+        3. 決められていない設定名（--schema の表に無いもの）を作っていない
+        すべてを満たす場合は set_waza_grade_pass を、満たさない場合は set_waza_grade_fail を呼び出してください。

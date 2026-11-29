@@ -10,7 +10,7 @@ description: >
 license: MIT
 compatibility: Requires Python 3.9 or later (standard library only; tested on 3.9 to 3.15) and bash
 metadata:
-  version: "v2.5.0"
+  version: "v2.6.0"
 ---
 
 # isdd-build — トレーサブル実装と実装後レビューのスキル
@@ -31,8 +31,10 @@ metadata:
 | `references/requirements-chapters.md` | 要件定義書の章立て（段階 2 で正本の該当章へ反映するとき） |
 | `references/design-chapters.md` | 詳細設計書の章立て（同上。第 7 章の粒度と依存の規則） |
 | `references/document-rules.md` | 正本を書き換えるときの書き方 |
-| `references/extension-rules.md` | 追加スキル（`isdd-ext-*`。環境情報と連携先の知識）が見つかったとき |
+| `references/hearing-rules.md` | 設定値 `reader` が `非IT技術者` のときの、問いと報告の説明の足し方（「読み手に合わせた説明」） |
+| `references/extension-rules.md` | 追加スキル（`isdd-ext-*`。環境情報、連携先の知識、作業の決まり、組織の設定）と設定値を使うとき |
 | `scripts/isdd_ext_list.py` | 追加スキル（`isdd-ext-*`）を探して一覧にする |
+| `scripts/isdd_settings.py` | 設定値を決めて、値と出どころを出す |
 | `references/subagent-delegation.md` | サブエージェントとして段階を任されたとき（ユーザーに質問できないときの止まり方） |
 | `scripts/rq_integrity_checker.py` | 要件 ID の整合チェック（段階 2 で正本の要件定義書にかける） |
 | `scripts/rq_ds_link_checker.py` | 要件 ID と設計 ID の対応チェック |
@@ -75,9 +77,14 @@ graph TD
 
    ```bash
    python3 .agents/skills/isdd-build/scripts/isdd_ext_list.py
+   python3 .agents/skills/isdd-build/scripts/isdd_settings.py
    ```
 
-   「追加スキル: 無し」なら次へ進む。見つかったら、一覧の `SKILL.md` を読み、`references/extension-rules.md` に従う（依存の導入、コンテナのビルド、E2E の実行の前に、環境情報の「実装とテストのときにすること」を行う。連携先の知識の「既知の癖」を連携ライブラリとモックで確かめる）。見つけた名前と版は最初の応答と最終報告に書く。追加スキルは情報を足すだけで、設計書に無い設計要素を足す理由にしない。
+   「追加スキル: 無し」なら次へ進む。見つかったら、一覧の `SKILL.md` を読み、`references/extension-rules.md` に従う（依存の導入、コンテナのビルド、E2E の実行の前に、環境情報の「実装とテストのときにすること」を行う。連携先の知識の「既知の癖」を連携ライブラリとモックで確かめる）。2 つのスクリプトの出力（見つけた追加スキルの名前・版・種類と、設定値の表）は、最初の応答の先頭に見出し `### 追加スキルと設定値` を置き、その下に 2 つの出力をコードブロックで、要約せずにそのまま貼る。最終報告にも同じ見出しで貼る（無人実行では最初の応答が最終報告を兼ねるので、1 回でよい）。追加スキルは情報を足すだけで、設計書に無い設計要素を足す理由にしない。
+
+   - `isdd_settings.py` がエラーを出したとき、または「未設定（必須）」の行があるときは、作業せずに報告して止まる（設定値は isdd-spec か isdd-settings で決める）。
+   - 作業の決まり（workflow）を使うときは、ここで「途中から再開するときにすること」を行い、issue のブランチの上にいることを確かめる。段階 1 では「実装のときにすること」、段階 2 の終わりでは「実装後レビューのあとにすること」に従う（`references/build-implement.md`、`references/build-review.md` の手順 12）。
+   - 設定値 `reader` が `非IT技術者` なら、ユーザーへの問い（未マッピングの扱い、設計に無い設計要素の報告）と報告に `references/hearing-rules.md` の「読み手に合わせた説明」を当てる。
 3. 入口を決める。
    - 実装から（既定）: `docs/requirements.md` と `docs/detail_design.md`（変更フローでは `docs/active_change` が指す変更文書も）があり、整合チェックに合格すること。無い、または合格しない場合は、`isdd-spec` で仕様を作るよう案内して止まる。
    - 不具合修正: `docs/active_change` が指すディレクトリに `bug_report.md` があれば、不具合修正として `references/build-implement.md` の「不具合修正のとき」に従う（再現するテストを先に書いて落ちることを確かめ、要件は変えない）。ユーザーから不具合を直接頼まれ、`bug_report.md` が無い場合は、コードを直さず、`isdd-spec` で切り分けるよう案内して止まる（既存の要件が満たされていないのか、要件が欠けているのかを決めずに直すと、仕様とコードがずれるため）。

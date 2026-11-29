@@ -105,17 +105,22 @@
 | 規則 | スクリプト | テスト |
 |---|---|---|
 | 追加スキルが 1 つも無くてもエラーにしない | isdd_ext_list | `test_no_extension_is_not_an_error` |
-| `isdd-ext-` で始まり、frontmatter に `metadata.isdd-ext: environment` か `connector` があるものだけを追加スキルとして読む。種類と版を出す | isdd_ext_list | `test_project_extension_is_found_with_kind_and_version`、`test_skills_without_prefix_or_declaration_are_ignored_or_reported` |
+| `isdd-ext-` で始まり、frontmatter に `metadata.isdd-ext`（`environment`・`connector`・`workflow`・`settings`）があるものだけを追加スキルとして読む。種類と版を出す | isdd_ext_list | `test_project_extension_is_found_with_kind_and_version`、`test_skills_without_prefix_or_declaration_are_ignored_or_reported` |
 | `name` がフォルダ名と違うもの、`connector` で `metadata.system` が無いものは読まずに警告する | isdd_ext_list | `test_name_must_match_directory`、`test_connector_requires_system` |
 | 同じ名前の追加スキルは、プロジェクトの側をホームの側より優先する。`.claude/skills` が `.agents/skills` へのリンクでも二重に数えない | isdd_ext_list | `test_project_takes_precedence_over_user_scope`、`test_symlinked_skill_root_is_not_counted_twice` |
 | ホームの追加スキルも探す。`ISDD_EXT_NO_USER=1` で探さない（評価に利用者の追加スキルを混ぜないため）。`ISDD_EXT_PATH` のフォルダを最優先で探す | isdd_ext_list | `test_user_scope_is_found_and_can_be_disabled`、`test_extra_path_is_searched_first` |
-| リポジトリの見本（`extensions/isdd-ext-zscaler`）は宣言の決まりを満たす | isdd_ext_list | `test_sample_extension_in_repository_is_valid` |
+| `workflow` で `metadata.service` が無いものは読まずに警告する。`settings` は `metadata.parent` を一覧に出す | isdd_ext_list | `test_workflow_needs_service`、`test_settings_parent_is_listed` |
+| リポジトリの見本（`extensions/` の 5 つ）は宣言の決まりを満たす | isdd_ext_list | `test_sample_extension_in_repository_is_valid` |
 
 ## 追加スキルの書き方（extension-rules.md「追加スキルの書き方」、external-credentials.md）
 
 | 規則 | スクリプト | テスト |
 |---|---|---|
-| 宣言と種類ごとの見出しがそろっていれば合格 | isdd_ext_check | `test_valid_environment_and_connector_pass`、`test_sample_extension_in_repository_passes_as_public` |
+| 宣言と種類ごとの見出しがそろっていれば合格 | isdd_ext_check | `test_valid_environment_and_connector_pass`、`test_sample_extensions_in_repository_pass_as_public` |
+| `workflow` には `metadata.service` と作業の決まりの見出しが要る | isdd_ext_check | `test_workflow_needs_service_and_headings` |
+| 手順を持つ追加スキルの設定名は `[スキル名から isdd-ext- を除いたもの].[項目]`。既定値は `` `値` ``・`なし（必須）`・`なし（任意）` のどれか | isdd_ext_check | `test_setting_name_must_have_skill_prefix`、`test_setting_default_must_use_fixed_words` |
+| `settings` の固定は「はい」か「いいえ」。`parent` は自分を指さない | isdd_ext_check | `test_settings_fixed_column_and_self_parent` |
+| 例示用のドメイン（`example.com` など）の URL は組織に固有の値とみなさない | isdd_ext_check | `test_example_domain_url_is_not_org_specific` |
 | 種類ごとの見出しが 1 つでも無ければエラー | isdd_ext_check | `test_missing_heading_fails` |
 | `connector` では、「出典と確認日」以外の各節に「確認: 」の行が要る（確かめたことと未確認を節ごとに分ける） | isdd_ext_check | `test_connector_section_without_confirmation_line_fails` |
 | フォルダ名は `isdd-ext-` で始め、`name` と同じにする | isdd_ext_check | `test_name_and_prefix_rules` |
@@ -123,3 +128,20 @@
 | description は 1024 バイト以内 | isdd_ext_check | `test_description_over_1024_bytes_fails` |
 | 接続情報の値を追加スキルのどのファイルにも書かない（`--env` の値と突き合わせる。短い値は見ない。出力に値を写さない） | isdd_ext_check | `test_env_value_in_any_file_fails_and_short_values_are_ignored` |
 | 組織に固有の値（IP アドレス、URL、利用者のフォルダのパス）は警告し、公開する場合（`--public`）はエラー。「出典と確認日」の節の URL は対象外 | isdd_ext_check | `test_org_specific_values_warn_and_fail_only_when_public`、`test_url_in_source_section_is_allowed` |
+
+## 設定値（extension-rules.md「設定値」）
+
+| 規則 | スクリプト | テスト |
+|---|---|---|
+| 追加スキルが無ければ本体の既定値だけを出し、作業の決まりに共通の設定は出さない | isdd_settings | `test_defaults_without_any_settings` |
+| 値は プロジェクトの設定ファイル → 設定スキルの鎖の下の段 → 上の段 → 既定値 の順に探す。段の数は決めない | isdd_settings | `test_project_overrides_department_overrides_company`、`test_three_levels` |
+| 作業の決まりは、共通の設定の既定値をそのサービス用に変えられる | isdd_settings | `test_workflow_default_override_by_service` |
+| 上の段で固定した値を、下の段やプロジェクトで別の値にするとエラー。同じ値なら通す | isdd_settings | `test_fixed_value_cannot_be_changed_below`、`test_fixed_value_cannot_be_changed_by_project`、`test_same_value_as_fixed_is_allowed` |
+| 鎖が 2 本以上あるときは `org` が必須。`org` で選ぶと、選ばなかった設定スキルを「使わない」に出す | isdd_settings | `test_two_departments_need_org` |
+| 親が入っていない、親がめぐる、`org` が入っていない設定スキルを指すとエラー | isdd_settings | `test_missing_parent_and_cycle`、`test_org_must_name_installed_settings` |
+| 決められていない設定名、選べない値、URL でない URL の値はエラー | isdd_settings | `test_unknown_setting_name_is_error`、`test_invalid_value_is_error`、`test_url_type_is_checked` |
+| 使う作業の決まりの必須の設定値が無ければ「未設定（必須）」に出す。作業の決まりが 2 つ以上で決まらないときは `workflow` だけを聞く。`git remote` の接続先で決まるならそれを使う | isdd_settings | `test_required_value_of_active_workflow_is_missing`、`test_two_workflows_need_choice`、`test_workflow_from_git_remote` |
+| 用語集は、プロジェクト → 下の段 → 上の段の順に先の説明を使う | isdd_settings | `test_glossary_project_first_then_lower_level` |
+| `--set` は理由を必須にし、ファイルが無ければ作り、同じ設定名の行を置き換える。決められていない設定名と固定された値は書かない。`--unset` で消す | isdd_settings | `test_set_creates_file_and_replaces_row`、`test_set_requires_reason_and_known_name`、`test_set_refuses_fixed_value`、`test_unset_removes_row` |
+| `--schema` は本体と追加スキルの設定名を出す。リポジトリの見本はエラー無しで値が決まる | isdd_settings | `test_schema_lists_body_and_extension_settings`、`test_repository_samples_resolve_without_errors` |
+| 作業の決まりがあるときだけ `commit-msg` フックを作る。番号の書き方は `--commit-ref` か設定値 `commit.ref`。番号の無いメッセージを拒否し、マージは通す | isdd_setup | `test_no_workflow_no_commit_msg_hook`、`test_commit_msg_hook_rejects_message_without_issue`、`test_commit_ref_from_workflow_settings` |

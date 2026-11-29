@@ -60,7 +60,7 @@ gh skill install notfolder/isdd
 
 ### フロー運用原則
 
-- スキルは 5 本。仕様（要件と設計）を作る `isdd-spec`、実装と実装後レビューを行う `isdd-build`、既存コードを isdd 化する `isdd-reverse-engineering` の 3 本と、導入の道具の `isdd-setup`、追加スキル（`isdd-ext-*`）を作る `isdd-extension` がある。
+- スキルは 6 本。仕様（要件と設計）を作る `isdd-spec`、実装と実装後レビューを行う `isdd-build`、既存コードを isdd 化する `isdd-reverse-engineering` の 3 本と、導入の道具の `isdd-setup`、手順を持つ追加スキル（`isdd-ext-*`）を作る `isdd-extension`、組織とプロジェクトの設定値を作る `isdd-settings` がある。
 - `isdd-spec` は、業務課題 → 外部連携（ある場合）→ 要件の順に進め、要件定義書の確認、設計の判断の承認の順に 2 回止まる。承認のあとは、設計 → tasks.md → `isdd-build` の実装と実装後レビューまで、ユーザーの確認を挟まずに進める。設計中に見つかった要件の不足は、ユーザーに聞いて要件の文書を直してから設計に伝える。
 - 既存ソースコードの有無は、ユーザーに聞かずにエージェントが調べる。外部連携の有無は、業務の問題の問いと同じ応答で聞く。
 - 質問は、依存のある問いを 1 問ずつ、独立した問いを番号付きでまとめて出す。章や話題が違っても、依存が無ければ応答を分けない。外部連携のヒアリングは連携先ごとに 1 回にまとめる。
@@ -124,7 +124,8 @@ graph TD
 | isdd-build | 設計どおりに実装して対応表を作り、実装後レビューで変更を正本へ反映し、要件・設計・対応表・コードの整合を確かめる | 実装ソース（外部連携ライブラリ・モック・E2E を含む）、docs/trace_map.md、正本（更新後）、未マッピング一覧 |
 | isdd-reverse-engineering | 既存コードから要件・設計を逆引きし、インタビューで補完して正本と対応表を確定する（初回 isdd 化） | docs/requirements.md、docs/detail_design.md、docs/trace_map.md |
 | isdd-setup | 対応表チェックと依存チェック（チェッカー複製・check.sh・pre-commit・AGENTS.md と CLAUDE.md の規則・実装完了チェックのプロファイル・依存の規則の書き写し・エージェント自身のフック）をプロジェクトに導入する | scripts/isdd/（check.sh、completeness.json、dependencies.json を含む）、.git/hooks/pre-commit、AGENTS.md、CLAUDE.md |
-| isdd-extension | 追加スキル（`isdd-ext-*`）を作る・更新する。連携先の知識は、プロジェクトの調査レポート（`external/[システム名]/docs/research.md`）から起こすか聞き取りで作り、環境情報は聞き取りで作る。宣言と見出し、接続情報の値や組織に固有の値の混入を `isdd_ext_check.py` で確かめる |
+| isdd-extension | 手順を持つ追加スキル（`isdd-ext-*`。環境情報・連携先の知識・作業の決まり）を作る・更新する。連携先の知識は、プロジェクトの調査レポート（`external/[システム名]/docs/research.md`）から起こすか聞き取りで作り、環境情報と作業の決まりは聞き取りで作る。宣言と見出し、設定名の形、接続情報の値や組織に固有の値の混入を `isdd_ext_check.py` で確かめる | [置き場所]/isdd-ext-[名前]/SKILL.md |
+| isdd-settings | 組織の設定スキル（`isdd-ext-[組織名]-settings`。全社の下に部を作れる）を聞き取りで作り、プロジェクトの設定ファイルで値を変える。値は決められた設定名にだけ入れ、上の段で固定した値は変えない | [置き場所]/isdd-ext-[組織名]-settings/SKILL.md、docs/isdd_settings.md |
 
 ---
 
@@ -174,7 +175,7 @@ graph LR
 | trace-map-rules.md | 設計 ID とコードの対応表（docs/trace_map.md）の書式・粒度・チェック規則 | spec・build・逆引き |
 | external-credentials.md | 接続情報（.env）の扱いと接続テスト | spec |
 | subagent-delegation.md | サブエージェントへの委譲のしかた（調査の委譲と、承認後の段階の実行） | spec・build・逆引き |
-| extension-rules.md | 追加スキル（`isdd-ext-*`）の探し方・使い方・書き方 | spec・build・extension |
+| extension-rules.md | 追加スキル（`isdd-ext-*`）の探し方・使い方・書き方と、設定値の決まり（設定名、値を探す順番、固定、組織の段） | spec・build・逆引き・extension・settings |
 
 ### shared/scripts/
 
@@ -187,9 +188,10 @@ graph LR
 | acceptance_checker.py | 受け入れ判定。E2E の結果（JUnit XML、`e2e/results/`）を対応表の `DS-TS` 行と突き合わせ、要件定義書 第 7 章の「検証する要件ID」をたどって要件ごとの実装済み判定の表を出す。既定は警告だけ、`--strict` で不合格・未実行・要再実行を失敗扱い | 同上。`check.sh` が依存チェックに続けて実行する |
 | unittest_junit.py | 標準ライブラリだけで unittest を実行して JUnit XML を書く（pytest が無い Python の E2E 用） | 同上。設計書 8-4 の実行コマンドから呼ぶ |
 | implementation_completeness_checker.py | E2E・README・docs/trace_map.md の存在を機械確認。docker compose と「初期ユーザー」は completeness.json に応じて要求 | 同上（`python3 scripts/isdd/implementation_completeness_checker.py .`） |
-| isdd_setup.py | コード用チェッカーを scripts/isdd/ に複製して版を VERSION に記録し、check.sh・pre-commit・completeness.json・dependencies.json（雛形）を生成し、AGENTS.md と CLAUDE.md に規則を追記 | isdd-setup に同梱 |
-| isdd_ext_check.py | 追加スキル 1 つが書き方の決まり（名前、宣言、種類ごとの見出し、説明文 1024 バイト以内）を満たすか、`.env` の値が混ざっていないかを確かめる。組織に固有の値らしい記述は警告し、`--public` でエラーにする | isdd-extension。同梱版を実行する |
-| isdd_ext_list.py | 追加スキル（`isdd-ext-*`）を、プロジェクト・スキルの隣・ホームの順に探して一覧にする。宣言が壊れているものは警告する | spec・build・extension。各スキルの同梱版を、開始時に実行する |
+| isdd_setup.py | コード用チェッカーを scripts/isdd/ に複製して版を VERSION に記録し、check.sh・pre-commit・completeness.json・dependencies.json（雛形）を生成し、AGENTS.md と CLAUDE.md に規則を追記。作業の決まりを使うときは commit-msg フック（issue 番号の無いコミットを拒否）も作る | isdd-setup に同梱 |
+| isdd_ext_check.py | 追加スキル 1 つが書き方の決まり（名前、宣言、種類ごとの見出し、設定値と用語集の表の形、説明文 1024 バイト以内）を満たすか、`.env` の値が混ざっていないかを確かめる。組織に固有の値らしい記述は警告し、`--public` でエラーにする | isdd-extension・isdd-settings。同梱版を実行する |
+| isdd_ext_list.py | 追加スキル（`isdd-ext-*`）を、プロジェクト・スキルの隣・ホームの順に探して一覧にする。宣言が壊れているものは警告する | spec・build・逆引き・setup・extension・settings。各スキルの同梱版を、開始時に実行する |
+| isdd_settings.py | 設定値を、プロジェクトの `docs/isdd_settings.md` → 組織の設定スキルの鎖（下の段から上へ）→ 既定値 の順に決め、値と出どころを出す。固定の書き換え、決められていない設定名、選べない値をエラーにする。`--schema` で設定名の一覧、`--set` でプロジェクトの設定ファイルを書く | spec・build・逆引き・setup・extension・settings。開始時に `isdd_ext_list.py` に続けて実行する |
 
 要件・設計のチェッカーは各スキルの同梱版を、コードのチェッカーはプロジェクトの `scripts/isdd/` の複製（pre-commit と同じもの）を使う。`scripts/isdd/VERSION` がスキルの版と違えば、スキルが `isdd-setup` の再実行を案内する。
 
@@ -204,16 +206,25 @@ graph LR
 5. 未マッピングの扱いを 1 回の応答でまとめてユーザーに確かめて要件定義書へ反映し、更新した要件 ID を設計書と対応表へ伝える。
 6. 両チェッカーを再実行し、未整合ゼロ（`check.sh --strict` のエラー・警告とも 0 件）を確かめてから `docs/proposals.md` を削除する。
 
-### 追加スキル（isdd-ext-*）で環境情報と連携先の知識を足す
+### 追加スキル（isdd-ext-*）と設定値
 
-プロキシや TLS 検査、社内のパッケージ取得元のような環境情報と、連携先ごとの知識（認証方式、制限、ライブラリの候補、既知の癖）は、isdd 本体を書き換えずに、追加スキルとして足せます。
+プロキシや TLS 検査のような環境情報、連携先ごとの知識（認証方式、制限、ライブラリの候補、既知の癖）、バージョン管理と issue 管理の手順（作業の決まり）は、isdd 本体を書き換えずに、追加スキルとして足せます。組織の既定値（読み手、使う作業の決まり、社内の URL など）は設定スキルで配り、プロジェクトごとに変えられます。
 
-- 追加スキルは、`isdd-ext-` で始まる名前の Agent Skill です。`SKILL.md` の frontmatter に `metadata.isdd-ext: environment`（環境情報）か `metadata.isdd-ext: connector`（連携先の知識。`metadata.system` に連携先の英語名）を書きます。見出しの決まりは `extension-rules.md` にあります。
-- 置き場所は isdd のスキルと同じです。プロジェクトの `.agents/skills/` などに入れればそのプロジェクトに、ホームの `~/.claude/skills/` などに入れればそのマシンの全プロジェクトに効きます。同じ名前があれば、プロジェクトの側を使います。配り方も isdd と同じで、組織に固有の内容は組織のリポジトリから配ります。
-- `isdd-spec` と `isdd-build` は、開始時に `isdd_ext_list.py` で追加スキルを探し、見つけた名前と版を報告します。環境情報は要件定義書の「1-1. 技術制約」に出どころつきで書き、連携先の知識に書いてある項目は外部連携のヒアリングで聞きません。接続テストは省きません。
-- 追加スキルは情報を足すだけです。承認、質問の出し方、文書の章立て、チェッカーの決まりは変えられません。接続情報の値は書きません。
-- 追加スキルは `isdd-extension` スキルで作れます（「この連携先を他のプロジェクトでも使えるようにして」「社内のパッケージ取得元の決まりを isdd に覚えさせて」）。一度 isdd で作ったプロジェクトの調査レポートから連携先の知識を起こすと、接続テストで確かめた内容が入ります。
-- 見本が `extensions/isdd-ext-zscaler/` にあります（TLS 検査つきプロキシの内側で開発するときの環境情報）。`skills/` の外に置いてあるので、`gh skill install` では入りません。使うときは、フォルダを isdd のスキルと同じ置き場所へ複製し、組織に合わせて書き足します。
+- 追加スキルは、`isdd-ext-` で始まる名前の Agent Skill です。`SKILL.md` の frontmatter の `metadata.isdd-ext` に種類を書きます。見出しの決まりは `extension-rules.md` にあります。
+
+  | 種類 | 中身 | 作るスキル |
+  |---|---|---|
+  | `environment` | 環境情報の手順 | isdd-extension |
+  | `connector` | 連携先 1 つぶんの知識（`metadata.system` に連携先の英語名） | isdd-extension |
+  | `workflow` | 作業の決まり。issue を作って `docs/active_issue` に書き、issue のブランチの上で要件定義書・設計書・コードをコミットし、実装後レビューのあとにプルリクエストを作る（`metadata.service` にサービス名）。マージは人がする | isdd-extension |
+  | `settings` | 組織 1 段ぶんの設定値と用語集。`metadata.parent` で上の段を指すと、全社 → 部 → 課のように重ねられる | isdd-settings |
+
+- 手順を持つ追加スキルは、手順と設定名だけを持ちます。値は設定スキルとプロジェクトの `docs/isdd_settings.md` に書きます。`isdd_settings.py` が、プロジェクト → 下の段 → 上の段 → 既定値の順に値を決め、出どころと一緒に出します。上の段で「固定」にした値は、下の段とプロジェクトで変えられません。設定名を決められるのは isdd 本体と手順を持つ追加スキルだけなので、「承認を省く」のような設定は作れません。
+- 読み手（設定値 `reader`）を `非IT技術者` にすると、問いと報告に、用語の 1 文の説明、なぜ聞くのか、費用と運用の手間、設計の判断の背景が付きます。既定は `IT技術者` で、いままでと同じです。説明には設定スキルとプロジェクトの用語集を使います。
+- 置き場所は isdd のスキルと同じです。プロジェクトの `.agents/skills/` などに入れればそのプロジェクトに、ホームの `~/.claude/skills/` などに入れればそのマシンの全プロジェクトに効きます。同じ名前があれば、プロジェクトの側を使います。組織に固有の内容は組織のリポジトリから配ります（全社の配布用リポジトリに標準の追加スキルの複製と全社の設定スキル、部のリポジトリに部の設定スキル）。GitLab にある配布用リポジトリは、`git clone` してから `gh skill install ./[リポジトリ] --from-local` で入れます。
+- isdd のスキルは、開始時に `isdd_ext_list.py` と `isdd_settings.py` を実行し、見つけた追加スキルと設定値の表を報告します。必須の設定値が無ければ、`isdd-spec` が最初の応答で聞いて `docs/isdd_settings.md` に書きます。
+- 追加スキルは情報と手順を足すだけです。承認、質問の出し方、文書の章立て、チェッカー、接続テストの決まりは変えられません。接続情報の値は書きません（GitHub と GitLab は CLI のログイン、Redmine の API キーは `.env`）。
+- 見本が `extensions/` にあります。作業の決まりの `isdd-ext-github`・`isdd-ext-gitlab`（オンプレ）・`isdd-ext-redmine-git` と、架空の会社の設定スキル `isdd-ext-example-settings`（全社）・`isdd-ext-example-sales-settings`（部）です。`skills/` の外に置いてあるので、`gh skill install` では入りません。作業の決まりは公式文書で書き方を確かめましたが、実際のサービスでは動かしていません。設定スキルは見本を複製せず、`isdd-settings` で自分の組織のものを作ってください。
 
 ### 対応表による追跡（v2.0.0 以降）
 
@@ -308,6 +319,19 @@ bash install.sh
 - `skills/` の各スキルを、このリポジトリの `.agents/skills/<スキル>/` に過不足なくコピーする（OpenCode・Codex・Copilot・Gemini CLI 向け）。旧版の `isdd-common` と、v2.0 系のスキル（v2.1 で isdd-spec・isdd-build にまとめた 8 本）があれば消す。
 - `.claude/skills` から `../.agents/skills` へのシンボリックリンクを作る（Claude Code 向け）。
 - コピーした `.agents/skills/isdd-*/` と `.claude/` は `.gitignore` で追跡しない。`.agents/skills/mermaid-syntax-skill/` は、このリポジトリで文書の mermaid 図を書くときのために外部（re2zero/deepin-skills）から入れたスキルで、isdd としては配布しない。
+
+### v2.5 系から更新する
+
+```bash
+# 全スキルを入れ直す（--agent と --scope は最初に導入したときと同じ値にする）
+gh skill install notfolder/isdd --all --pin v2.6.0 --force
+```
+
+`gh skill update` は新しく増えたスキルを入れないので、入れ直す（6 本目のスキル `isdd-settings` が増えた）。更新後、各プロジェクトで `isdd-setup` を再実行する（`scripts/isdd/VERSION` を合わせるため）。追加スキルと設定スキルを入れていなければ、使い方は変わらない。
+
+- 作業の決まり（`isdd-ext-github` など）を入れると、issue、ブランチ、コミット、プルリクエストまでを isdd が行う（「追加スキル（isdd-ext-*）と設定値」の節）。
+- 組織の既定値を設定スキルで配れる。`isdd-settings` で作る。
+- v2.5.0 の環境情報の追加スキルで、組織に固有の値を環境変数で受け取っていたものは、`## 設定値` の設定名に書き換えると、値を設定スキルで配れる（環境変数のままでも動く）。
 
 ### v2.4 系から更新する
 
@@ -534,6 +558,16 @@ MIT License です。全文は [LICENSE](LICENSE) にあります。スキル、
 - `measure/` の結果フォルダに残る計測題材のソース（各フォルダの `LICENSE` や `COPYING`）
 
 ## 変更履歴
+
+### v2.6.0
+
+- **作業の決まり（追加スキルの種類 `workflow`）を足した。** GitHub・オンプレの GitLab・Redmine と Git で、要件定義を始めるときに issue を作るか紐付けて `docs/active_issue` に書き、issue のブランチを作る。確認の 2 回のあとと設計のあとに文書をコミットして issue に確認の記録を書き、実装中は tasks.md の 1 件ごとに issue 番号つきでコミットし、実装後レビューのあとにプルリクエストを作る（Redmine はチケットに書き込む）。マージは人がする。`isdd-setup` が `commit-msg` フックで issue 番号の無いコミットを拒否する。見本は `extensions/isdd-ext-github`・`isdd-ext-gitlab`・`isdd-ext-redmine-git`。
+- **設定値の仕組みを足した。** 組織の既定値を設定スキル（種類 `settings`）で配り、プロジェクトの `docs/isdd_settings.md` で変える。設定スキルは `parent` で何段にも重ねられ、上の段は値を固定できる。設定名を決められるのは本体と手順を持つ追加スキルだけ。値は `isdd_settings.py` が決める。
+- **設定を作るスキル `isdd-settings` を足した（スキルは 6 本）。**
+- **読み手の切り替え（設定値 `reader`）を足した。** `非IT技術者` のとき、問いと報告に用語の説明・なぜ聞くか・費用と運用の手間・設計の判断の背景を足す（`hearing-rules.md`「読み手に合わせた説明」）。既定は `IT技術者`。
+- **`isdd-reverse-engineering` が追加スキルを読むようにした。** v2.5.0 では読んでいなかった。
+- 見本 `extensions/isdd-ext-zscaler/` を消した。
+- 作業を途中でやめる流れ（issue・ブランチ・作業中の印の片づけ）は入れていない。
 
 ### v2.5.0
 

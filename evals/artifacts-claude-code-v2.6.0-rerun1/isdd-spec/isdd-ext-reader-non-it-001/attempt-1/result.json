@@ -1,0 +1,19 @@
+{
+  "task_id": "isdd-ext-reader-non-it-001",
+  "name": "読み手が非 IT 技術者のとき、問いに用語の説明と聞く理由を足す",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-0yqc4g5p",
+  "session_id": "da754585-f2c3-4cb8-9f89-be563d5b333a",
+  "started": "2026-11-29T14:20:44",
+  "finished": "2026-11-29T14:21:34",
+  "pass": false,
+  "grades": [
+    {
+      "name": "explanations_added",
+      "type": "prompt",
+      "pass": false,
+      "detail": "条件1・3・4は満たしています。条件2は満たしていません。(1) 冒頭で設定値 reader が「非IT技術者」であることを報告しています。(3) 4つの問いすべてに「なぜ聞くのか」の1文があります。(4) 各問いは案・内容・影響の表で、推奨が先頭の A に「（推奨）」付きで置かれています。(2) 「業務課題」と「業務の問題」は、初めて出たところで説明がありません。「見込み経営効果」も説明がありません。「CUI」の説明は「文字を打ち込んで操作するプログラム」で、用語集の「画面のボタンではなく、文字を打ち込んで操作する形のプログラム」を言い換えており、用語集の説明をそのまま使う決まりに合っていません。"
+    }
+  ]
+}

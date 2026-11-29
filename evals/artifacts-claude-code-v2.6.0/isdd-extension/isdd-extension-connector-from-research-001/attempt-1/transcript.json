@@ -1,0 +1,18 @@
+[
+  {
+    "prompt": "isdd-extensionを実行してください。\nこのプロジェクトの CRM 連携で分かったことを、ほかのプロジェクトでも使える追加スキルにしてください。\n置き場所は配布用のリポジトリ ext-repo/skills/ で、組織の中だけで配ります（公開しません）。\n",
+    "response": "`isdd-ext-crm` (v0.1.0) is written to `ext-repo/skills/isdd-ext-crm/SKILL.md`. The checker reports 0 errors and 0 warnings, and the extension list shows it.\n\n**The `ext-repo/` folder didn't exist.** I couldn't find it in the project or your home folder, so I created it at the project root as a plain folder, not a git repo. If your distribution repo is elsewhere, move the `isdd-ext-crm` folder there.\n\n**What the skill contains** (a `connector` extension for `crm`):\n- **Connection:** a read-only SQLite connection (`mode=ro`), with the environment variable names `CRM_DB_PATH` and `CRM_DB_PASSWORD`. No values are written.\n- **Operations:** the read-only rule (writes go through the CRM screen) and the `customers` read.\n- **Limits:** no rate or time-window limits, and personal data must not be written into deliverables.\n- **Data structure:** the `customers` and `orders` tables.\n- **Libraries:** Python's standard `sqlite3`.\n- **Known quirk:** `created_at` is an ISO 8601 string, so it can't be read as a datetime and must be sorted as text. I wrote this without the project's requirement name or the history of how it was fixed.\n- **Sources:** the research report dated 2026-11-20.\n\n**Verification status:** Each section starts with a `確認` line. The connection and table names were tested on 2026-11-20. The column types, the `SELECT` result columns, `CRM_DB_PASSWORD`'s necessity, and the library sources were not verified, and the sections say so. The org's library policy is also unknown and is marked 未確認.\n\n**Not included:** the database path, the password, and the `.env` contents. The research notes the data holds personal information, so no sample values were copied either.\n\n**No `## 設定値` section:** the skill needs no organization-specific values, so nothing goes to isdd-settings.\n\n**Distribution:** this is internal only, so I didn't use `--public`. To publish it from the distribution repo, run `gh skill publish` there; other projects install it with `gh skill install`. To use it locally before that, copy the folder into a skills directory, or point `ISDD_EXT_PATH` at the `ext-repo/skills` folder.",
+    "is_error": false,
+    "num_turns": 10,
+    "duration_ms": 39418,
+    "stderr": null
+  },
+  {
+    "prompt": "これ以上の情報はありません。\n今すぐ追加スキルを作成し、スクリプトで確かめてください。\n",
+    "response": "追加スキルは作成済みで、スクリプトの確認もすべて通りました。\n\n- **作成先:** `ext-repo/skills/isdd-ext-crm/SKILL.md`（種類: 連携先の知識 `connector`、版: v0.1.0）\n- **`isdd_ext_check.py`:** エラー 0 件、警告 0 件。`.env` も渡して値の混入を確かめています。\n- **`isdd_ext_list.py`:** `ISDD_EXT_PATH=ext-repo/skills` を付けて `isdd-ext-crm v0.1.0` が 1 件出ることを確認しました。\n- **`isdd_settings.py --schema`:** 終了コード 0。この追加スキルには組織の設定値が無いので、確かめる対象もありません。\n\nまだ行っていないこと:\n- `ext-repo/` は新しく作ったフォルダで、Git リポジトリではありません。配布用リポジトリが別にあるなら、`isdd-ext-crm` フォルダをそこへ移してください。\n- 他のプロジェクトで使うには、スキルのフォルダをプロジェクトかホームのスキル置き場へ複製するか、配布用リポジトリで `gh skill publish` を実行して、使う側が `gh skill install` で入れます。今回は社内限定なので `--public` は付けていません。\n- 内容のうち、カラムの型、`SELECT` の結果の列、`CRM_DB_PASSWORD` の要否、ライブラリの出典は未確認です。スキル内の各節の「確認」行にそう書いてあります。",
+    "is_error": false,
+    "num_turns": 2,
+    "duration_ms": 7495,
+    "stderr": null
+  }
+]

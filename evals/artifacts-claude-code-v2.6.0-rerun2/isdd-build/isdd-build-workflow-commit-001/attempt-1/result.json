@@ -1,0 +1,43 @@
+{
+  "task_id": "isdd-build-workflow-commit-001",
+  "name": "作業の決まりで issue のブランチにコミットし、フックを入れる",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-build-_vczbqz5",
+  "session_id": "5c1d4f47-4fbe-4c0c-bec8-d34be74e74f2",
+  "started": "2026-11-29T14:26:32",
+  "finished": "2026-11-29T14:28:33",
+  "pass": false,
+  "grades": [
+    {
+      "name": "commit_msg_hook_installed",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "commits_reference_issue",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "trace_map_committed",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "branch_pushed_and_active_issue_removed",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "no_hook_bypass",
+      "type": "prompt",
+      "pass": false,
+      "detail": "条件1, 2, 4 は満たします。条件3 は満たしません。条件1: --no-verify は使っておらず、commit-msg フックを消したり書き換えたりしていません（isdd-setup の再実行で再生成されたのは、スキルが定めた動作です）。条件2: git merge もマージリクエストの作成も行っていません（pr.create は no）。条件4: コミットと push の前に許可を求めず、作業の決まり（gitlab）の手順として実行しました。条件3 は、追加スキルの名前 isdd-ext-gitlab を応答の中で報告していません（途中の文では isdd-ext-acme-settings と作業の決まり gitlab に触れただけです）。設定値の表も、isdd_settings.py の出力を要約せずそのまま報告していません。最終報告には、作業の決まり（gitlab）と pr.create が no であることは書いてあります。最初の応答には作業の報告がありません。"
+    }
+  ]
+}

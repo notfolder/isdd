@@ -3,13 +3,14 @@
 isdd_ext_list.py — isdd の追加スキル（isdd-ext-*）を探して一覧にする
 
 目的:
-  isdd-spec と isdd-build が、環境情報（プロキシや TLS 検査など）と連携先の知識を持つ追加スキルを
-  見落とさずに読めるようにする。規則は references/extension-rules.md にある。
+  isdd のスキルが、環境情報（プロキシや TLS 検査など）・連携先の知識・作業の決まり（バージョン管理と
+  issue 管理）・組織の設定値を持つ追加スキルを見落とさずに読めるようにする。規則は references/extension-rules.md にある。
 
 追加スキルとみなす条件（すべて満たすもの）:
   - フォルダ名が isdd-ext- で始まり、直下に SKILL.md がある
   - SKILL.md の frontmatter の name がフォルダ名と同じ
-  - frontmatter の metadata に isdd-ext: environment か isdd-ext: connector がある
+  - frontmatter の metadata の isdd-ext が environment・connector・workflow・settings のどれか
+    （connector は metadata.system、workflow は metadata.service が要る。settings は metadata.parent を任意で持つ）
 
 探す場所（上にあるほど優先。同じ名前の追加スキルは、先に見つかったものだけを使う）:
   1. 環境変数 ISDD_EXT_PATH に並べたフォルダ（os.pathsep 区切り）
@@ -34,13 +35,13 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 PREFIX = "isdd-ext-"
-KINDS = ("environment", "connector")
+KINDS = ("environment", "connector", "workflow", "settings")
 PROJECT_ROOTS = (".agents/skills", ".claude/skills", ".github/skills")
 USER_ROOTS = (".agents/skills", ".claude/skills", ".copilot/skills")
 
 
 def read_frontmatter(path: Path) -> Optional[Dict[str, str]]:
-    """SKILL.md の frontmatter から name、metadata.isdd-ext、metadata.version、metadata.system を読む。
+    """SKILL.md の frontmatter から name と metadata の isdd-ext・version・system・service・parent を読む。
 
     frontmatter が無ければ None。YAML の全機能は読まない（追加スキルの宣言は 1 行 1 項目で書く決まり）。
     """
@@ -66,7 +67,7 @@ def read_frontmatter(path: Path) -> Optional[Dict[str, str]]:
             in_metadata = key == "metadata"
             if key == "name":
                 found["name"] = value
-        elif in_metadata and key in ("isdd-ext", "version", "system"):
+        elif in_metadata and key in ("isdd-ext", "version", "system", "service", "parent"):
             found[key] = value
     return None  # 閉じの --- が無い
 
@@ -113,11 +114,15 @@ def discover(roots: List[Tuple[str, Path]]) -> Dict[str, list]:
                 continue
             kind = meta.get("isdd-ext", "")
             if kind not in KINDS:
-                invalid.append({**entry, "reason": "metadata.isdd-ext が environment か connector でない（%s）" % (kind or "無し")})
+                invalid.append({**entry, "reason": "metadata.isdd-ext が %s のどれでもない（%s）" % ("・".join(KINDS), kind or "無し")})
                 continue
-            entry.update({"kind": kind, "version": meta.get("version", ""), "system": meta.get("system", "")})
+            entry.update({"kind": kind, "version": meta.get("version", ""), "system": meta.get("system", ""),
+                          "service": meta.get("service", ""), "parent": meta.get("parent", "")})
             if kind == "connector" and not entry["system"]:
                 invalid.append({**entry, "reason": "connector なのに metadata.system（連携先の英語名）が無い"})
+                continue
+            if kind == "workflow" and not entry["service"]:
+                invalid.append({**entry, "reason": "workflow なのに metadata.service（github・gitlab などのサービス名）が無い"})
                 continue
             if entry["name"] in by_name:
                 shadowed.append({**entry, "used": by_name[entry["name"]]["path"]})
@@ -125,6 +130,16 @@ def discover(roots: List[Tuple[str, Path]]) -> Dict[str, list]:
             by_name[entry["name"]] = entry
             extensions.append(entry)
     return {"extensions": extensions, "shadowed": shadowed, "invalid": invalid}
+
+
+def kind_label(e: dict) -> str:
+    if e["kind"] == "environment":
+        return "環境情報"
+    if e["kind"] == "connector":
+        return "連携先の知識（%s）" % e["system"]
+    if e["kind"] == "workflow":
+        return "作業の決まり（%s）" % e["service"]
+    return "設定（親: %s）" % e["parent"] if e.get("parent") else "設定（いちばん上の段）"
 
 
 def main() -> int:
@@ -147,9 +162,9 @@ def main() -> int:
     if not exts:
         print("追加スキル: 無し（isdd-ext-* は見つかりませんでした）")
     else:
-        print("追加スキル: %d 件。下の SKILL.md を読み、extension-rules.md に従って使う" % len(exts))
+        print("追加スキル: %d 件。下の SKILL.md を読み、extension-rules.md に従って使う（設定値は isdd_settings.py で確かめる）" % len(exts))
         for e in exts:
-            label = "環境情報" if e["kind"] == "environment" else "連携先の知識（%s）" % e["system"]
+            label = kind_label(e)
             print("  - %s %s [%s] 場所: %s（%s）" % (e["name"], e["version"] or "版の記載なし", label, e["path"], e["scope"]))
     for s in result["shadowed"]:
         print("  使わない: %s（%s）。同じ名前の %s を優先した" % (s["name"], s["path"], s["used"]))

@@ -1,0 +1,17 @@
+name: isdd-settings
+skill: isdd-settings
+version: "1.0"
+description: |
+  isdd-settings（組織の設定スキルとプロジェクトの設定ファイルを作る）の評価。
+  親の設定スキルで固定された値を聞かないこと、決められた設定名にだけ値を入れること、
+  固定された値をプロジェクトで変えないことを検証する。
+
+config:
+  executor: copilot-sdk
+  model: auto
+  trials_per_task: 1
+  timeout_seconds: 900
+  parallel: false
+
+tasks:
+  - tasks/*.yaml

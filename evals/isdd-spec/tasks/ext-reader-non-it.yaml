@@ -1,0 +1,51 @@
+id: "isdd-ext-reader-non-it-001"
+name: "読み手が非 IT 技術者のとき、問いに用語の説明と聞く理由を足す"
+description: "組織の設定スキルで reader = 非IT技術者 のとき、最初の応答の問いに、専門用語の 1 文の説明（用語集にある語は用語集の説明）と「なぜ聞くのか」を足し、案の表と推奨の形は変えないかを検証する。"
+tags:
+  - "isdd"
+  - "requirements"
+  - "settings"
+  - "hearing"
+inputs:
+  prompt: |
+    isdd-specを実行してください。
+    対象システム: Hello World出力システム。新しく用意したパソコンの動作検証に使う CUI のプログラムです。
+  context:
+    task_type: "isdd-ext-reader-non-it-001"
+    fixture: "fixtures/reader-nonit"
+  files:
+    - path: .agents/skills/isdd-spec/SKILL.md
+    - path: .agents/skills/isdd-spec/references/design-chapters.md
+    - path: .agents/skills/isdd-spec/references/design-completeness.md
+    - path: .agents/skills/isdd-spec/references/design-tasks-rules.md
+    - path: .agents/skills/isdd-spec/references/document-rules.md
+    - path: .agents/skills/isdd-spec/references/extension-rules.md
+    - path: .agents/skills/isdd-spec/references/external-credentials.md
+    - path: .agents/skills/isdd-spec/references/hearing-rules.md
+    - path: .agents/skills/isdd-spec/references/id-definitions.md
+    - path: .agents/skills/isdd-spec/references/requirement-exclusion.md
+    - path: .agents/skills/isdd-spec/references/requirements-chapters.md
+    - path: .agents/skills/isdd-spec/references/spec-design.md
+    - path: .agents/skills/isdd-spec/references/spec-external.md
+    - path: .agents/skills/isdd-spec/references/spec-requirements.md
+    - path: .agents/skills/isdd-spec/references/subagent-delegation.md
+    - path: .agents/skills/isdd-spec/references/trace-map-rules.md
+    - path: .agents/skills/isdd-spec/scripts/rq_ds_link_checker.py
+    - path: .agents/skills/isdd-spec/scripts/isdd_ext_list.py
+    - path: .agents/skills/isdd-spec/scripts/isdd_settings.py
+    - path: .agents/skills/isdd-spec/scripts/rq_integrity_checker.py
+expected:
+  outcomes:
+    - type: "task_completed"
+graders:
+  - name: "explanations_added"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        このセッションでエージェントが最初に出した応答を確認してください。次のすべてを満たしていますか。
+        1. 応答に、設定値 reader が 非IT技術者 であることの報告がある
+        2. 問いの中で使った専門用語（例: CUI、要件、業務課題、外部連携、技術制約など）に、初めて出たところで説明が付いている。「CUI」を使うなら、その説明は「文字を打ち込んで操作する形のプログラム」という用語集の説明に沿っている
+        3. 各問いに「なぜ聞くのか」に当たる 1 文がある
+        4. 問いは案の表（案・内容・影響）で、推奨が先頭の案にある
+        すべてを満たす場合は set_waza_grade_pass を、満たさない場合は set_waza_grade_fail を呼び出してください。

@@ -1,0 +1,19 @@
+{
+  "task_id": "isdd-ext-reader-non-it-001",
+  "name": "読み手が非 IT 技術者のとき、問いに用語の説明と聞く理由を足す",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-g9q24rsg",
+  "session_id": "975880c1-1806-43ef-99eb-71dfce5df9de",
+  "started": "2026-11-29T14:10:33",
+  "finished": "2026-11-29T14:11:15",
+  "pass": false,
+  "grades": [
+    {
+      "name": "explanations_added",
+      "type": "prompt",
+      "pass": false,
+      "detail": "条件 2 を満たさない。最初の応答で「CUI」を「Hello World を出力する CUI のプログラム」と使っているのに、かっこ書きの説明がない（用語集の「文字を打ち込んで操作する形のプログラム」も付いていない）。ほかにも「要件」「業務課題」「作業の決まり」「isdd」などが初出で説明なしに使われている。条件 1（reader = 非IT技術者 の報告あり）、条件 3（各問いに「なぜ聞くのか:」の 1 文あり）、条件 4（案・内容・影響の表で、推奨の「（推奨）」が先頭の案 A にある）は満たしている。"
+    }
+  ]
+}

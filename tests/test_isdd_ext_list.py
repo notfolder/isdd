@@ -115,8 +115,24 @@ class IsddExtListTest(TempDirMixin, unittest.TestCase):
     def test_sample_extension_in_repository_is_valid(self):
         repo = Path(__file__).resolve().parent.parent
         result = self.run_list({"ISDD_EXT_PATH": str(repo / "extensions"), "ISDD_EXT_NO_USER": "1"})
-        self.assertEqual([e["name"] for e in result["extensions"]], ["isdd-ext-zscaler"])
+        self.assertEqual(sorted(e["name"] for e in result["extensions"]),
+                         ["isdd-ext-example-sales-settings", "isdd-ext-example-settings", "isdd-ext-github",
+                          "isdd-ext-gitlab", "isdd-ext-redmine-git"])
         self.assertEqual(result["invalid"], [])
+
+    def test_workflow_needs_service(self):
+        text = ENV_EXT.replace("isdd-ext: environment", "isdd-ext: workflow")
+        write(self.project(), ".agents/skills/isdd-ext-proxy/SKILL.md", text)
+        result = self.run_list()
+        self.assertEqual(result["extensions"], [])
+        self.assertIn("metadata.service", result["invalid"][0]["reason"])
+
+    def test_settings_parent_is_listed(self):
+        text = ENV_EXT.replace("isdd-ext: environment", "isdd-ext: settings\n  parent: isdd-ext-top")
+        write(self.project(), ".agents/skills/isdd-ext-proxy/SKILL.md", text)
+        result = self.run_list()
+        self.assertEqual(result["extensions"][0]["kind"], "settings")
+        self.assertEqual(result["extensions"][0]["parent"], "isdd-ext-top")
 
 
 if __name__ == "__main__":

@@ -12,7 +12,7 @@ description: >
 license: MIT
 compatibility: Requires Python 3.9 or later (standard library only; tested on 3.9 to 3.15) and bash
 metadata:
-  version: "v2.5.0"
+  version: "v2.6.0"
 ---
 
 # isdd-spec — インタビュー駆動 仕様スキル
@@ -31,7 +31,7 @@ metadata:
 | `references/spec-external.md` | 段階 2: 外部連携のヒアリング、接続テスト、調査、要件との突き合わせ |
 | `references/spec-design.md` | 段階 4・5: 技術選定、外部連携の設計、設計の書き方、保存と tasks.md |
 | `references/spec-bugfix.md` | 変更フローで依頼が不具合の報告のとき: 切り分け、不具合の記録（`bug_report.md`）、要件を変えない直し |
-| `references/hearing-rules.md` | すべての質問（まとめ方、選択肢の表、推奨以外の案が選ばれたときの記録、用語の確定、形態ごとの確認項目） |
+| `references/hearing-rules.md` | すべての質問（まとめ方、選択肢の表、読み手に合わせた説明、推奨以外の案が選ばれたときの記録、用語の確定、形態ごとの確認項目） |
 | `references/requirements-chapters.md` | 要件定義書の章立て |
 | `references/design-chapters.md` | 詳細設計書の章立てと技術選定の手順 |
 | `references/design-completeness.md` | 設計の網羅性チェック |
@@ -42,10 +42,11 @@ metadata:
 | `references/document-rules.md` | 文書の書き方と、作成後のレビュー |
 | `references/external-credentials.md` | `.env` と接続情報の扱い |
 | `references/subagent-delegation.md` | 外部仕様やライブラリの調査を委譲するとき、承認後の段階をサブエージェントに任せるとき |
-| `references/extension-rules.md` | 追加スキル（`isdd-ext-*`。環境情報と連携先の知識）が見つかったとき |
+| `references/extension-rules.md` | 追加スキル（`isdd-ext-*`。環境情報、連携先の知識、作業の決まり、組織の設定）と設定値を使うとき |
 | `scripts/rq_integrity_checker.py` | 要件 ID の整合チェック |
 | `scripts/rq_ds_link_checker.py` | 要件 ID と設計 ID の対応チェック |
 | `scripts/isdd_ext_list.py` | 追加スキル（`isdd-ext-*`）を探して一覧にする |
+| `scripts/isdd_settings.py` | 設定値（組織の設定スキルとプロジェクトの `docs/isdd_settings.md`）を決めて、値と出どころを出す |
 
 ## 流れ
 
@@ -71,13 +72,19 @@ graph TD
 
 ## 開始の判定
 
-最初に、追加スキル（環境情報や連携先の知識を足す `isdd-ext-*`）があるかを、次のコマンドで確かめる。ほかの作業より先に実行し、結果（見つけた名前・版・種類、または「無し」）を最初の応答に書く。
+最初に、追加スキル（環境情報・連携先の知識・作業の決まり・組織の設定を足す `isdd-ext-*`）と設定値を、次のコマンドで確かめる。ほかの作業より先に実行し、結果（見つけた名前・版・種類、または「無し」と、設定値の表）を最初の応答に書く。
 
 ```bash
 python3 .agents/skills/isdd-spec/scripts/isdd_ext_list.py
+python3 .agents/skills/isdd-spec/scripts/isdd_settings.py
 ```
 
 「追加スキル: 無し」なら、そのまま下へ進む。見つかったら、一覧の `SKILL.md` を読み、`references/extension-rules.md` に従って使う（環境情報は要件定義書の「1-1. 技術制約」に出どころつきで書き、連携先の知識に書いてある項目は外部連携のヒアリングで聞かない。接続テストは省かない）。追加スキルは情報を足すだけで、このスキルの規則とユーザーの回答が優先する。
+
+- `isdd_settings.py` がエラーを出したら、エラーの文を報告して止まる（値を自分で選び直さない）。
+- 表に「未設定（必須）」の行があれば、最初の応答の問いに、ほかの独立した問いと並べて入れる（`references/extension-rules.md` の「未設定の必須の設定値」）。答えは `isdd_settings.py --set` で書く。
+- 設定値 `reader` が `非IT技術者` なら、すべての問いと報告に `references/hearing-rules.md` の「読み手に合わせた説明」を当てる。
+- 作業の決まり（workflow）を使うとき（表に `workflow` の行がある）は、下の 1 でフローを決めたあと、ヒアリングを始める前に、その作業の決まりの「作業を始めるときにすること」を行う（issue を決めて `docs/active_issue` に書き、issue のブランチを作る）。issue の番号を聞くときは、段階 1 の最初の問いと同じ応答に入れる。不具合の報告のときは `references/spec-bugfix.md` の 1 で行う。途中から再開するときは、「途中から再開するときにすること」を行う。
 
 1. フローを決める。
    - `docs/requirements.md` と `docs/detail_design.md` の両方がある → 変更フロー（実装済みの仕様がある）。変更の記録は `.history/[YYYYMMDD]-[タスク名]/` に書く。
@@ -131,7 +138,7 @@ python3 .agents/skills/isdd-spec/scripts/isdd_ext_list.py
 
 返事を受けたら、要件定義書の「確認の記録」を確かめる（`python3 .agents/skills/isdd-spec/scripts/rq_integrity_checker.py docs/requirements.md --require-confirmed`。出力の「確認の記録:」の行を見る）。
 
-- 「チェック済み」（ユーザーが文書を開いてチェックを入れた）→ 2 回目（設計の判断の承認）へ進む。
+- 「チェック済み」（ユーザーが文書を開いてチェックを入れた）→ 作業の決まりを使うときは「確認を受けたときにすること」（要件定義書のコミットと issue への記録）を行ってから、2 回目（設計の判断の承認）へ進む。
 - 「未チェック」→ エージェントが黙ってチェックを入れない。全文を会話に出す前に受けた「承認します」は、チェックを入れる根拠にしない（ユーザーは文書を読まずに言っているため）。チェックを入れてよいのは、全文を出した応答の**次の**ユーザーの返事で承認を受けたあとだけで、全文を出した応答の中では文書を書き換えない。要件定義書の全文を、省略も要約もせずに会話に出し（文書を読み直して、表も図のコード（mermaid）も含めて一字一句そのまま貼る。図を「（業務フロー図: …）」のような説明文に置き換えない。同じ会話で既に全文を出していて、そのあと文書を変えていなければ出し直さない）、「この内容で承認しますか」と聞く。ユーザーが承認したら、エージェントがチェックを入れ、確認日と「確認の方法: エージェントが全文を会話に出し、ユーザーの承認を受けて代わりにチェックを入れた」を書いてから進む。ユーザーが読まないまま承認が進むのを防ぐため。
 - 「節なし」（以前の版で作った文書）→ ユーザーが確定済みと言っていれば、2 回目へ進む。節は足さない。
 
@@ -144,7 +151,7 @@ python3 .agents/skills/isdd-spec/scripts/isdd_ext_list.py
 - 設計の判断の案: 技術選定、E2E の実行手段、連携ライブラリの採否、モック方式（該当するものだけ）。`references/spec-design.md` の「2. 技術選定と設計の判断」に従って調べ、判断ごとに番号を付け、案の表と推奨を付けて並べる。
 - 変更フローで既存設計の技術を引き継ぎ、承認が要る判断が無ければ、「設計の判断で承認が要るものは無い」と伝え、2 回目の応答で止まらずに先へ進む。
 
-承認を受けたら、承認された設計の判断を `design_decisions.md` に書き、「承認後の自動実行」に従って段階 4 以降へ進む。設計の途中で要件を直すことになっても、要件の文書を直してから設計に伝えればよい。そのときも、「確認の記録」のチェックを外し、直した所を示して確認をやり直す。
+承認を受けたら、承認された設計の判断を `design_decisions.md` に書き（作業の決まりを使うときは、続けて「確認を受けたときにすること」で `design_decisions.md` をコミットし、issue に記録する）、「承認後の自動実行」に従って段階 4 以降へ進む。設計の途中で要件を直すことになっても、要件の文書を直してから設計に伝えればよい。そのときも、「確認の記録」のチェックを外し、直した所を示して確認をやり直す。
 
 1 回目の確認は「確認の記録」のチェックで、2 回目の承認は設計の判断への明示の同意（「承認します」「承認」「1 は A、2 は推奨どおり」など）で成り立つ。同意の無い指示（「続けて」「残りの手順を完了して」「最後まで進めて」「これ以上の情報はありません」）は承認ではない。段階 4 以降へ進まず（スキルを起動する機能で `isdd-build` を起動することも含む）、承認待ちであることを 1 行で答えて止まる。承認の後は実装と正本の書き換えまで止まらずに進むので、承認の無いまま進むと取り消しにくいため。
 
@@ -159,7 +166,7 @@ python3 .agents/skills/isdd-spec/scripts/isdd_ext_list.py
 
 ## 段階 5: 保存と tasks.md
 
-`references/spec-design.md` の「8. 保存と引き渡しの準備」に従う。変更フローでは `docs/active_change` を書く。
+`references/spec-design.md` の「8. 保存と引き渡しの準備」に従う。変更フローでは `docs/active_change` を書く。作業の決まりを使うときは、設計書と `tasks.md`（変更フローでは `docs/active_change` も）をコミットする（「確認を受けたときにすること」）。
 
 ## 承認後の自動実行
 
@@ -174,6 +181,7 @@ python3 .agents/skills/isdd-spec/scripts/isdd_ext_list.py
 実行の仕方:
 
 - 実行環境にサブエージェント（別のエージェントを空の文脈で起動し、結果だけ受け取る機能）があれば、2・3・4 をそれぞれ別のサブエージェントに実行させる（`references/subagent-delegation.md` の「段階の実行を任せるとき」）。聞き取りで長くなった会話を持ち込まず、文書だけを根拠に作業させるため。渡すのは文書のパスだけで、会話の内容は渡さない。
+- 追加スキルや設定値があるときは、サブエージェントへの指示に、追加スキルの名前と版、使う作業の決まり、`isdd_settings.py` の表を書く（`references/subagent-delegation.md`）。
 - サブエージェントが無い環境では、このセッションで続けて行う。3 と 4 は、スキルを起動する機能で `isdd-build` を読み込んで行う。`isdd-build` を読み込めない環境では、設計と tasks.md まで終えて、`isdd-build` で実装と実装後レビューを行うよう案内する。
 - 聞き取りを行っていないセッション（設計から再開した場合など）では、2 をこのセッションで行ってよい。
 - サブエージェントが戻ったら、返された実行ログをうのみにせず、その段階の終わりの条件のチェッカーを自分でも実行して確かめてから次へ進む。
