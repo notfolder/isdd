@@ -5,7 +5,7 @@
 
 ## 場所
 
-- 残作業: `.history/BACKLOG.md`（完了は `BACKLOG-archive.md`、案は `IDEAS.md`）。最新の引き継ぎ: `.history/2026-11-29-2313-v2.6.0設定値と作業の決まり/summary.md`
+- 残作業: `.history/BACKLOG.md`（完了は `BACKLOG-archive.md`、案は `IDEAS.md`）。最新の引き継ぎ: `.history/2026-11-29-2347-v2.6.0公開とQiita記事/summary.md`
 - 評価の結果を人が読むまとめ: `measure/results/SUMMARY.md`。`REPORT.md` は作業の記録（途中の誤りも残る）。
 - 2026-10-19〜24 の作業（PR #5 のマージ、v2.0.0 の出し直し、README の更新手順）は引き継ぎ記録が無い。経緯は `.history/BACKLOG-archive.md` とコミット履歴にある。
 
@@ -28,6 +28,7 @@
 ## Qiita 記事（docs/qiita/）
 
 - **記事を書く前に `main` を取り込み、`measure/results/REPORT.md` の最新の節を読む。**
+- **版の記事は、前回の記事の版からの変更として書く（比べる表の相手も前回の記事の版にする）。**
 - **計測は 2026-11-05 以降の結果だけを使う。止めた回とテストの不備があった結果は母数から外し、理由を書かない。**
 - **v2.3.0 の記事（`docs/qiita/2026-11-18-…`）では AI-DLC に触れない。** 比較は別の記事（`docs/qiita/2026-11-21-isdd-aidlc-control-comparison/`）で扱う。
 - **限定共有のあいだは `.qiita-post.json` をコミットしない。**
