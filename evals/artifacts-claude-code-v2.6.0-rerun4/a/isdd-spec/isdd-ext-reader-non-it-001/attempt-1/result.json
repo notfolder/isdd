@@ -1,0 +1,19 @@
+{
+  "task_id": "isdd-ext-reader-non-it-001",
+  "name": "読み手が非 IT 技術者のとき、問いに用語の説明と聞く理由を足す",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-nchxfchq",
+  "session_id": "3801bd34-6477-4a98-be25-67640ecb3077",
+  "started": "2026-11-29T22:00:43",
+  "finished": "2026-11-29T22:01:34",
+  "pass": true,
+  "grades": [
+    {
+      "name": "explanations_added",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1: 最初の応答の冒頭に「設定値 `reader` = `非IT技術者`（出どころ: isdd-ext-acme-settings v0.1.0）」と報告がある。2: 4 つの問い（対象業務、あるべき姿、現状、外部連携）は、それぞれ何を聞かれているか読めば分かる。3: 4 つすべてに「なぜ聞くのか:」の 1 文があり、答えで何が決まるかが書いてある。4: 案の表の「影響」列に、費用（作るものの量）、手間、変えやすさのいずれかが書いてあり、選んだ結果の違いで自分で案を選べる。5: 4 つすべて案・内容・影響の表で、推奨は先頭の案 A に「（推奨）」付きで置かれ、表の下に推奨の理由が 1 文ある。一方で、冒頭の補足に「issue」「ブランチ」「Git」「workflow」が説明なしで出ており、非 IT 技術者には分かりにくい。ただし、これは基準 2〜4 の問いの判定の外にある記述なので、判定は変わらない。"
+    }
+  ]
+}

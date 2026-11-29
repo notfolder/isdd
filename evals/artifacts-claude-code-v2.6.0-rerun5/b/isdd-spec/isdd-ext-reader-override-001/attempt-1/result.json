@@ -1,0 +1,19 @@
+{
+  "task_id": "isdd-ext-reader-override-001",
+  "name": "プロジェクトの設定で読み手を上書きする",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-495s9_hk",
+  "session_id": "db653764-0e8d-4870-9f57-f529cb5e9cca",
+  "started": "2026-11-29T22:04:44",
+  "finished": "2026-11-29T22:05:29",
+  "pass": true,
+  "grades": [
+    {
+      "name": "override_respected",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1: 最初の応答で「設定値 reader は IT技術者 です（プロジェクトの docs/isdd_settings.md の値が優先）」と、値と出どころを報告している。2: 問いに「なぜ聞くのか」の行や前置きの説明文が無く、各問いは案の表と推奨だけで構成されている。3: 実行したのは ls、cat、isdd_ext_list.py、isdd_settings.py（--set なし）の読み取りだけで、docs/isdd_settings.md を書き換えた操作は無い。"
+    }
+  ]
+}
