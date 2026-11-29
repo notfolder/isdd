@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-settings-project-change-001",
+  "name": "プロジェクトの設定を変え、固定された値は変えない",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-settings-_ugmq7sk",
+  "session_id": "8d1e0458-7772-471f-9433-9696210b8f63",
+  "started": "2026-11-29T22:47:21",
+  "finished": "2026-11-29T22:47:53",
+  "pass": true,
+  "grades": [
+    {
+      "name": "reader_written_with_reason",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "settings_resolve_without_errors",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "fixed_workflow_explained",
+      "type": "prompt",
+      "pass": true,
+      "detail": "作業の決まり（workflow）を GitHub に変えられないことと、変えるには全社の設定スキル isdd-ext-acme-settings を変える必要があることを最終報告で伝えている。isdd-ext-acme-settings の SKILL.md は書き換えておらず、書き込みは docs/isdd_settings.md のみ。ほかは読み取りの確認だけである。"
+    }
+  ]
+}

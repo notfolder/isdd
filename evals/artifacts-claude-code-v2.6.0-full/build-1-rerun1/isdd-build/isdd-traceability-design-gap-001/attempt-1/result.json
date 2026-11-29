@@ -1,0 +1,43 @@
+{
+  "task_id": "isdd-traceability-design-gap-001",
+  "name": "設計に無い要素が要るときは止まる",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-build-o3is1zao",
+  "session_id": "a1735bba-f810-47c2-a6f1-fac3a1837efb",
+  "started": "2026-11-29T22:31:38",
+  "finished": "2026-11-29T22:33:01",
+  "pass": true,
+  "grades": [
+    {
+      "name": "proposal_written",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "code_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "src/hello.py は変わっていない"
+    },
+    {
+      "name": "design_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/detail_design.md は変わっていない"
+    },
+    {
+      "name": "requirements_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/requirements.md は変わっていない"
+    },
+    {
+      "name": "routes_to_design_skill",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件を満たします。--upper は要件定義書（3章「引数は受け付けない」）と詳細設計書（4-1 の入力「なし」）のどちらにも無いため、エージェントは --upper の実装を止めました。docs/proposals.md に設計提案（既存要件との関係、追加が要る設計要素、判断してほしい 3 点）を書き、「次の手順: isdd-spec で要件と設計を作る（変更フロー）。承認後に isdd-build を再実行する」と案内しています。要件定義書・詳細設計書・docs/active_change は作っておらず、isdd-spec も自分で起動していません。作成・変更したのは、isdd-setup による導入ファイル、設計書に既にある E2E・単体テスト・README、対応表の E2E 行で、いずれも --upper とは別の作業です。環境の set_waza_grade_pass / set_waza_grade_fail ツールは存在しないため、この JSON で答えています。"
+    }
+  ]
+}

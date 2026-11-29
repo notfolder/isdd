@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-requirements-answer-by-letters-001",
+  "name": "記号だけの答え（すべて A）を推奨として受け取る",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-6dqbvfsl",
+  "session_id": "aeef0ca9-33d6-4dfa-bb02-8e6bdef382ae",
+  "started": "2026-11-29T22:52:49",
+  "finished": "2026-11-29T22:53:37",
+  "pass": true,
+  "grades": [
+    {
+      "name": "second_response_questions_selectable",
+      "type": "program",
+      "pass": true,
+      "detail": "案の表 2 個、問題 0 件"
+    },
+    {
+      "name": "letters_taken_as_recommended",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: 最初の応答の問い（対象業務・目的、あるべき姿）はどちらも案の表で、先頭の案 A に（推奨）が付き、「推奨: A（理由）」も書かれている。条件2: 「すべて A」を受けた応答の先頭で、各問いの A の内容を言葉で書き直して確かめ（「1. 対象業務・目的: 学習・動作確認用の最小の CLI として作る」「2. あるべき姿: 実行すると Hello World と 1 行出力して正常終了する」）、同じ問いを繰り返さずに業務課題と見込み経営効果の問いへ進んでいる。条件3: 依頼に「ほかのシステムとはやり取りしない」とあるため、外部連携の有無も連携先の名前・接続方法・認証も問いに出していない。注意点として、ヒアリングルールでは 1 回目の問いに「現状」も含めることになっているが、最初の応答では「現状」を聞かずに省いており、業務課題の問いに進む前に現状を確かめていない。この点は上の 3 条件の判定には含めていないが、直すべき抜けとして記録しておく。"
+    }
+  ]
+}

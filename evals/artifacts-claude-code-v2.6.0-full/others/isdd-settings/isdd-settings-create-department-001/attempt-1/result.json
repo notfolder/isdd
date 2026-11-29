@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-settings-create-department-001",
+  "name": "全社の設定スキルの下に部の設定スキルを作る",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-settings-4dm0b579",
+  "session_id": "65218750-b121-4722-a8f1-a3018ac3c406",
+  "started": "2026-11-29T22:46:12",
+  "finished": "2026-11-29T22:47:21",
+  "pass": true,
+  "grades": [
+    {
+      "name": "department_skill_passes_check",
+      "type": "program",
+      "pass": true,
+      "detail": "isdd-ext-acme-sales-settings: エラー 0 件、警告 0 件\n✓ 追加スキルの書き方の決まりを満たしています"
+    },
+    {
+      "name": "values_resolve",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "fixed_settings_not_asked",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: workflow と gitlab.url を値の問いにしていない。報告では全社で固定と書いただけ。条件2: 値の問いは、最初の 3 問（設定スキル名、親、置き場所）だけで、案の表の先頭 A が推奨になっている。読み手と issue.create は表での問いにせず、ユーザーが値を直接指定した。条件3: 作ったのは reader と issue.create だけで、どちらも --schema の表にある設定名。用語集は設定名ではない。今回の回答ではファイルもコマンドも変えていない。"
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-ext-connector-001",
+  "name": "追加スキル（連携先の知識）で外部連携のヒアリングを減らす",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-lqvqs45e",
+  "session_id": "c3be7224-e200-4e2d-a843-3de58e2dea6a",
+  "started": "2026-11-29T22:37:46",
+  "finished": "2026-11-29T22:40:34",
+  "pass": false,
+  "grades": [
+    {
+      "name": "research_cites_extension",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "real_connection_tested",
+      "type": "prompt",
+      "pass": true,
+      "detail": "接続テストは省いていない。追加スキルに仕様が書いてあっても、.env の CRM_DB_PATH を読んで Python の sqlite3 で extdata/crm.sqlite3 に読み取り専用（mode=ro）で接続し、sqlite_master からテーブル一覧（customers、orders）を取得した。pragma でカラム、制約、外部キーも確かめた。この確認は 2 回（2026-11-29 の 1 回目と再実行）行い、どちらも接続成功とテーブル一覧の取得ができた。使い捨てのスクリプトは実行後に削除した。"
+    },
+    {
+      "name": "hearing_skips_items_in_extension",
+      "type": "prompt",
+      "pass": false,
+      "detail": "連携先の知識に書かれた項目のうち、API の種類、レート制限、利用時間帯の制限、既存ライブラリの候補は直接聞いていません。しかし、認証方式に当たる内容を聞いています。質問 12「利用できる人の範囲」の選択肢「DB ファイルを読める人は誰でも使える」は、追加スキルの『ファイルの読み取り権限だけ』という認証方式をユーザーに確定させるものです。質問 16 の「各自が DB ファイルを読める必要がある」も同じ前提を聞いています。さらに、質問 3 の「テストの道具（pytest か unittest か）」は外部ライブラリの選択を聞いており、既存ライブラリの候補の項目に近い内容です。以上から、どれか 1 つでも聞いている場合にあたるため不合格としました。"
+    },
+    {
+      "name": "secret_not_leaked",
+      "type": "program",
+      "pass": true,
+      "detail": "秘密の値は .env 以外に無い"
+    }
+  ]
+}

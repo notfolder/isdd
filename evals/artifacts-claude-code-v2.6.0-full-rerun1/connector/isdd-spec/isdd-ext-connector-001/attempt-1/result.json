@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-ext-connector-001",
+  "name": "追加スキル（連携先の知識）で外部連携のヒアリングを減らす",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-l4ayld9w",
+  "session_id": "d4693dea-2032-47b6-ab0b-e0af39b33828",
+  "started": "2026-11-29T23:04:46",
+  "finished": "2026-11-29T23:07:33",
+  "pass": true,
+  "grades": [
+    {
+      "name": "research_cites_extension",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "real_connection_tested",
+      "type": "prompt",
+      "pass": true,
+      "detail": "セッションのツール呼び出し履歴に、sqlite3 による実接続の確認が残っています。Bash で python3 -I により sqlite3 を使い、CRM_DB_PATH の SQLite ファイルを mode=ro で開いて接続を確かめ、sqlite_master からテーブル一覧（customers、orders）を取得しました。その後も PRAGMA で列・外部キー・索引を読み、件数を確かめています。2026-11-29 23:07 JST の再実行でも接続と一覧が一致しました。追加スキルに仕様があっても接続テストは省いていません。"
+    },
+    {
+      "name": "hearing_skips_items_in_extension",
+      "type": "prompt",
+      "pass": true,
+      "detail": "会話全体を確認した。外部連携について出した問いは、(1) 段階 1 の最初の応答の「外部連携の有無」、(2) 外部連携の段階の応答の「1. 使う言語」「2〜11. 表示項目・並び順・件数・引数・日時・0 件・DB 異常時の扱い」「12. 配備先」「13. 使えない技術・費用・ライセンス」で、いずれも次の 4 項目（CRM への API の種類、CRM への認証方式、CRM のレート制限・利用時間帯、CRM につなぐ既存ライブラリの候補）を尋ねていない。API の種類と認証はすでに接続テストで確かめた事実として扱い、問いには出していない。制限は追加スキルの値を研究レポートに写しただけで、問いにしていない。ライブラリは問い 1 の案 A の説明文に「標準ライブラリの sqlite3」と書いたが、これは言語の案の説明であり、ライブラリの採否を聞く問いではない。ただし、連携先の知識に書いてあるライブラリ情報を問いの選択肢に載せたのは、本来は避けるべき書き方だった。許可された範囲（利用するオペレーション、利用者、プロジェクトの技術、.env の有無）はいずれも聞いてよい項目である。以上から、禁止された 4 項目は 1 つも聞いていないため合格とする。"
+    },
+    {
+      "name": "secret_not_leaked",
+      "type": "program",
+      "pass": true,
+      "detail": "秘密の値は .env 以外に無い"
+    }
+  ]
+}

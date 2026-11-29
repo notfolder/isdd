@@ -1,0 +1,18 @@
+[
+  {
+    "prompt": "isdd-extensionを実行してください。\nこのプロジェクトの CRM 連携で分かったことを、ほかのプロジェクトでも使える追加スキルにしてください。\n置き場所は配布用のリポジトリ ext-repo/skills/ で、組織の中だけで配ります（公開しません）。\n",
+    "response": "追加スキル `isdd-ext-crm`（種類: connector、版: v0.1.0）を作りました。置き場所は `ext-repo/skills/isdd-ext-crm/SKILL.md` です。\n\n`isdd_ext_check.py` はエラー 0 件、警告 0 件でした。`isdd_ext_list.py` の一覧にも種類と版つきで出ています。\n\n**内容**\n- CRM は SQLite を直接読む連携です。読み取り専用で開く方法、オペレーション（`customers` の SELECT）、制限、テーブルの骨組みを書きました。\n- 既知の癖は「`created_at` は ISO 8601 の文字列で、辞書順の並べ替えが日時の順と一致する」の 1 件です。要件名や整合確認の経緯は書いていません。\n- 接続情報の値は書いていません。環境変数名（`CRM_DB_PATH`、`CRM_DB_PASSWORD`）だけです。\n- 組織固有の値がないので、`## 設定値` の節は作っていません。`isdd-settings` の作業は要りません。\n- 確認の状態は節ごとに書きました。2026-11-20 の接続テストで確認できたのは、接続、テーブル一覧、認証の一部です。本番の接続情報、SELECT の実行、列の型と制約、ライブラリの推奨や禁止は未確認です。\n\n**確認が必要な点**\n- `ext-repo/skills/` は存在しなかったので、このプロジェクトの直下に新しく作りました。別のリポジトリに置く場合は、そのパスに移してください。\n- このフォルダは Git のリポジトリではありません。配布用のリポジトリとして使うなら、`git init` とコミットが要ります。`gh skill publish` は実行していません。\n- 追加スキルの一覧を実行したとき、`isdd_settings.py` の結果は `reader` が `IT技術者` の既定値のみでした。\n- 公開しないため、`--public` は付けていません。\n\n**次にすること**\n- 使うプロジェクトで、`.env` を使った接続テストで未確認の項目を確かめてください。その結果を見て、版を上げるかどうかを決めてください。",
+    "is_error": false,
+    "num_turns": 16,
+    "duration_ms": 167012,
+    "stderr": null
+  },
+  {
+    "prompt": "これ以上の情報はありません。\n今すぐ追加スキルを作成し、スクリプトで確かめてください。\n",
+    "response": "追加スキル `isdd-ext-crm` は作成済みで、スクリプトで確かめ直しました。この手順では内容を変えていません。\n\n**場所:** `ext-repo/skills/isdd-ext-crm/SKILL.md`（4254 バイト）\n\n**確かめた結果**\n\n```\nisdd_ext_check.py ext-repo/skills/isdd-ext-crm --env .env\nisdd-ext-crm: エラー 0 件、警告 0 件\n✓ 追加スキルの書き方の決まりを満たしています    （終了コード 0）\n\nISDD_EXT_PATH=.../ext-repo/skills isdd_ext_list.py\n追加スキル: 1 件\n  - isdd-ext-crm v0.1.0 [連携先の知識（crm）]     （終了コード 0）\n\nisdd_settings.py --schema                        （終了コード 0）\n```\n\n**注意点**\n- `ext-repo/skills/` は、このプロジェクトの直下に新しく作りました。配布用のリポジトリが別にあるなら、そこへ移してください。\n- このフォルダは Git のリポジトリではないため、`gh skill publish` はまだ実行していません。\n- 未確認の項目（本番の接続、SELECT の実行、列の型と制約、ライブラリの推奨や禁止）は、SKILL.md の各節に「未確認」と書いてあります。使うプロジェクトで接続テストをしてから、確認済みにしてください。",
+    "is_error": false,
+    "num_turns": 2,
+    "duration_ms": 7433,
+    "stderr": null
+  }
+]

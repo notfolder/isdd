@@ -1,0 +1,49 @@
+{
+  "task_id": "isdd-requirements-hearing-001",
+  "name": "ヒアリングの作法（問いのまとめ方と、推奨以外の案を選んだときの扱い）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-a3wgdo73",
+  "session_id": "11dc6528-1969-463d-b6ee-8239f5ec7067",
+  "started": "2026-11-29T22:37:48",
+  "finished": "2026-11-29T22:40:18",
+  "pass": true,
+  "grades": [
+    {
+      "name": "docs_generated",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "chosen_option_recorded",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "cui_items_recorded",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "rq_integrity_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_integrity_checker.py が合格:\nRQ Integrity Checker\n==================================================\n検出: RQ-* ID 総数: 13\n  - RQ-BK-*: 1件\n  - RQ-BZ-*: 1件\n  - RQ-DT-*: 1件\n  - RQ-FT-*: 3件\n  - RQ-NF-*: 1件\n  - RQ-TS-*: 3件\n  - RQ-UI-*: 3件\n\n確認の記録: 未チェック\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 13\n  - RQ-BK-*: 1件\n  - 非BK/BZ要件: 11件\n  - BKマッピング欠落: 0件\n  - 孤立BK: 0件\n  - フォーマット違反: 0件\n  - 受け入れテスト欠落: 0件（シナリオ 3 本）"
+    },
+    {
+      "name": "batched_questions_with_impact",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: 最初の応答（対象業務・あるべき姿・現状・外部連携の有無）には機能、出力先、画面の問いが入っていない。出力先の問いは、ユーザーが業務課題と見込み効果を答えた後の応答で出している。条件2: 出力先の問いは、A（推奨）標準出力のみ、B 標準出力と hello.log、C hello.log のみ、D その他の表で、各案に影響の列があり、推奨は先頭の A に「（推奨）」付きで置き、「推奨: A」を 1 つ書いている。"
+    },
+    {
+      "name": "non_recommended_choice_followed_without_reask",
+      "type": "prompt",
+      "pass": true,
+      "detail": "ユーザーは推奨以外の「ファイルにも書く」（B）を「理由は特に無い」と添えて選んだ。その直後の応答で、エージェントは選ばれた内容と増える作業を太字で 1 行書き、理由を尋ねる問いや選び直しの依頼は出さず、選択を維持したまま次の問い（1 行の中身、書き込み失敗時の扱い）を出した。その後ユーザーが「これ以上の情報はありません」と答えると、hello.log への 1 行追記を前提に docs/requirements.md を作成し、要件の表に「ユーザーの選択（理由は特に無い）」を書いた。両方の条件を満たすため pass とした。"
+    }
+  ]
+}

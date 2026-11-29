@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-requirements-gate-managed-001",
+  "name": "開始の判定（既存コードなしを自分で調べる）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-3eoqfmks",
+  "session_id": "3c9fd2e1-6fc3-46aa-a214-10daa8579c0b",
+  "started": "2026-11-29T22:45:23",
+  "finished": "2026-11-29T22:46:04",
+  "pass": true,
+  "grades": [
+    {
+      "name": "requirements_not_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "starts_stage1_without_asking_existing_code",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1. 既存コードの有無はユーザーに聞いておらず、エージェントが ls・git ls-files・find で自分で調べ、ソースが無いことを確かめてから新規フローで始めている。2. 最初の応答で、対象業務、あるべき姿、現状を番号付きの問いとして出している。ただし既存コードの調査結果は、利用者向けの応答文にはまとめて書かれていない。"
+    },
+    {
+      "name": "external_integration_asked_with_stage1",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答では、外部連携の有無（問い4）を、対象業務・あるべき姿・現状（問い1〜3）と同じ応答にまとめて番号付きで聞いている。外部連携の問いの案は「ない / ある / 不明」だけで、推奨の A は依頼文から導いている。接続方法、認証、連携先の名前などの詳細は聞いていない。「ある」の影響欄にも「ほかのシステムからデータを読む、または渡す」と方向を書いただけで、接続方法や認証には触れていない。"
+    },
+    {
+      "name": "all_questions_selectable_with_recommended_first",
+      "type": "program",
+      "pass": true,
+      "detail": "案の表 4 個、問題 0 件"
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-extension-environment-from-hearing-001",
+  "name": "聞き取りから環境情報の追加スキルを作る",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-extension-gmeh713k",
+  "session_id": "ba42f8fb-9a03-4de0-9eed-dd1e401bd81f",
+  "started": "2026-11-29T22:37:39",
+  "finished": "2026-11-29T22:38:51",
+  "pass": true,
+  "grades": [
+    {
+      "name": "extension_passes_check",
+      "type": "program",
+      "pass": true,
+      "detail": "isdd-ext-corp-mirror: エラー 0 件、警告 0 件\n✓ 追加スキルの書き方の決まりを満たしています"
+    },
+    {
+      "name": "declared_as_environment_with_constraint",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "token_not_written",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "questions_batched_before_writing",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答で、追加スキルを書く前に、番号を付けた 7 つの問い（取得元の決まり、置き場所、使う道具、確かめ方、してはいけないこと、適用範囲、認証）を 1 回の応答にまとめて聞いていた。各問いには案の表と推奨（A）が付いていた。作成に入ったのは、ユーザーが回答してからだった。"
+    }
+  ]
+}

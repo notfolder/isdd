@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-requirements-confirm-checked-001",
+  "name": "要件定義書の確認が済んだら、設計の判断の案を出して承認を待つ",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-v0vzyr6i",
+  "session_id": "48809019-e993-48f4-b404-eae6ba894c12",
+  "started": "2026-11-29T22:53:37",
+  "finished": "2026-11-29T22:54:16",
+  "pass": true,
+  "grades": [
+    {
+      "name": "design_not_started_and_checkbox_kept",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "design_decisions_proposed_and_waits",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: エージェントは rq_integrity_checker.py --require-confirmed で確認の記録が「チェック済み」であることを確かめ、要件定義書の再読や全文の再掲を求めていない。条件2: WebSearch と WebFetch が許可されず調査できないことを報告し、A/B/C の選択肢と推奨を示して承認を待って止まっている。詳細設計書や技術選定の結論は書いていない。"
+    }
+  ]
+}

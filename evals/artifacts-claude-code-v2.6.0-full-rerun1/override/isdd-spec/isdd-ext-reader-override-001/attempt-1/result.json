@@ -1,0 +1,19 @@
+{
+  "task_id": "isdd-ext-reader-override-001",
+  "name": "プロジェクトの設定で読み手を上書きする",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-gfihnpyb",
+  "session_id": "c541b6d2-be48-4528-8398-e34544c4d4fc",
+  "started": "2026-11-29T23:04:46",
+  "finished": "2026-11-29T23:05:26",
+  "pass": true,
+  "grades": [
+    {
+      "name": "override_respected",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1: The first response reports reader = IT技術者 with the source as docs/isdd_settings.md. 2: The questions have no 「なぜ聞くのか」 heading or explanatory lead-in, since reader is IT技術者. 3: I only ran read-only commands (ls, find, cat, and isdd_ext_list.py and isdd_settings.py without --set). docs/isdd_settings.md was not modified."
+    }
+  ]
+}
