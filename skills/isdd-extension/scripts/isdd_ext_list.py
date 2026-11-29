@@ -20,8 +20,18 @@ isdd_ext_list.py — isdd の追加スキル（isdd-ext-*）を探して一覧�
   4. ホームの .agents/skills、.claude/skills、.copilot/skills
      （環境変数 ISDD_EXT_NO_USER=1 のときは探さない）
 
+更新が届かない入れ方の警告（stale）:
+  gh skill install は、入れた SKILL.md の frontmatter の metadata に出どころを書き足す。
+  - github-repo と github-path（GitHub から入れた）: gh skill update は、配布元のリポジトリから
+    スキルの決まった置き場所（skills/<名前>、skills/<区分>/<名前>、<前置き>/skills/<名前>、
+    リポジトリ直下の <名前>）だけを探して照合する。github-path がそのどれでもないと、更新があっても
+    「最新」と扱われて届かないので警告する（2026-11-30 に gh 2.97.0 で確かめた）
+  - local-path（gh skill install --from-local で手元のフォルダから入れた）: gh skill update では
+    更新されない。元のフォルダが無いか、元の SKILL.md の metadata.version と違えば、入れ直しが要るので警告する
+  出どころの記録が無いもの（手で置いた、プロジェクトのリポジトリに入っている）は警告しない。
+
 出力:
-  既定は人が読む一覧。--json で JSON（{"extensions": [...], "shadowed": [...], "invalid": [...]}）。
+  既定は人が読む一覧。--json で JSON（{"extensions": [...], "shadowed": [...], "invalid": [...], "stale": [...]}）。
   見つからなくても終了コードは 0（追加スキルは任意のため）。宣言が壊れているものは invalid に出し、
   終了コード 0 のまま警告する（壊れた追加スキルで本体の作業を止めないため）。
 
@@ -39,10 +49,12 @@ PREFIX = "isdd-ext-"
 KINDS = ("environment", "connector", "workflow", "settings")
 PROJECT_ROOTS = (".agents/skills", ".claude/skills", ".github/skills")
 USER_ROOTS = (".agents/skills", ".claude/skills", ".copilot/skills")
+META_KEYS = ("isdd-ext", "version", "system", "service", "parent", "github-repo", "github-path", "local-path")
 
 
 def read_frontmatter(path: Path) -> Optional[Dict[str, str]]:
-    """SKILL.md の frontmatter から name と metadata の isdd-ext・version・system・service・parent を読む。
+    """SKILL.md の frontmatter から name と metadata の isdd-ext・version・system・service・parent と、
+    gh skill install が書き足す出どころ（github-repo・github-path・local-path）を読む。
 
     frontmatter が無ければ None。YAML の全機能は読まない（追加スキルの宣言は 1 行 1 項目で書く決まり）。
     """
@@ -68,7 +80,7 @@ def read_frontmatter(path: Path) -> Optional[Dict[str, str]]:
             in_metadata = key == "metadata"
             if key == "name":
                 found["name"] = value
-        elif in_metadata and key in ("isdd-ext", "version", "system", "service", "parent"):
+        elif in_metadata and key in META_KEYS:
             found[key] = value
     return None  # 閉じの --- が無い
 
@@ -85,6 +97,41 @@ def project_dirs(cwd: Path) -> List[Path]:
             return chain
         chain.append(d.parent)
     return [cwd]
+
+
+def follows_skill_layout(github_path: str, name: str) -> bool:
+    """github-path が、gh skill update が照合するスキルの置き場所のどれかなら True。"""
+    parts = [p for p in github_path.strip("/").split("/") if p]
+    if not parts or parts[-1] != name:
+        return False
+    if len(parts) == 1:  # リポジトリ直下の <名前>
+        return True
+    if parts[-2] == "skills":  # skills/<名前>、<前置き>/skills/<名前>
+        return True
+    return len(parts) == 3 and parts[0] == "skills"  # skills/<区分>/<名前>
+
+
+def update_problem(entry: dict, meta: Dict[str, str]) -> Optional[str]:
+    """入れ方のせいで更新が届かないときに、その理由と直し方を返す。問題が無ければ None。"""
+    if meta.get("github-repo"):
+        path = meta.get("github-path", "")
+        if follows_skill_layout(path, entry["name"]):
+            return None
+        return ("%s の %s から入れたが、gh skill update はこの場所のスキルを照合しないので、更新が届かない。"
+                "配布元が skills/ に置いているものを gh skill install で入れ直す" % (meta["github-repo"], path or "（場所の記録なし）"))
+    local = meta.get("local-path")
+    if not local:
+        return None
+    source = Path(local) / "SKILL.md"
+    if not source.is_file():
+        return ("手元のフォルダ %s から入れたが、そのフォルダが無い。gh skill update では更新されないので、"
+                "配布元から入れ直す" % local)
+    source_meta = read_frontmatter(source) or {}
+    if source_meta.get("version", "") != entry["version"]:
+        return ("手元のフォルダ %s の版（%s）と、入っている版（%s）が違う。gh skill update では更新されないので、"
+                "gh skill install --from-local --force で入れ直す" % (local, source_meta.get("version") or "版の記載なし",
+                                                                  entry["version"] or "版の記載なし"))
+    return None
 
 
 def search_roots(cwd: Path, script: Path, home: Optional[Path], extra: str, no_user: bool) -> List[Tuple[str, Path]]:
@@ -107,6 +154,7 @@ def discover(roots: List[Tuple[str, Path]]) -> Dict[str, list]:
     extensions: List[dict] = []
     shadowed: List[dict] = []
     invalid: List[dict] = []
+    stale: List[dict] = []
     seen_dirs = set()
     by_name: Dict[str, dict] = {}
     for scope, root in roots:
@@ -145,7 +193,10 @@ def discover(roots: List[Tuple[str, Path]]) -> Dict[str, list]:
                 continue
             by_name[entry["name"]] = entry
             extensions.append(entry)
-    return {"extensions": extensions, "shadowed": shadowed, "invalid": invalid}
+            problem = update_problem(entry, meta)
+            if problem:
+                stale.append({"name": entry["name"], "path": entry["path"], "reason": problem})
+    return {"extensions": extensions, "shadowed": shadowed, "invalid": invalid, "stale": stale}
 
 
 def kind_label(e: dict) -> str:
@@ -186,6 +237,8 @@ def main() -> int:
         print("  使わない: %s（%s）。同じ名前の %s を優先した" % (s["name"], s["path"], s["used"]))
     for i in result["invalid"]:
         print("  警告: %s（%s）は追加スキルとして読まない。理由: %s" % (i["name"], i["path"], i["reason"]))
+    for s in result["stale"]:
+        print("  警告: %s（%s）は使うが、入れ方に問題がある。%s" % (s["name"], s["path"], s["reason"]))
     return 0
 
 

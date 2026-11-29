@@ -143,7 +143,7 @@ class IsddExtCheckTest(TempDirMixin, unittest.TestCase):
 
     def test_sample_extensions_in_repository_pass_as_public(self):
         samples = sorted((REPO / "extensions").glob("isdd-ext-*"))
-        self.assertEqual(len(samples), 5)
+        self.assertEqual(len(samples), 2)  # 作業の決まりの見本 3 つは notfolder/isdd-extensions へ移した
         for sample in samples:
             code, out = self.check(sample, "--public")
             self.assertEqual(code, 0, out)

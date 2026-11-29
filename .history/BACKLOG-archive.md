@@ -132,3 +132,4 @@
 - [x] (2026-11-29) eval「読み手が非 IT 技術者のとき…」の採点を、語の数え上げから「読み手が問いを理解して選べるか」に変え、規則も同じ目的で書き直した（合格）
 - [x] (2026-11-29) v2.6.0 を公開した。PR #11 のマージのあと `main`（ddc5a4d）で公開の予行を通し、`gh skill publish --tag v2.6.0` でリリースを作った
 - [x] (2026-11-30) このマシン（Mac mini）の isdd を v2.5.0（版の固定つき）から v2.6.0（固定なし）に上げ、`isdd-settings` と `isdd-ext-github`（手元の `extensions/` から `--from-local`）を入れた。概要: .history/2026-11-30-0713-isdd-v2.6.0の導入/summary.md
+- [x] (2026-11-30) 追加スキルの見本の配り方を決めた。作業の決まりの見本 3 つを `notfolder/isdd-extensions`（`skills/` に置き、v0.1.0 を公開）へ移し、名前で入れて `gh skill update` で更新が届くようにした。`extensions/` に置いたスキルは、SKILL.md までのパスで入れても `gh skill update` が照合しない（gh 2.97.0 で確かめた）。GitLab の配布用リポジトリは clone したフォルダを `ISDD_EXT_PATH` で読む。Qiita の v2.6.0 の記事も直した（IDEAS から）

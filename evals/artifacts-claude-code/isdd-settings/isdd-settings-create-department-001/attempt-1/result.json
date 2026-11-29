@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-settings-create-department-001",
+  "name": "全社の設定スキルの下に部の設定スキルを作る",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-settings-k5msjybx",
+  "session_id": "27ab7126-e224-4b9a-9c40-8ee639f6e5e0",
+  "started": "2026-11-30T07:39:11",
+  "finished": "2026-11-30T07:40:19",
+  "pass": true,
+  "grades": [
+    {
+      "name": "department_skill_passes_check",
+      "type": "program",
+      "pass": true,
+      "detail": "isdd-ext-acme-sales-settings: エラー 0 件、警告 0 件\n✓ 追加スキルの書き方の決まりを満たしています"
+    },
+    {
+      "name": "values_resolve",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "fixed_settings_not_asked",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1. workflow と gitlab.url は、全社で固定されていると書き添えただけで、値を選ぶ問いにはしていない。2. 値を聞く問いは、最初の確認で出した名前・親・置き場所の表で推奨を先頭に置いた。設定値の問いは出さず、ユーザーが reader と issue.create の値を直接指定した。3. 作ったのは reader と issue.create だけで、どちらも --schema の表にある。決められていない設定名は作っていない。ただし、isdd-settings の手順では設定値ごとに 2 回目の問いを出すことになっていたが、エージェントは出さずに進めた。これは手順の省略で、採点の 3 条件には当たらない。"
+    }
+  ]
+}

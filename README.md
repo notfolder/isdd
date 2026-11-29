@@ -221,11 +221,24 @@ graph LR
 
 - 手順を持つ追加スキルは、手順と設定名だけを持ちます。値は設定スキルとプロジェクトの `docs/isdd_settings.md` に書きます。`isdd_settings.py` が、プロジェクト → 下の段 → 上の段 → 既定値の順に値を決め、出どころと一緒に出します。上の段で「固定」にした値は、下の段とプロジェクトで変えられません。設定名を決められるのは isdd 本体と手順を持つ追加スキルだけなので、「承認を省く」のような設定は作れません。
 - 読み手（設定値 `reader`）を `非IT技術者` にすると、問いと報告に、用語の 1 文の説明、なぜ聞くのか、費用と運用の手間、設計の判断の背景が付きます。既定は `IT技術者` で、いままでと同じです。説明には設定スキルとプロジェクトの用語集を使います。
-- 置き場所は isdd のスキルと同じです。プロジェクトの `.agents/skills/` などに入れればそのプロジェクトに、ホームの `~/.claude/skills/` などに入れればそのマシンの全プロジェクトに効きます。同じ名前があれば、プロジェクトの側を使います。Git のリポジトリの中では、リポジトリのいちばん上までの親フォルダも探します（近いほうを使います）。組織に固有の内容は組織のリポジトリから配ります（全社の配布用リポジトリに標準の追加スキルの複製と全社の設定スキル、部のリポジトリに部の設定スキル）。GitLab にある配布用リポジトリは、`git clone` してから `gh skill install ./[リポジトリ] --from-local` で入れます。
+- 置き場所は isdd のスキルと同じです。プロジェクトの `.agents/skills/` などに入れればそのプロジェクトに、ホームの `~/.claude/skills/` などに入れればそのマシンの全プロジェクトに効きます。同じ名前があれば、プロジェクトの側を使います。Git のリポジトリの中では、リポジトリのいちばん上までの親フォルダも探します（近いほうを使います）。組織に固有の内容は組織のリポジトリから配ります（全社の配布用リポジトリに標準の追加スキルの複製と全社の設定スキル、部のリポジトリに部の設定スキル）。配り方は「追加スキルの入れ方と更新」の節にあります。
 - isdd のスキルは、開始時に `isdd_ext_list.py` と `isdd_settings.py` を実行し、見つけた追加スキルと設定値の表を報告します。必須の設定値が無ければ、`isdd-spec` が最初の応答で聞いて `docs/isdd_settings.md` に書きます。
 - 追加スキルは情報と手順を足すだけです。承認、質問の出し方、文書の章立て、チェッカー、接続テストの決まりは変えられません。接続情報の値は書きません（GitHub と GitLab は CLI のログイン、Redmine の API キーは `.env`）。
 - 作業の決まりは、エージェントがブランチ・コミット・push・issue とプルリクエストの作成を承認なしで行う前提です（既定のブランチへは直接 push しません）。実行環境が `.git` への書き込みやネットワークを止めていると、その操作のたびに承認を求められます。たとえば Codex の既定（`workspace-write` と承認方式 `on-request`）では、`.git` が読み取り専用でネットワークも切れています。承認を省くには、Codex の設定で、コマンドの規則（rules）に `git commit`・`git push`・`gh`・`glab` を許すものを書くか、`[sandbox_workspace_write]` の `network_access = true` でネットワークを開けてください（[Codex の承認とセキュリティ](https://learn.chatgpt.com/docs/agent-approvals-security)）。
-- 見本が `extensions/` にあります。作業の決まりの `isdd-ext-github`・`isdd-ext-gitlab`（オンプレ）・`isdd-ext-redmine-git` と、架空の会社の設定スキル `isdd-ext-example-settings`（全社）・`isdd-ext-example-sales-settings`（部）です。`skills/` の外に置いてあるので、`gh skill install` では入りません。作業の決まりは公式文書で書き方を確かめましたが、実際のサービスでは動かしていません。設定スキルは見本を複製せず、`isdd-settings` で自分の組織のものを作ってください。
+- 作業の決まりの見本 `isdd-ext-github`・`isdd-ext-gitlab`（オンプレ）・`isdd-ext-redmine-git` は、別のリポジトリ [notfolder/isdd-extensions](https://github.com/notfolder/isdd-extensions) で配っています。使うものだけを名前で入れます（「追加スキルの入れ方と更新」の節）。3 つとも公式文書で書き方を確かめましたが、実際のサービスでは動かしていません。
+- 架空の会社の設定スキル `isdd-ext-example-settings`（全社）・`isdd-ext-example-sales-settings`（部）の見本は、このリポジトリの `extensions/` にあります。`gh skill install` では入りません。見本を複製せず、`isdd-settings` で自分の組織のものを作ってください。
+
+#### 追加スキルの入れ方と更新
+
+| 配布元 | 入れ方 | 更新 |
+|---|---|---|
+| 作業の決まりの見本（notfolder/isdd-extensions） | `gh skill install notfolder/isdd-extensions isdd-ext-github`（GitLab なら `isdd-ext-gitlab`、Redmine なら `isdd-ext-redmine-git`）。`--agent` と `--scope` は isdd と同じ値にする | `gh skill update --all`（isdd と一緒に更新される） |
+| 組織の配布用リポジトリ（GitHub） | リポジトリの `skills/isdd-ext-[名前]/` に置き、`gh skill install [組織]/[リポジトリ] isdd-ext-[名前]` | `gh skill update --all` |
+| 組織の配布用リポジトリ（GitLab など GitHub 以外） | `git clone` し、追加スキルが並ぶフォルダ（`skills/` など）を環境変数 `ISDD_EXT_PATH` に入れる（例: シェルの設定ファイルに `export ISDD_EXT_PATH=~/repos/acme-isdd-ext/skills`。エージェントがコマンドを実行するシェルに渡る場所に書く。複数はコロン区切り） | `git pull` |
+
+- `isdd-ext-github` などの作業の決まりは、使うものだけを入れてください。`gh skill install notfolder/isdd-extensions --all` で 3 つとも入れると、isdd がプロジェクトの `git remote` の接続先から使う作業の決まりを選ぶので、GitHub のプロジェクトでは issue とプルリクエストの手順が自動で始まります。
+- GitHub のリポジトリでも、`skills/` の外に置いたスキル（`gh skill install [リポジトリ] [場所]/SKILL.md` で入れたもの）は `gh skill update` が照合せず、更新があっても「最新」と出ます。`gh skill install --from-local` で手元のフォルダから入れたものも更新されません。
+- `ISDD_EXT_PATH` のフォルダの追加スキルは、isdd のスキル（`isdd_ext_list.py` と `isdd_settings.py`）が直接読みます。エージェントのスキルの一覧には出ませんが、isdd の作業ではほかの置き場所と同じように使われ、プロジェクトやホームの同じ名前のものより優先されます。
 
 ### 対応表による追跡（v2.0.0 以降）
 
@@ -330,7 +343,7 @@ gh skill install notfolder/isdd --all --pin v2.6.0 --force
 
 `gh skill update` は新しく増えたスキルを入れないので、入れ直す（6 本目のスキル `isdd-settings` が増えた）。更新後、各プロジェクトで `isdd-setup` を再実行する（`scripts/isdd/VERSION` を合わせるため）。追加スキルと設定スキルを入れていなければ、使い方は変わらない。
 
-- 作業の決まり（`isdd-ext-github` など）を入れると、issue、ブランチ、コミット、プルリクエストまでを isdd が行う（「追加スキル（isdd-ext-*）と設定値」の節）。
+- 作業の決まり（`isdd-ext-github` など）を入れると、issue、ブランチ、コミット、プルリクエストまでを isdd が行う（「追加スキル（isdd-ext-*）と設定値」の節）。作業の決まりの見本は `gh skill install notfolder/isdd-extensions isdd-ext-github` のように名前で入れる。
 - 組織の既定値を設定スキルで配れる。`isdd-settings` で作る。
 - v2.5.0 の環境情報の追加スキルで、組織に固有の値を環境変数で受け取っていたものは、`## 設定値` の設定名に書き換えると、値を設定スキルで配れる（環境変数のままでも動く）。
 
@@ -559,6 +572,13 @@ MIT License です。全文は [LICENSE](LICENSE) にあります。スキル、
 - `measure/` の結果フォルダに残る計測題材のソース（各フォルダの `LICENSE` や `COPYING`）
 
 ## 変更履歴
+
+### 次の版（未公開）
+
+- **作業の決まりの見本 3 つ（`isdd-ext-github`・`isdd-ext-gitlab`・`isdd-ext-redmine-git`）を、別のリポジトリ [notfolder/isdd-extensions](https://github.com/notfolder/isdd-extensions) へ移した。** `extensions/` に置いたスキルは `gh skill update` が照合しないので、入れたあとの更新が届かなかった（`SKILL.md` までのパスを指定すれば入るが、更新があっても「最新」と出る）。新しいリポジトリは `skills/` に置いたので、名前で入れられ、`gh skill update --all` で更新が届く。架空の会社の設定スキルの見本 2 つは `extensions/` に残した。
+- **`isdd_ext_list.py` が、更新が届かない入れ方を警告するようにした。** GitHub から `skills/` の外の場所を入れたもの、`--from-local` で入れて元のフォルダの版と違うもの・元のフォルダが無いものを「警告」の行に出す。追加スキルはそのまま使う。
+- GitLab など GitHub 以外の配布用リポジトリは、`git clone` したフォルダを `ISDD_EXT_PATH` に入れる手順にした（`git pull` で更新が届く）。`--from-local` で入れる手順はやめた。
+- 単体テストが、実行したマシンのホームに入っている追加スキルを拾って落ちていたのを直した。
 
 ### v2.6.0
 

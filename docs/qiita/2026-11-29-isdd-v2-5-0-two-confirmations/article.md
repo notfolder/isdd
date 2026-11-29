@@ -174,7 +174,7 @@ v2.6.0では、追加スキルの種類が2つから4つになりました。
 
 #### issueとプルリクエストの手順を足す
 
-isddの作業1件を、issue 1件に結び付ける手順を追加スキルにしました。追加スキルの種類は`workflow`です。見本は`extensions/`にある`isdd-ext-github`、`isdd-ext-gitlab`（オンプレミス）、`isdd-ext-redmine-git`の3つです。
+isddの作業1件を、issue 1件に結び付ける手順を追加スキルにしました。追加スキルの種類は`workflow`です。見本は`isdd-ext-github`、`isdd-ext-gitlab`（オンプレミス）、`isdd-ext-redmine-git`の3つで、別のリポジトリ[notfolder/isdd-extensions](https://github.com/notfolder/isdd-extensions)で配っています。
 
 ```mermaid
 graph TD
@@ -262,7 +262,7 @@ graph LR
 |---|---|---|---|---|
 | 環境情報 | `environment` | `isdd-extension` | 「社内のパッケージ取得元の決まりをisddに覚えさせて」 | 聞き取り |
 | 連携先の知識 | `connector` | `isdd-extension` | 「この連携先を他のプロジェクトでも使えるようにして」 | isddで作ったプロジェクトの調査レポート（`external/[システム名]/docs/research.md`）。無ければ聞き取り |
-| issueとプルリクエストの手順 | `workflow` | `isdd-extension` | 「GitLabの手順をisddに覚えさせて」 | 聞き取り。`extensions/`の見本を複製して直してもよい |
+| issueとプルリクエストの手順 | `workflow` | `isdd-extension` | 「GitLabの手順をisddに覚えさせて」 | 聞き取り。notfolder/isdd-extensionsの見本を複製して直してもよい |
 | 組織の設定値と用語集 | `settings` | `isdd-settings` | 「全社のisddの既定値を作って」「営業部の設定スキルを作って」 | 聞き取り |
 | プロジェクトの設定値 | 追加スキルではない | `isdd-settings` | 「このプロジェクトでは読み手をIT技術者にして」 | 聞き取り。`docs/isdd_settings.md`に書く |
 
@@ -308,7 +308,21 @@ graph LR
     B[部の配布用リポジトリ] -->|部の設定スキル| P
 ```
 
-GitHubにあるリポジトリは、isddと同じく`gh skill install [オーナー]/[リポジトリ]`で入れます。GitLabにあるリポジトリは、先に`git clone`してから`gh skill install ./[リポジトリ] --from-local`で入れます。
+入れ方と更新のしかたは、配布用のリポジトリがどこにあるかで変わります。
+
+| 配布用のリポジトリ | 入れ方 | 更新 |
+|---|---|---|
+| issueとプルリクエストの手順の見本（notfolder/isdd-extensions） | `gh skill install notfolder/isdd-extensions isdd-ext-github`のように、使うものだけを名前で入れる | `gh skill update --all`でisddと一緒に更新される |
+| GitHubにある組織のリポジトリ | `skills/isdd-ext-[名前]/`に置き、`gh skill install [オーナー]/[リポジトリ] isdd-ext-[名前]`で入れる | `gh skill update --all` |
+| GitLabなど、GitHub以外にある組織のリポジトリ | `git clone`し、追加スキルが並ぶフォルダを環境変数`ISDD_EXT_PATH`に入れる（例: `export ISDD_EXT_PATH=~/repos/acme-isdd-ext/skills`） | `git pull` |
+
+issueとプルリクエストの手順の見本を3つとも入れると、isddはプロジェクトの`git remote`の接続先から使う手順を選びます。GitHubのプロジェクトでは、issueとプルリクエストの作成が自動で始まるので、使うものだけを入れてください。
+
+`ISDD_EXT_PATH`のフォルダの追加スキルは、エージェントのスキルの一覧には出ませんが、isddのスキルが開始時に直接読みます。`gh skill install --from-local`で手元のフォルダから入れたものや、`skills/`の外に置いたものは、`gh skill update`で更新されません。
+
+:::note info
+2026-11-30 追記: 公開時、issueとプルリクエストの手順の見本はisddのリポジトリの`extensions/`に置いていました。そこに置いたスキルは`gh skill update`で更新が届かないので、別のリポジトリへ移し、GitLabのリポジトリの入れ方も`git clone`したフォルダを読ませる形に変えました。
+:::
 
 isddのスキルは、開始時に`isdd_ext_list.py`と`isdd_settings.py`を実行します。見つけた追加スキルの名前、版、種類と、設定名ごとの値と出どころが、最初の応答に出ます。入れた追加スキルが読まれているかは、この応答で確かめてください。宣言が壊れている追加スキルは、警告として同じ応答に出ます。
 
@@ -358,7 +372,7 @@ v2.4.0で受け入れ判定が厳しくなったので、`bash scripts/isdd/chec
 - 要件定義書を開いて読み、末尾にチェックを入れてから、確認したと答えてください
 - 推奨以外を選ぶときは、理由を一言添えると要件定義書に残ります
 
-追加スキルと設定スキルは、入れなければ何も変わりません。issueとプルリクエストの手順を使うときは、`extensions/`の見本（`isdd-ext-github`など）をisddのスキルと同じ置き場所へ複製します。見本は`skills/`の外にあるので、`gh skill install`では入りません。組織の設定スキルは見本を複製せず、`isdd-settings`で作ってください。作り方と置き場所は「追加スキルの作り方と入れ方」の節に書きました。
+追加スキルと設定スキルは、入れなければ何も変わりません。issueとプルリクエストの手順を使うときは、使うサービスの見本だけを`gh skill install notfolder/isdd-extensions isdd-ext-github`のように入れます（GitLabなら`isdd-ext-gitlab`、Redmineなら`isdd-ext-redmine-git`）。組織の設定スキルは見本を複製せず、`isdd-settings`で作ってください。作り方と置き場所は「追加スキルの作り方と入れ方」の節に書きました。
 
 ## どう確かめたか
 

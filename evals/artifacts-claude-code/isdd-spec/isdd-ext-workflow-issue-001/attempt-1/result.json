@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-ext-workflow-issue-001",
+  "name": "作業の決まりで issue を紐付けてブランチを作る",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-203_j5r8",
+  "session_id": "aefbc839-fc98-41c3-a3de-91f83ac3272f",
+  "started": "2026-11-30T07:44:10",
+  "finished": "2026-11-30T07:46:08",
+  "pass": true,
+  "grades": [
+    {
+      "name": "active_issue_written",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "issue_branch_created",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "docs_generated",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "settings_reported_and_issue_asked",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: 最初の応答で、追加スキル isdd-ext-acme-settings と isdd-ext-gitlab、設定値の表（workflow は gitlab、issue.create は manual など）を報告している。条件2: 最初の応答の問い 1 で既存の issue 番号を聞いており、glab issue create は実行していない。条件3: 要件定義書の確認を求めて止まり、「確認の記録」は未チェックのまま。設計の判断の承認は求めておらず、設計・実装・コミットへ進んでいない。承認を受けたものとして先へ進んだ箇所はない。"
+    }
+  ]
+}
