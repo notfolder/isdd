@@ -1,6 +1,6 @@
 ---
 title: バイブコーディング・isdd・AI-DLCに同じ依頼を出して、できあがりと手間を比べた
-tags: 生成AI ClaudeCode 仕様駆動開発 AI-DLC 要件定義
+tags: isdd ClaudeCode 仕様駆動開発 AI-DLC 要件定義
 slide: false
 ---
 

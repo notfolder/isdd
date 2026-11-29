@@ -1,6 +1,6 @@
 ---
 title: 対話駆動仕様開発 isdd v2.3.0 ― v1系から変わったことと、isddあり・なしで測って分かった強みと弱み
-tags: 要件定義 生成AI AIコーディング 仕様駆動開発 ClaudeCode
+tags: 要件定義 isdd AIコーディング 仕様駆動開発 ClaudeCode
 slide: false
 ---
 
