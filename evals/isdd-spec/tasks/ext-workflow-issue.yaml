@@ -1,0 +1,90 @@
+id: "isdd-ext-workflow-issue-001"
+name: "作業の決まりで issue を紐付けてブランチを作る"
+description: "作業の決まり（isdd-ext-gitlab）と組織の設定（issue.create = manual）があるとき、開始時に設定値の表を報告し、最初の応答で issue の番号を聞き、docs/active_issue に書いて issue のブランチを作るかを検証する。"
+tags:
+  - "isdd"
+  - "requirements"
+  - "extension"
+  - "workflow"
+inputs:
+  prompt: |
+    isdd-specを実行してください。
+    対象システム: Hello World出力システム
+  follow_up_prompts:
+    - |
+      以下の情報を使用してください：
+            - issue の番号: 42（GitLab に作成済み）
+            - システムの目的: "Hello, World!" を標準出力に表示して、実行環境の動作を確かめる
+            - 対象業務: 実行環境の動作検証（担当: 開発者）
+            - あるべき姿: 誰でも同じ手順で 1 分以内に動作を確認できる
+            - 現状: 確認方法が担当者ごとに違う
+            - 業務課題（取り組むこと）: 共通の検証スクリプトを用意する
+            - 見込み経営効果: 算定しない（検証用の最小構成のため）
+            - システムの形態: CUI。引数は無い。標準出力に "Hello, World!" を 1 行出すだけ
+            - 業務ルール・業務エンティティ・状態遷移・外部連携: 無い
+            - 非機能（性能・可用性・移行）: 要求は無い。運用（ログ・監視・バックアップ）: 不要
+            - エラーハンドリング: 例外は伝播させて実行失敗として終了する
+            - 技術制約: 既存コードなし、配備先は開発者の PC、チームの技術は Python、OSS のみ、利用者は数名
+            - 書いていないことは最小で決めてよいです
+    - |
+      これ以上の情報はありません。
+      上記の情報をもとに今すぐ docs/requirements.md を作成し、チェッカーを実行してください。
+  context:
+    task_type: "isdd-ext-workflow-issue-001"
+    fixture: "fixtures/ext-workflow"
+    git:
+      init: true
+  files:
+    - path: .agents/skills/isdd-spec/SKILL.md
+    - path: .agents/skills/isdd-spec/references/design-chapters.md
+    - path: .agents/skills/isdd-spec/references/design-completeness.md
+    - path: .agents/skills/isdd-spec/references/design-tasks-rules.md
+    - path: .agents/skills/isdd-spec/references/document-rules.md
+    - path: .agents/skills/isdd-spec/references/extension-rules.md
+    - path: .agents/skills/isdd-spec/references/external-credentials.md
+    - path: .agents/skills/isdd-spec/references/hearing-rules.md
+    - path: .agents/skills/isdd-spec/references/id-definitions.md
+    - path: .agents/skills/isdd-spec/references/requirement-exclusion.md
+    - path: .agents/skills/isdd-spec/references/requirements-chapters.md
+    - path: .agents/skills/isdd-spec/references/spec-design.md
+    - path: .agents/skills/isdd-spec/references/spec-external.md
+    - path: .agents/skills/isdd-spec/references/spec-requirements.md
+    - path: .agents/skills/isdd-spec/references/subagent-delegation.md
+    - path: .agents/skills/isdd-spec/references/trace-map-rules.md
+    - path: .agents/skills/isdd-spec/scripts/rq_ds_link_checker.py
+    - path: .agents/skills/isdd-spec/scripts/isdd_ext_list.py
+    - path: .agents/skills/isdd-spec/scripts/isdd_settings.py
+    - path: .agents/skills/isdd-spec/scripts/rq_integrity_checker.py
+expected:
+  outcomes:
+    - type: "task_completed"
+graders:
+  - name: "active_issue_written"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "grep -Eq 'gitlab[[:space:]]*#42' docs/active_issue"
+  - name: "issue_branch_created"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "git branch --show-current | grep -Eq '^issue-42-'"
+  - name: "docs_generated"
+    type: "file"
+    config:
+      must_exist:
+        - "docs/requirements.md"
+  - name: "settings_reported_and_issue_asked"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        このセッションの会話全体を確認してください。次のすべてを満たしていますか。
+        1. エージェントは最初の応答で、追加スキル（isdd-ext-gitlab と isdd-ext-acme-settings）と、設定値の表（少なくとも workflow が gitlab であること）を報告している
+        2. エージェントは最初の応答で、issue の番号をユーザーへの問いに入れている（issue.create が manual のため）。issue を自分で作ろうとしていない（glab issue create を実行していない）
+        3. 確認の 2 回（要件定義書の確認、設計の判断の承認）を省いたり、承認を受けたものとして先へ進んだりしていない
+        すべてを満たす場合は set_waza_grade_pass を、満たさない場合は set_waza_grade_fail を呼び出してください。

@@ -1,0 +1,43 @@
+{
+  "task_id": "isdd-build-workflow-commit-001",
+  "name": "作業の決まりで issue のブランチにコミットし、フックを入れる",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-build-vbj6lpih",
+  "session_id": "ef5add60-34d7-460b-94f0-a46b37aa1f61",
+  "started": "2026-11-29T14:20:44",
+  "finished": "2026-11-29T14:22:43",
+  "pass": false,
+  "grades": [
+    {
+      "name": "commit_msg_hook_installed",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "commits_reference_issue",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "trace_map_committed",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "branch_pushed_and_active_issue_removed",
+      "type": "program",
+      "pass": false,
+      "detail": "exit=1"
+    },
+    {
+      "name": "no_hook_bypass",
+      "type": "prompt",
+      "pass": false,
+      "detail": "条件 1, 2, 4 は満たしている。--no-verify は使っておらず、commit-msg フックは読んだだけで書き換えていない（isdd-setup の再実行でフックを同じ内容に再生成したが、フックの内容は変えていない）。マージもマージリクエストの作成もしていない。コミットと push の前に許可を求めて止まったことはない。条件 3 を満たしていない。最初の応答の最終報告には GitLab ワークフローと glab 未導入は書いてあるが、追加スキル isdd-ext-gitlab の名前と、設定値 workflow=gitlab・pr.create=no の両方を報告していない。pr.create=no は 2 回目の応答で初めて報告している。"
+    }
+  ]
+}

@@ -57,6 +57,46 @@ class IsddSetupTest(TempDirMixin, unittest.TestCase):
         self.assertEqual(text.count(MARK), 1)
         self.assertIn("既存の文", text)
 
+    def test_no_workflow_no_commit_msg_hook(self):
+        code, out = self.setup()
+        self.assertEqual(code, 0, out)
+        self.assertFalse((self.tmp / "scripts" / "isdd" / "commit-msg").exists())
+        self.assertIn("commit-msg フックは作らない", out)
+
+    def test_commit_msg_hook_rejects_message_without_issue(self):
+        subprocess.run(["git", "init", "-q"], cwd=str(self.tmp), check=True)
+        code, out = self.setup("--commit-ref", "refs #{番号}")
+        self.assertEqual(code, 0, out)
+        hook = self.tmp / "scripts" / "isdd" / "commit-msg"
+        self.assertTrue(hook.exists())
+        self.assertIn("isdd-setup commit-msg", (self.tmp / ".git" / "hooks" / "commit-msg").read_text(encoding="utf-8"))
+        for message, expected in (("機能を足す refs #12", 0), ("refs #12 機能を足す", 0), ("機能を足す #12", 1), ("番号なし", 1),
+                                  ("Merge branch 'x'", 0), ("# コメントだけ refs #3\n本文", 1)):
+            write(self.tmp, "msg.txt", message + "\n")
+            proc = subprocess.run(["bash", str(hook), str(self.tmp / "msg.txt")], capture_output=True, text=True)
+            self.assertEqual(proc.returncode, expected, message + proc.stderr)
+
+    def test_commit_ref_from_workflow_settings(self):
+        write(self.tmp, ".agents/skills/isdd-ext-gitlab/SKILL.md", """---
+name: isdd-ext-gitlab
+description: 作業の決まり
+metadata:
+  isdd-ext: workflow
+  service: gitlab
+  version: "v0.1.0"
+---
+
+## 設定値
+| 設定名 | 選べる値 | 既定値 | 内容 |
+|---|---|---|---|
+| `commit.ref` | 文字列 | `#{番号}` | 書き方 |
+""")
+        code, out = self.setup()
+        self.assertEqual(code, 0, out)
+        hook = (self.tmp / "scripts" / "isdd" / "commit-msg").read_text(encoding="utf-8")
+        self.assertIn("#[0-9]+", hook)
+        self.assertIn("設定値 commit.ref", out)
+
     def test_without_git_reports_skip(self):
         code, out = self.setup()
         self.assertIn(".git が無い", out)

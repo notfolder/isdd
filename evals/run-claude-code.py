@@ -175,7 +175,37 @@ def prepare_workspace(eval_dir: Path, task: dict, skill_name: str) -> Path:
             # evals/ は場面定義（秘密の文字列の fixture を含む）なので配らない（run-all.sh の files-check と同じ扱い）
             shutil.copytree(skill, dest / skill.name, dirs_exist_ok=True,
                             ignore=shutil.ignore_patterns("evals", "__pycache__", "*.pyc", ".DS_Store"))
+    prepare_git(workspace, (task.get("inputs", {}).get("context", {}) or {}).get("git") or {})
     return workspace
+
+
+def prepare_git(workspace: Path, spec: dict) -> None:
+    """context.git の指定どおりに作業場所を Git のリポジトリにする（作業の決まりの場面用）。
+
+    init: true で git init と最初のコミット（.claude/ は .gitignore で外す）。
+    bare_remote: true で作業場所の隣に空のリポジトリを作り origin にする（push を手元で受ける）。
+    branch: 名前 で、そのブランチを作って移る。
+    """
+    if not spec.get("init"):
+        return
+    def git(*args: str, cwd: Path = workspace) -> None:
+        subprocess.run(["git", *args], cwd=str(cwd), check=True, capture_output=True, text=True)
+    ignore = workspace / ".gitignore"
+    lines = ignore.read_text(encoding="utf-8").splitlines() if ignore.exists() else []
+    if ".claude/" not in lines:
+        ignore.write_text("\n".join(lines + [".claude/"]) + "\n", encoding="utf-8")
+    git("init", "-q", "-b", "main")
+    git("config", "user.email", "eval@example.com")
+    git("config", "user.name", "isdd eval")
+    git("add", "-A")
+    git("commit", "-q", "-m", "最初の状態")
+    if spec.get("bare_remote"):
+        remote = workspace.parent / (workspace.name + "-remote.git")
+        git("init", "-q", "--bare", str(remote), cwd=workspace.parent)
+        git("remote", "add", "origin", str(remote))
+        git("push", "-q", "-u", "origin", "main")
+    if spec.get("branch"):
+        git("switch", "-q", "-c", str(spec["branch"]))
 
 
 def run_task(eval_dir: Path, skill_name: str, task: dict, model: str, attempt_dir: Path, judge_model: str,

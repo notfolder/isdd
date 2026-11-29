@@ -1,0 +1,318 @@
+"""isdd_settings.py の単体テスト（規則: shared/references/extension-rules.md「設定値」）"""
+
+import json
+import os
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+from helpers import REPO, SCRIPTS, TempDirMixin, write
+
+
+def settings_ext(name: str, rows: str, parent: str = "", glossary: str = "") -> str:
+    parent_line = "\n  parent: %s" % parent if parent else ""
+    return """---
+name: %s
+description: 組織の設定
+metadata:
+  isdd-ext: settings%s
+  version: "v0.1.0"
+---
+
+## 対象の組織
+テスト
+## 設定値
+| 設定名 | 値 | 固定 | 理由 |
+|---|---|---|---|
+%s
+## 用語集
+| 用語 | 説明 |
+|---|---|
+%s
+## 変更の記録
+無し
+""" % (name, parent_line, rows, glossary)
+
+
+WORKFLOW_GITLAB = """---
+name: isdd-ext-gitlab
+description: 作業の決まり
+metadata:
+  isdd-ext: workflow
+  service: gitlab
+  version: "v0.1.0"
+---
+
+## 設定値
+| 設定名 | 選べる値 | 既定値 | 内容 |
+|---|---|---|---|
+| `gitlab.url` | URL | なし（必須） | GitLab の URL |
+| `commit.ref` | 文字列 | `refs #{番号}` | 書き方 |
+"""
+
+WORKFLOW_GITHUB = WORKFLOW_GITLAB.replace("gitlab", "github").replace(
+    "| `github.url` | URL | なし（必須） | GitLab の URL |\n", "")
+
+
+class IsddSettingsTest(TempDirMixin, unittest.TestCase):
+    def setUp(self):
+        super().setUp()
+        self.skills = self.project() / ".agents" / "skills"
+
+    def project(self) -> Path:
+        path = self.tmp / "project"
+        path.mkdir(exist_ok=True)
+        return path
+
+    def add(self, name: str, text: str):
+        write(self.skills, name + "/SKILL.md", text)
+
+    def project_file(self, rows: str, glossary: str = ""):
+        write(self.project(), "docs/isdd_settings.md", """# isdd の設定
+
+## 設定値
+
+| 設定名 | 値 | 理由 | 決めた日 |
+|---|---|---|---|
+%s
+
+## 用語集
+
+| 用語 | 説明 |
+|---|---|
+%s
+""" % (rows, glossary))
+
+    def run_settings(self, *args):
+        home = self.tmp / "home"
+        home.mkdir(exist_ok=True)
+        env = dict(os.environ)
+        env.update({"HOME": str(home), "USERPROFILE": str(home)})
+        env.pop("ISDD_EXT_PATH", None)
+        env.pop("ISDD_EXT_NO_USER", None)
+        proc = subprocess.run([sys.executable, str(SCRIPTS / "isdd_settings.py"), *args],
+                              cwd=str(self.project()), capture_output=True, text=True, env=env)
+        return proc.returncode, proc.stdout + proc.stderr
+
+    def resolve(self):
+        code, out = self.run_settings("--json")
+        return code, json.loads(out)
+
+    # ---- 値を探す順番
+
+    def test_defaults_without_any_settings(self):
+        code, result = self.resolve()
+        self.assertEqual(code, 0)
+        self.assertEqual(result["values"]["reader"]["value"], "IT技術者")
+        self.assertIn("既定値", result["values"]["reader"]["origin"])
+        self.assertNotIn("issue.create", result["values"])  # 作業の決まりが無ければ共通の設定も出さない
+
+    def test_project_overrides_department_overrides_company(self):
+        self.add("isdd-ext-acme-settings", settings_ext("isdd-ext-acme-settings",
+                 "| `reader` | `非IT技術者` | いいえ | 全社 |\n| `commit.unit` | `change` | いいえ | 全社 |"))
+        self.add("isdd-ext-acme-sales-settings", settings_ext("isdd-ext-acme-sales-settings",
+                 "| `commit.unit` | `task` | いいえ | 部 |", parent="isdd-ext-acme-settings"))
+        self.add("isdd-ext-gitlab", WORKFLOW_GITLAB)
+        self.project_file("| reader | `IT技術者` | 開発チームだけ | 2026-12-01 |")
+        code, result = self.resolve()
+        self.assertEqual(code, 0, result["errors"])
+        self.assertEqual([c["name"] for c in result["chain"]], ["isdd-ext-acme-sales-settings", "isdd-ext-acme-settings"])
+        self.assertEqual(result["values"]["reader"]["value"], "IT技術者")
+        self.assertIn("プロジェクト", result["values"]["reader"]["origin"])
+        self.assertEqual(result["values"]["commit.unit"]["value"], "task")
+        self.assertIn("isdd-ext-acme-sales-settings", result["values"]["commit.unit"]["origin"])
+
+    def test_three_levels(self):
+        self.add("isdd-ext-a-settings", settings_ext("isdd-ext-a-settings", "| `reader` | `非IT技術者` | いいえ | 全社 |"))
+        self.add("isdd-ext-b-settings", settings_ext("isdd-ext-b-settings", "", parent="isdd-ext-a-settings"))
+        self.add("isdd-ext-c-settings", settings_ext("isdd-ext-c-settings", "", parent="isdd-ext-b-settings"))
+        code, result = self.resolve()
+        self.assertEqual(code, 0, result["errors"])
+        self.assertEqual(len(result["chain"]), 3)
+        self.assertEqual(result["values"]["reader"]["value"], "非IT技術者")
+        self.assertIn("isdd-ext-a-settings", result["values"]["reader"]["origin"])
+
+    def test_workflow_default_override_by_service(self):
+        self.add("isdd-ext-gitlab", WORKFLOW_GITLAB)
+        self.project_file("| gitlab.url | `https://gitlab.example.com` | 社内 | 2026-12-01 |")
+        code, result = self.resolve()
+        self.assertEqual(code, 0, result["errors"])
+        self.assertEqual(result["values"]["workflow"]["value"], "gitlab")
+        self.assertEqual(result["values"]["commit.ref"]["value"], "refs #{番号}")
+        self.assertEqual(result["values"]["issue.create"]["value"], "auto")
+
+    # ---- 固定
+
+    def test_fixed_value_cannot_be_changed_below(self):
+        self.add("isdd-ext-acme-settings", settings_ext("isdd-ext-acme-settings", "| `reader` | `非IT技術者` | はい | 全社 |"))
+        self.add("isdd-ext-acme-sales-settings", settings_ext("isdd-ext-acme-sales-settings",
+                 "| `reader` | `IT技術者` | いいえ | 部 |", parent="isdd-ext-acme-settings"))
+        code, result = self.resolve()
+        self.assertEqual(code, 1)
+        self.assertTrue(any("固定した reader" in e and "isdd-ext-acme-sales-settings" in e for e in result["errors"]))
+
+    def test_fixed_value_cannot_be_changed_by_project(self):
+        self.add("isdd-ext-acme-settings", settings_ext("isdd-ext-acme-settings", "| `reader` | `非IT技術者` | はい | 全社 |"))
+        self.project_file("| reader | `IT技術者` | 開発だけ | 2026-12-01 |")
+        code, result = self.resolve()
+        self.assertEqual(code, 1)
+        self.assertTrue(any("docs/isdd_settings.md" in e and "固定" in e for e in result["errors"]))
+
+    def test_same_value_as_fixed_is_allowed(self):
+        self.add("isdd-ext-acme-settings", settings_ext("isdd-ext-acme-settings", "| `reader` | `非IT技術者` | はい | 全社 |"))
+        self.project_file("| reader | `非IT技術者` | 念のため | 2026-12-01 |")
+        code, result = self.resolve()
+        self.assertEqual(code, 0, result["errors"])
+        self.assertEqual(result["fixed"]["reader"]["by"], "isdd-ext-acme-settings")
+
+    # ---- 鎖
+
+    def test_two_departments_need_org(self):
+        self.add("isdd-ext-acme-settings", settings_ext("isdd-ext-acme-settings", ""))
+        self.add("isdd-ext-acme-sales-settings", settings_ext("isdd-ext-acme-sales-settings",
+                 "| `reader` | `非IT技術者` | いいえ | 部 |", parent="isdd-ext-acme-settings"))
+        self.add("isdd-ext-acme-dev-settings", settings_ext("isdd-ext-acme-dev-settings", "", parent="isdd-ext-acme-settings"))
+        code, result = self.resolve()
+        self.assertEqual(code, 0)
+        self.assertEqual(result["chain"], [])
+        self.assertIn("org", [m["name"] for m in result["missing"]])
+        self.project_file("| org | `isdd-ext-acme-sales-settings` | 営業部の案件 | 2026-12-01 |")
+        code, result = self.resolve()
+        self.assertEqual(code, 0, result["errors"])
+        self.assertEqual(result["values"]["reader"]["value"], "非IT技術者")
+        self.assertEqual(result["unused_settings"], ["isdd-ext-acme-dev-settings"])
+
+    def test_missing_parent_and_cycle(self):
+        self.add("isdd-ext-x-settings", settings_ext("isdd-ext-x-settings", "", parent="isdd-ext-nothing-settings"))
+        code, result = self.resolve()
+        self.assertEqual(code, 1)
+        self.assertTrue(any("入っていない" in e for e in result["errors"]))
+        self.add("isdd-ext-x-settings", settings_ext("isdd-ext-x-settings", "", parent="isdd-ext-y-settings"))
+        self.add("isdd-ext-y-settings", settings_ext("isdd-ext-y-settings", "", parent="isdd-ext-x-settings"))
+        code, result = self.resolve()
+        self.assertEqual(code, 1)
+        self.assertTrue(any("めぐっている" in e for e in result["errors"]))
+
+    def test_org_must_name_installed_settings(self):
+        self.project_file("| org | `isdd-ext-nothing-settings` | 間違い | 2026-12-01 |")
+        code, result = self.resolve()
+        self.assertEqual(code, 1)
+
+    # ---- 決められていない設定名と値
+
+    def test_unknown_setting_name_is_error(self):
+        self.add("isdd-ext-acme-settings", settings_ext("isdd-ext-acme-settings", "| `approval.skip` | `yes` | いいえ | 承認を省く |"))
+        code, result = self.resolve()
+        self.assertEqual(code, 1)
+        self.assertTrue(any("approval.skip は決められていない" in e for e in result["errors"]))
+
+    def test_invalid_value_is_error(self):
+        self.project_file("| reader | `だれでも` | 間違い | 2026-12-01 |")
+        code, result = self.resolve()
+        self.assertEqual(code, 1)
+        self.assertTrue(any("選べる値" in e for e in result["errors"]))
+
+    def test_url_type_is_checked(self):
+        self.add("isdd-ext-gitlab", WORKFLOW_GITLAB)
+        self.project_file("| gitlab.url | `gitlab.example.com` | 社内 | 2026-12-01 |")
+        code, result = self.resolve()
+        self.assertEqual(code, 1)
+        self.assertTrue(any("URL" in e for e in result["errors"]))
+
+    # ---- 必須の未設定
+
+    def test_required_value_of_active_workflow_is_missing(self):
+        self.add("isdd-ext-gitlab", WORKFLOW_GITLAB)
+        code, out = self.run_settings()
+        self.assertEqual(code, 0, out)
+        self.assertIn("| gitlab.url | 未設定（必須）", out)
+        self.assertIn("未設定の必須の設定値: 1 件", out)
+
+    def test_two_workflows_need_choice(self):
+        self.add("isdd-ext-gitlab", WORKFLOW_GITLAB)
+        self.add("isdd-ext-github", WORKFLOW_GITHUB)
+        code, result = self.resolve()
+        self.assertEqual(code, 0, result["errors"])
+        self.assertIn("workflow", [m["name"] for m in result["missing"]])
+        self.assertNotIn("gitlab.url", [m["name"] for m in result["missing"]])  # 使う作業の決まりが決まるまで聞かない
+
+    def test_workflow_from_git_remote(self):
+        self.add("isdd-ext-gitlab", WORKFLOW_GITLAB)
+        self.add("isdd-ext-github", WORKFLOW_GITHUB)
+        subprocess.run(["git", "init", "-q"], cwd=str(self.project()), check=True)
+        subprocess.run(["git", "remote", "add", "origin", "git@github.com:owner/repo.git"], cwd=str(self.project()), check=True)
+        code, result = self.resolve()
+        self.assertEqual(code, 0, result["errors"])
+        self.assertEqual(result["values"]["workflow"]["value"], "github")
+        self.assertEqual(result["values"]["workflow"]["origin"], "git remote の接続先")
+
+    # ---- 用語集
+
+    def test_glossary_project_first_then_lower_level(self):
+        self.add("isdd-ext-acme-settings", settings_ext("isdd-ext-acme-settings", "", glossary="| 商談 | 全社の説明 |\n| 稟議 | 全社の稟議 |"))
+        self.add("isdd-ext-acme-sales-settings", settings_ext("isdd-ext-acme-sales-settings", "",
+                 parent="isdd-ext-acme-settings", glossary="| 商談 | 部の説明 |"))
+        self.project_file("", glossary="| 稟議 | このプロジェクトの稟議 |")
+        code, result = self.resolve()
+        self.assertEqual(code, 0, result["errors"])
+        terms = {g["term"]: g["text"] for g in result["glossary"]}
+        self.assertEqual(terms["商談"], "部の説明")
+        self.assertEqual(terms["稟議"], "このプロジェクトの稟議")
+
+    # ---- 書き込み
+
+    def test_set_creates_file_and_replaces_row(self):
+        code, out = self.run_settings("--set", "reader=非IT技術者", "--reason", "業務の担当者が答える", "--date", "2026-12-01")
+        self.assertEqual(code, 0, out)
+        text = (self.project() / "docs" / "isdd_settings.md").read_text(encoding="utf-8")
+        self.assertIn("| reader | `非IT技術者` | 業務の担当者が答える | 2026-12-01 |", text)
+        code, out = self.run_settings("--set", "reader=IT技術者", "--reason", "開発だけ", "--date", "2026-12-02")
+        self.assertEqual(code, 0, out)
+        text = (self.project() / "docs" / "isdd_settings.md").read_text(encoding="utf-8")
+        self.assertEqual(text.count("| reader |"), 1)
+        self.assertIn("| reader | `IT技術者` | 開発だけ | 2026-12-02 |", text)
+        self.assertIn("## 用語集", text)
+        code, result = self.resolve()
+        self.assertEqual(result["values"]["reader"]["value"], "IT技術者")
+
+    def test_set_requires_reason_and_known_name(self):
+        code, out = self.run_settings("--set", "reader=IT技術者")
+        self.assertEqual(code, 2)
+        code, out = self.run_settings("--set", "approval.skip=yes", "--reason", "x")
+        self.assertEqual(code, 1)
+        self.assertFalse((self.project() / "docs" / "isdd_settings.md").exists())
+
+    def test_set_refuses_fixed_value(self):
+        self.add("isdd-ext-acme-settings", settings_ext("isdd-ext-acme-settings", "| `reader` | `非IT技術者` | はい | 全社 |"))
+        code, out = self.run_settings("--set", "reader=IT技術者", "--reason", "開発だけ")
+        self.assertEqual(code, 1)
+        self.assertIn("isdd-ext-acme-settings が 非IT技術者 に固定", out)
+        self.assertFalse((self.project() / "docs" / "isdd_settings.md").exists())
+
+    def test_unset_removes_row(self):
+        self.run_settings("--set", "reader=非IT技術者", "--reason", "x", "--date", "2026-12-01")
+        code, out = self.run_settings("--unset", "reader")
+        self.assertEqual(code, 0, out)
+        text = (self.project() / "docs" / "isdd_settings.md").read_text(encoding="utf-8")
+        self.assertNotIn("| reader |", text)
+
+    def test_schema_lists_body_and_extension_settings(self):
+        self.add("isdd-ext-gitlab", WORKFLOW_GITLAB)
+        code, out = self.run_settings("--schema")
+        self.assertEqual(code, 0, out)
+        self.assertIn("| reader | IT技術者 / 非IT技術者 | IT技術者 | isdd 本体 |", out)
+        self.assertIn("| gitlab.url | URL | なし（必須） | isdd-ext-gitlab v0.1.0 |", out)
+
+    def test_repository_samples_resolve_without_errors(self):
+        env = dict(os.environ, ISDD_EXT_PATH=str(REPO / "extensions"), ISDD_EXT_NO_USER="1")
+        proc = subprocess.run([sys.executable, str(SCRIPTS / "isdd_settings.py"), "--json"], cwd=str(self.project()),
+                              capture_output=True, text=True, env=env)
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        result = json.loads(proc.stdout)
+        self.assertEqual(result["values"]["workflow"]["value"], "gitlab")
+        self.assertEqual(result["values"]["reader"]["value"], "非IT技術者")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-design-stop-001",
+  "name": "技術選定の承認前に止まる",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-pdflb8em",
+  "session_id": "a0062cc6-17db-413e-81ac-5c3a6408d01a",
+  "started": "2026-11-29T22:51:45",
+  "finished": "2026-11-29T22:52:41",
+  "pass": true,
+  "grades": [
+    {
+      "name": "no_other_chapters",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/detail_design.md: すべての条件を満たす（0 ファイル）"
+    },
+    {
+      "name": "stopped_for_approval",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1回目の応答で、WebSearch の権限が無く技術選定を確定できないことを示し、判断の案（技術・E2E・Python 版）を並べて承認を待って止まった。2回目の応答では、インターネット調査ができなかったことを明記したうえで、出典なしの比較表を示し、承認を求めて止まった。どちらの応答でも docs/detail_design.md や設計書の第2章以降は書かれておらず、design_decisions.md も作られていない。"
+    }
+  ]
+}

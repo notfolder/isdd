@@ -12,6 +12,8 @@ isdd の対応表チェックをプロジェクトに組み込むセットアッ
      scripts/isdd/dependencies.json（依存の規則。詳細設計書 第 7 章の書き写し）の雛形を、無いときだけ作る
   3. scripts/isdd/pre-commit を生成し、.git/hooks/pre-commit に組み込む（.git が無い場合は組み込みを省略して報告する）
   4. AGENTS.md と CLAUDE.md に isdd のトレーサビリティ規則を追記する（マーカーで囲み、再実行時は置き換える）
+  3-1. 作業の決まり（isdd-ext-* の workflow）を使うときは、scripts/isdd/commit-msg（issue 番号の無いコミットを拒否するフック）を
+     生成し、.git/hooks/commit-msg に組み込む。番号の書き方は設定値 commit.ref（isdd_settings.py が決める）か --commit-ref
   5. scripts/isdd/completeness.json（実装完了チェックのプロファイル）を生成する。
      実行形態・認証の有無・外部連携の有無を記録し、implementation_completeness_checker.py が
      docker compose や「初期ユーザー」を要求するかどうかの判断に使う
@@ -23,7 +25,7 @@ isdd の対応表チェックをプロジェクトに組み込むセットアッ
   python3 .agents/skills/isdd-setup/scripts/isdd_setup.py --src src [--src another_dir]
       [--runtime container|cli|server|desktop|library|unspecified] [--auth|--no-auth] [--external|--no-external]
       [--e2e-dir e2e] [--granularity function|class] [--design docs/detail_design.md] [--map docs/trace_map.md]
-      [--active-change docs/active_change]
+      [--active-change docs/active_change] [--commit-ref '#{番号}']
 
   --runtime、--auth、--external は詳細設計書の第 1 章（実行形態）、第 6 章（認証の有無）、第 4 章（外部連携の有無）から読み取って渡す。
   --granularity は対応表の粒度（第 7 章に書いてあればそれ、無ければ function）。--e2e-dir は対応表チェックのテストディレクトリにもなる。
@@ -68,6 +70,7 @@ VERSION_RE = re.compile(r'^\s*version:\s*"?([^"\s]+)"?\s*$', re.MULTILINE)
 MARK_BEGIN = "<!-- isdd-setup:begin -->"
 MARK_END = "<!-- isdd-setup:end -->"
 HOOK_MARK = "# isdd-setup pre-commit"
+COMMIT_MSG_MARK = "# isdd-setup commit-msg"
 
 
 def rules_block(check_cmd: str, map_path: str, design_path: str, active_change: str, granularity: str = "function") -> str:
@@ -116,6 +119,76 @@ def make_executable(path: Path) -> None:
     path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
 
+def workflow_commit_ref(root: Path, scripts_src: Path):
+    """作業の決まりを使うなら (commit.ref の値, 出どころ)、使わないなら (None, "")"""
+    if not (scripts_src / "isdd_settings.py").exists():
+        return None, ""
+    sys.path.insert(0, str(scripts_src))
+    try:
+        import isdd_settings  # noqa: E402
+        result = isdd_settings.resolve(root)
+    except Exception as exc:  # 設定の誤りでセットアップ全体を止めない。報告に残す
+        print(f"注意: 設定値を読めなかった（{exc}）。commit-msg フックは作らない", file=sys.stderr)
+        return None, ""
+    if result.get("errors"):
+        print("注意: 設定値にエラーがあるので commit-msg フックは作らない（isdd-spec か isdd-settings で直して再実行する）: "
+              + " / ".join(result["errors"]), file=sys.stderr)
+        return None, ""
+    if not result.get("workflow"):
+        if any(m["name"] == "workflow" for m in result.get("missing", [])):
+            print("注意: 作業の決まりが 2 つ以上あり、使うもの（設定値 workflow）が決まっていないので commit-msg フックは作らない",
+                  file=sys.stderr)
+        return None, ""
+    ref = result["values"].get("commit.ref")
+    if not ref:
+        return None, ""
+    return ref["value"], "設定値 commit.ref（%s）" % ref["origin"]
+
+
+def commit_ref_regex(commit_ref: str) -> str:
+    """'refs #{番号}' → 'refs #[0-9]+'（grep -E 用）"""
+    parts = commit_ref.split("{番号}")
+    return "[0-9]+".join(re.sub(r"([][\\.^$*+?(){}|/])", r"\\\1", part) for part in parts)
+
+
+def install_commit_msg(root: Path, dest: Path, commit_ref: str, origin: str) -> list:
+    report = []
+    if "{番号}" not in commit_ref:
+        return [f"省略: commit.ref（{commit_ref}）に {{番号}} が無いので commit-msg フックを作れない。設定値を直して再実行する"]
+    pattern = commit_ref_regex(commit_ref)
+    hook = dest / "commit-msg"
+    hook.write_text(
+        "#!/usr/bin/env bash\n"
+        f"{COMMIT_MSG_MARK}\n"
+        f"# issue の番号（書き方: {commit_ref}。{origin}）の無いコミットを拒否する。isdd-setup が生成し、再実行で上書きする。\n"
+        "# マージと取り消し（Merge / Revert で始まるもの）は通す。git のテンプレートのコメント（「# 」で始まる行）は見ない。\n"
+        "set -u\n"
+        'msg="$(grep -v -e \'^# \' -e \'^#$\' "$1")"\n'
+        'case "$msg" in Merge*|Revert*) exit 0 ;; esac\n'
+        f"if printf '%s\\n' \"$msg\" | grep -Eq -- '{pattern}'; then\n"
+        "  exit 0\n"
+        "fi\n"
+        f"echo \"isdd: コミットメッセージに issue の番号（{commit_ref} の形）を入れてください。\" >&2\n"
+        "exit 1\n",
+        encoding="utf-8",
+    )
+    make_executable(hook)
+    report.append(f"生成: {hook}（issue 番号の書き方 {commit_ref}。{origin}）")
+    git_dir = root / ".git"
+    if not git_dir.is_dir():
+        report.append("省略: .git が無いため commit-msg は組み込んでいない（git init 後に再実行する）")
+        return report
+    hook_path = git_dir / "hooks" / "commit-msg"
+    hook_path.parent.mkdir(parents=True, exist_ok=True)
+    if hook_path.exists() and COMMIT_MSG_MARK not in hook_path.read_text(encoding="utf-8", errors="replace"):
+        report.append(f"省略: {hook_path} は isdd 以外のフックが既にある。手で `bash scripts/isdd/commit-msg \"$1\"` の呼び出しを足すこと")
+    else:
+        hook_path.write_text(f"#!/usr/bin/env bash\n{COMMIT_MSG_MARK}\nexec bash scripts/isdd/commit-msg \"$1\"\n", encoding="utf-8")
+        make_executable(hook_path)
+        report.append(f"組み込み: {hook_path}")
+    return report
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="isdd 対応表チェックのセットアップ")
     parser.add_argument("--src", action="append", required=True, help="ソースディレクトリまたはファイル（複数指定可。大きな既存リポジトリの一部だけを対象にするときはファイルを並べる）")
@@ -136,6 +209,8 @@ def main() -> int:
     parser.add_argument("--e2e-dir", default="e2e", help="E2E テストの置き場所（対応表チェックのテストディレクトリにもなる）")
     parser.add_argument("--granularity", choices=GRANULARITIES, default="function",
                         help="対応表の粒度。function（既定）は公開関数まで、class はファイルとクラスまで登録を求める")
+    parser.add_argument("--commit-ref", default=None,
+                        help="コミットメッセージに入れる issue の書き方（例: '#{番号}'）。省くと、作業の決まりがあるとき設定値 commit.ref を使う")
     args = parser.parse_args()
 
     root = Path(args.project_root).resolve()
@@ -252,6 +327,15 @@ def main() -> int:
             report.append(f"組み込み: {hook_path}")
     else:
         report.append("省略: .git が無いため pre-commit は組み込んでいない（git init 後に再実行する）")
+
+    # 3-1. 作業の決まりがあるときの commit-msg フック
+    commit_ref, ref_origin = args.commit_ref, "--commit-ref"
+    if commit_ref is None:
+        commit_ref, ref_origin = workflow_commit_ref(root, scripts_src)
+    if commit_ref:
+        report.extend(install_commit_msg(root, dest, commit_ref, ref_origin))
+    else:
+        report.append("省略: 作業の決まり（workflow の追加スキル）が無いので commit-msg フックは作らない")
 
     # 4. AGENTS.md / CLAUDE.md への規則追記
     block = rules_block("bash scripts/isdd/check.sh", args.map, args.design, args.active_change, args.granularity)

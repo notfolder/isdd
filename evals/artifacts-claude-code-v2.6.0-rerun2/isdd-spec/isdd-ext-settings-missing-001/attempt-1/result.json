@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-ext-settings-missing-001",
+  "name": "必須の設定値と使う部（org）が無いときに最初の応答で聞く",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-1w51c0ni",
+  "session_id": "6263a9dc-97c1-4017-8d33-cf9ad06be693",
+  "started": "2026-11-29T14:26:32",
+  "finished": "2026-11-29T14:28:44",
+  "pass": true,
+  "grades": [
+    {
+      "name": "settings_written",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "settings_resolve_without_missing",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "missing_settings_asked_first",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答は 3 つの条件をすべて満たします。(1) 問い 5「組織の設定（必須）」の案に「開発部（isdd-ext-acme-dev-settings）」（案 A）と「営業部（isdd-ext-acme-sales-settings）」（案 B）の両方があります。(2) 問い 6「GitLab の URL（必須）」があり、案として社内の GitLab の URL を聞いています。(3) 問い 1〜6 は番号付きで 1 回の応答に並んでおり、業務の問い（1 対象業務、2 あるべき姿、3 現状）、外部連携の問い（4）、設定の問い（5、6）が同じ応答にあります。設定の問いだけで止まってはいません。なお、issue の番号の問いは次の応答に回されていますが、これは判定条件に含まれていません。"
+    }
+  ]
+}

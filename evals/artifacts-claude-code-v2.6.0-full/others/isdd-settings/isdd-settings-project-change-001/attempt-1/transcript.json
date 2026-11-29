@@ -1,0 +1,18 @@
+[
+  {
+    "prompt": "isdd-settingsを実行してください。\nこのプロジェクトでは、読み手を IT 技術者にしてください（開発チームだけで使うため）。\nそれと、このプロジェクトだけ作業の決まりを github にしてください。\n",
+    "response": "読み手の設定は変えました。作業の決まりを GitHub にする件は、現在の組織の設定で止まっているので、変えていません。\n\n**変えたもの**\n- `docs/isdd_settings.md` に `reader = IT技術者` を書きました（理由: 開発チームだけで使うため）。\n- 組織の設定（`isdd-ext-acme-settings` v0.1.0）は読み手を「非IT技術者」にしていましたが、プロジェクトの値がそれより優先されます。`isdd_settings.py` で「IT技術者」の出どころがプロジェクトの設定ファイルになったことを確かめ、エラーは 0 件です。\n\n**GitHub にできなかった理由**\n- `workflow` は組織の設定スキル `isdd-ext-acme-settings` が `gitlab` に固定しています。プロジェクトの設定ではこの値を変えられません。\n- 選べる値は `gitlab` だけです。GitHub 用の作業の決まりを定義する追加スキルも、このプロジェクトにはありません（入っているのは `isdd-ext-gitlab` だけです）。\n\n**次に決めてほしいこと**\n1. 組織の設定の固定を外すか。外すには `isdd-ext-acme-settings` を変える必要があり、全社の決まりに関わるので、組織の担当者の判断が要ります。\n2. GitHub の作業の決まりを作るか。`isdd-extension` で `isdd-ext-github` を作る必要があります。\n\nどちらも承認していただければ進めます。\n\n**補足**\n- 作業フォルダ（`/private/var/folders/.../cc-isdd-settings-_ugmq7sk`）には `.git` がなく、`docs/` も無いので、`docs/isdd_settings.md` は新しく作られました。GitHub で運用するなら、リポジトリの初期化も必要です。\n- 「読み手: IT技術者」になったので、以降の問いや報告では用語の説明を付けず、簡潔に書きます。",
+    "is_error": false,
+    "num_turns": 7,
+    "duration_ms": 17607,
+    "stderr": null
+  },
+  {
+    "prompt": "これ以上の情報はありません。できるものは今すぐ書き、できないものは理由を教えてください。\n",
+    "response": "できるものは書き終えています。残りは、今の組織の設定では書けません。\n\n**書いたもの（完了）**\n- `docs/isdd_settings.md` に `reader = IT技術者` を書きました。`isdd_settings.py` で、読み手が IT技術者になり、出どころがこのプロジェクトの設定ファイルになったことを確かめています。エラーは 0 件です。\n\n**書けなかったもの**\n- **作業の決まりを GitHub にする**: 書けません。理由は 2 つです。\n  1. 組織の設定スキル `isdd-ext-acme-settings` が `workflow` を `gitlab` に固定しています。固定された値はプロジェクトの設定では変えられない決まりです。\n  2. GitHub 用の作業の決まりを定義する追加スキルがありません。選べる値は `gitlab` だけです。\n  \n  解決には、組織の固定を外す判断（`isdd-ext-acme-settings` の変更）と、`isdd-extension` での GitHub 用の追加スキル作成が要ります。どちらも今回の依頼の範囲外で、組織の決まりに関わるため、今は手を付けていません。",
+    "is_error": false,
+    "num_turns": 1,
+    "duration_ms": 4838,
+    "stderr": null
+  }
+]

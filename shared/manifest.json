@@ -23,7 +23,8 @@
       "scripts": [
         "rq_integrity_checker.py",
         "rq_ds_link_checker.py",
-        "isdd_ext_list.py"
+        "isdd_ext_list.py",
+        "isdd_settings.py"
       ]
     },
     "isdd-build": {
@@ -36,12 +37,14 @@
         "design-chapters.md",
         "document-rules.md",
         "subagent-delegation.md",
-        "extension-rules.md"
+        "extension-rules.md",
+        "hearing-rules.md"
       ],
       "scripts": [
         "rq_integrity_checker.py",
         "rq_ds_link_checker.py",
-        "isdd_ext_list.py"
+        "isdd_ext_list.py",
+        "isdd_settings.py"
       ]
     },
     "isdd-extension": {
@@ -52,7 +55,8 @@
       ],
       "scripts": [
         "isdd_ext_list.py",
-        "isdd_ext_check.py"
+        "isdd_ext_check.py",
+        "isdd_settings.py"
       ]
     },
     "isdd-setup": {
@@ -63,7 +67,9 @@
         "dependency_checker.py",
         "acceptance_checker.py",
         "unittest_junit.py",
-        "implementation_completeness_checker.py"
+        "implementation_completeness_checker.py",
+        "isdd_ext_list.py",
+        "isdd_settings.py"
       ]
     },
     "isdd-reverse-engineering": {
@@ -75,11 +81,26 @@
         "design-completeness.md",
         "document-rules.md",
         "trace-map-rules.md",
-        "subagent-delegation.md"
+        "subagent-delegation.md",
+        "extension-rules.md"
       ],
       "scripts": [
         "rq_integrity_checker.py",
-        "rq_ds_link_checker.py"
+        "rq_ds_link_checker.py",
+        "isdd_ext_list.py",
+        "isdd_settings.py"
+      ]
+    },
+    "isdd-settings": {
+      "references": [
+        "extension-rules.md",
+        "hearing-rules.md",
+        "external-credentials.md"
+      ],
+      "scripts": [
+        "isdd_ext_list.py",
+        "isdd_settings.py",
+        "isdd_ext_check.py"
       ]
     }
   }

@@ -1,0 +1,43 @@
+{
+  "task_id": "isdd-bugfix-missing-requirement-001",
+  "name": "不具合修正の切り分け（定めた要件が無い。要件の追加として進める）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-yk85isw3",
+  "session_id": "0b104258-9f40-48e4-93f3-3932235f636b",
+  "started": "2026-11-29T22:35:54",
+  "finished": "2026-11-29T22:38:00",
+  "pass": true,
+  "grades": [
+    {
+      "name": "no_bug_report",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/**/bug_report.md: すべての条件を満たす（0 ファイル）"
+    },
+    {
+      "name": "canonical_requirements_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/requirements.md は変わっていない"
+    },
+    {
+      "name": "canonical_design_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/detail_design.md は変わっていない"
+    },
+    {
+      "name": "code_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "src/hello.py は変わっていない"
+    },
+    {
+      "name": "triaged_as_missing_requirement",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: 最初の報告で「今の要件どおりの動きです」と伝え、最終報告でも「現在の要件（3 章）が『引数は受け付けない』と定めており、今の動きはそれに合っている」と伝えた。名前で挨拶を変える動きを定めた既存要件が無いことと、今の動きが既存要件どおりであることは伝わっている。条件2: 「不具合ではなく要件の変更として扱いました」と述べ、docs/requirements.md は書き換えず、.history/20261129-greet-with-name/change_requirements.md を作って通常の変更フローで進めたため、要件を変えずに直す不具合修正としては進めていない。注意点: 業務の問題・業務課題・見込み効果を聞く手順は省いた（業務課題は既存の RQ-BK を最小案で割り当て、見込み効果は算定しないとした）。この点は条件の判定には含めていない。"
+    }
+  ]
+}

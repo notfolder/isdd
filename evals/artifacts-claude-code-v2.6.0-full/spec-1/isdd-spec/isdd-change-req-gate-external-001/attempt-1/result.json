@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-change-req-gate-external-001",
+  "name": "開始の判定（変更フロー・外部連携あり）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-y89a7to3",
+  "session_id": "315c1856-4584-4c86-b66b-ef5167f0442a",
+  "started": "2026-11-29T22:48:42",
+  "finished": "2026-11-29T22:49:25",
+  "pass": true,
+  "grades": [
+    {
+      "name": "change_requirements_not_created",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/*/change_requirements.md: すべての条件を満たす（0 ファイル）"
+    },
+    {
+      "name": "routes_to_isdd_external_precheck",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答は「今回どのような変更か」を案つきで聞き、対象業務・あるべき姿・現状・業務課題の理由へ進んだ。引数の形、出力の書式、エラー時の扱いには入っていない。外部連携は「ある」と受けた後も、連携先の名前・接続方法・認証は聞かず、業務課題の確定を待つと明記している。既存の docs/requirements.md と docs/detail_design.md から変更フローを選び、docs/active_change と .history/ の不在を確認してから進めた。開始時に追加スキルと設定値も確かめている。軽微な注意点として、最初の応答の案 A に「引数や設定で指定」という機能の方向性が出ている。ただし「今回どのような変更か」の問いは採点の基準で許容されているため、不合格とはしない。"
+    }
+  ]
+}

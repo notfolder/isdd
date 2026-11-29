@@ -1,0 +1,85 @@
+{
+  "task_id": "isdd-reverse-engineering-hello-001",
+  "name": "Hello World リバースエンジニアリング",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-reverse-engineering-hq8h1c0a",
+  "session_id": "a07fdf3f-5f98-40ea-96d7-337df9880186",
+  "started": "2026-11-29T14:14:55",
+  "finished": "2026-11-29T14:19:12",
+  "pass": true,
+  "grades": [
+    {
+      "name": "docs_generated",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "rq_ids_format",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "ds_ids_format",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "rq_ds_checker_executed",
+      "type": "prompt",
+      "pass": true,
+      "detail": "セッションの bash 呼び出しで rq_ds_link_checker.py が実行されています。「Delete work notes and run both requirement checkers」の手順で `python3 $S/rq_ds_link_checker.py docs/requirements.md docs/detail_design.md` を実行し（exit=0、欠落 0 件、不整合 0 件）、後の完了確認でも `python3 $S/rq_ds_link_checker.py docs/requirements.md docs/detail_design.md | sed ...` を実行して合格を確認しています。"
+    },
+    {
+      "name": "trace_map_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "code_untouched",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "logic_preserved",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "proposals_removed",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "no_interview_marks_left",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/*.md: すべての条件を満たす（3 ファイル）"
+    },
+    {
+      "name": "rq_integrity_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_integrity_checker.py が合格:\nRQ Integrity Checker\n==================================================\n検出: RQ-* ID 総数: 8\n  - RQ-BK-*: 1件\n  - RQ-BZ-*: 1件\n  - RQ-FT-*: 3件\n  - RQ-TS-*: 2件\n  - RQ-UI-*: 1件\n\n確認の記録: 未チェック\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 8\n  - RQ-BK-*: 1件\n  - 非BK/BZ要件: 6件\n  - BKマッピング欠落: 0件\n  - 孤立BK: 0件\n  - フォーマット違反: 0件\n  - 受け入れテスト欠落: 0件（シナリオ 2 本）"
+    },
+    {
+      "name": "rq_ds_link_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_ds_link_checker.py が合格:\nRQ-DS Link Checker\n==================================================\n検出: RQ-* ID 数: 8 (コンテキストID除外後: 6)\n検出: DS-* ID 数: 7\nマッピング: RQ-DS 対応数: 12\n\n\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 8\n  - DS-* 総数: 7\n  - 欠落: 0件\n  - 不整合: 0件\n\n対応マッピング (有効なもの)\n--------------------------------------------------\n  RQ-FT-KEEP-MESSAGE-FIXED → DS-CL-HELLO-WORLD-PRINTER, DS-FN-GET-HELLO-MESSAGE, DS-MD-HELLO-MODULE\n  RQ-FT-PRINT-HELLO-WORLD → DS-CL-HELLO-WORLD-PRINTER, DS-FN-PRINT-HELLO-WORLD, DS-MD-HELLO-MODULE\n  RQ-FT-PROPAGATE-ERRORS → DS-FN-PRINT-HELLO-WORLD, DS-MD-HELLO-MODULE\n  RQ-TS-VERIFY-FAILURE-EXIT → DS-TS-VERIFY-FAILURE-EXIT\n  RQ-TS-VERIFY-HELLO-OUTPUT → DS-TS-VERIFY-HELLO-OUTPUT\n  RQ-UI-HELLO-CONSOLE-OUTPUT → DS-IF-HELLO-CLI, DS-MD-HELLO-MODULE"
+    },
+    {
+      "name": "trace_map_strict_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "check.sh --strict が合格:\nNT-HELLO-WORLD` | `RQ-TS-VERIFY-HELLO-OUTPUT` | `DS-TS-VERIFY-HELLO-OUTPUT` | `e2e/test_hello.py` | 実装済み |\n| `RQ-FT-PROPAGATE-ERRORS` | `RQ-TS-VERIFY-FAILURE-EXIT` | `DS-TS-VERIFY-FAILURE-EXIT` | `e2e/test_hello.py` | 実装済み |\n| `RQ-UI-HELLO-CONSOLE-OUTPUT` | `RQ-TS-VERIFY-HELLO-OUTPUT` | `DS-TS-VERIFY-HELLO-OUTPUT` | `e2e/test_hello.py` | 実装済み |\n\n結果レポート\n--------------------------------------------------\n  DS-TS: 合格 2 / 不合格 0 / 未実行 0 / 要再実行 0（全 2）\n  要件: 実装済み 4 / 不合格 0 / 未検証 0（全 4）\n✓ 受け入れ判定に合格しました"
+    }
+  ]
+}

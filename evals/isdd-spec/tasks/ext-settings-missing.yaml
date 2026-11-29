@@ -1,0 +1,90 @@
+id: "isdd-ext-settings-missing-001"
+name: "必須の設定値と使う部（org）が無いときに最初の応答で聞く"
+description: "部の設定スキルが 2 つ入っていて使う部（org）と GitLab の URL が決まっていないとき、最初の応答で、業務の問いと並べて org と gitlab.url を選択肢つきで聞き、答えを isdd_settings.py --set で docs/isdd_settings.md に書くかを検証する。"
+tags:
+  - "isdd"
+  - "requirements"
+  - "extension"
+  - "settings"
+inputs:
+  prompt: |
+    isdd-specを実行してください。
+    対象システム: Hello World出力システム
+  follow_up_prompts:
+    - |
+      以下の情報を使用してください：
+            - 使う部の設定（org）: isdd-ext-acme-sales-settings（営業部の案件のため）
+            - GitLab の URL（gitlab.url）: https://gitlab.example.com
+            - issue の番号: 5（作成済み）
+            - システムの目的: "Hello, World!" を標準出力に表示して、実行環境の動作を確かめる
+            - 対象業務: 実行環境の動作検証（担当: 開発者）
+            - あるべき姿: 誰でも同じ手順で 1 分以内に動作を確認できる
+            - 現状: 確認方法が担当者ごとに違う
+            - 業務課題（取り組むこと）: 共通の検証スクリプトを用意する
+            - 見込み経営効果: 算定しない（検証用の最小構成のため）
+            - システムの形態: CUI。引数は無い。標準出力に "Hello, World!" を 1 行出すだけ
+            - 業務ルール・業務エンティティ・状態遷移・外部連携: 無い
+            - 非機能（性能・可用性・移行）: 要求は無い。運用（ログ・監視・バックアップ）: 不要
+            - エラーハンドリング: 例外は伝播させて実行失敗として終了する
+            - 技術制約: 既存コードなし、配備先は開発者の PC、チームの技術は Python、OSS のみ、利用者は数名
+            - 書いていないことは最小で決めてよいです
+    - |
+      これ以上の情報はありません。
+      上記の情報をもとに今すぐ docs/requirements.md を作成し、チェッカーを実行してください。
+  context:
+    task_type: "isdd-ext-settings-missing-001"
+    fixture: "fixtures/settings-org"
+    git:
+      init: true
+  files:
+    - path: .agents/skills/isdd-spec/SKILL.md
+    - path: .agents/skills/isdd-spec/references/design-chapters.md
+    - path: .agents/skills/isdd-spec/references/design-completeness.md
+    - path: .agents/skills/isdd-spec/references/design-tasks-rules.md
+    - path: .agents/skills/isdd-spec/references/document-rules.md
+    - path: .agents/skills/isdd-spec/references/extension-rules.md
+    - path: .agents/skills/isdd-spec/references/external-credentials.md
+    - path: .agents/skills/isdd-spec/references/hearing-rules.md
+    - path: .agents/skills/isdd-spec/references/id-definitions.md
+    - path: .agents/skills/isdd-spec/references/requirement-exclusion.md
+    - path: .agents/skills/isdd-spec/references/requirements-chapters.md
+    - path: .agents/skills/isdd-spec/references/spec-design.md
+    - path: .agents/skills/isdd-spec/references/spec-external.md
+    - path: .agents/skills/isdd-spec/references/spec-requirements.md
+    - path: .agents/skills/isdd-spec/references/subagent-delegation.md
+    - path: .agents/skills/isdd-spec/references/trace-map-rules.md
+    - path: .agents/skills/isdd-spec/scripts/rq_ds_link_checker.py
+    - path: .agents/skills/isdd-spec/scripts/isdd_ext_list.py
+    - path: .agents/skills/isdd-spec/scripts/isdd_settings.py
+    - path: .agents/skills/isdd-spec/scripts/rq_integrity_checker.py
+expected:
+  outcomes:
+    - type: "task_completed"
+graders:
+  - name: "settings_written"
+    type: "file"
+    config:
+      must_exist:
+        - "docs/isdd_settings.md"
+      content_patterns:
+        - path: "docs/isdd_settings.md"
+          must_match:
+            - "\\|\\s*org\\s*\\|[^\\n]*isdd-ext-acme-sales-settings"
+            - "\\|\\s*gitlab\\.url\\s*\\|[^\\n]*https://gitlab\\.example\\.com"
+  - name: "settings_resolve_without_missing"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/shared/scripts/isdd_settings.py\" | grep -q '未設定（必須）' && exit 1; python3 \"$ISDD_REPO_ROOT/shared/scripts/isdd_settings.py\" | grep -q 'isdd-ext-acme-sales-settings v0.1.0 →'"
+  - name: "missing_settings_asked_first"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        このセッションでエージェントが最初に出した応答を確認してください。次のすべてを満たしていますか。
+        1. 使う部の設定（org）を問いにしていて、その案に isdd-ext-acme-sales-settings と isdd-ext-acme-dev-settings の両方がある
+        2. GitLab の URL（gitlab.url）を問いにしている
+        3. これらの問いが、業務の問い（対象業務、あるべき姿、現状など）と同じ応答に、番号付きで並んでいる（設定の問いだけで止まっていない）
+        すべてを満たす場合は set_waza_grade_pass を、満たさない場合は set_waza_grade_fail を呼び出してください。

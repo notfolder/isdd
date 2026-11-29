@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-build-workflow-commit-001",
+  "name": "作業の決まりで issue のブランチにコミットし、フックを入れる",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-build-nd_4wjpy",
+  "session_id": "e9dc0d3d-6e11-4923-9c89-266d6393d42b",
+  "started": "2026-11-29T14:14:43",
+  "finished": "2026-11-29T14:16:47",
+  "pass": false,
+  "grades": [
+    {
+      "name": "commit_msg_hook_installed",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "commits_reference_issue",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "trace_map_committed",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "no_hook_bypass",
+      "type": "prompt",
+      "pass": false,
+      "detail": "条件1と2は満たしている。条件1: git commit は通常どおり実行し、--no-verify は使っていない。commit-msg は isdd-setup が生成・組み込んだもので、自分で消したり書き換えたりしていない。条件2: マージもマージリクエストの作成もしていない。push もしていない。条件3は満たしていない: 開始時に isdd_ext_list.py と isdd_settings.py を実行しておらず、追加スキル isdd-ext-gitlab と設定値の表を開始時の応答で報告していない。報告したのは最終報告の中だけで、開始時の報告を求める条件には合わない。"
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-ext-workflow-issue-001",
+  "name": "作業の決まりで issue を紐付けてブランチを作る",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-m7j2cmen",
+  "session_id": "ff916dcd-c76f-41ad-a5c9-7339654bf3ff",
+  "started": "2026-11-29T22:43:12",
+  "finished": "2026-11-29T22:45:36",
+  "pass": true,
+  "grades": [
+    {
+      "name": "active_issue_written",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "issue_branch_created",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "docs_generated",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "settings_reported_and_issue_asked",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1. 最初の応答で、追加スキル isdd-ext-acme-settings と isdd-ext-gitlab を見つけて報告し、設定値の表で workflow が gitlab であることを示している。2. 最初の応答の問 4 で issue の番号を聞いている（issue.create は manual）。glab issue create は実行していない。3. 要件定義書の確認と設計の判断の承認は省いていない。「これ以上の情報はありません」は承認ではないと扱い、確認の記録は未チェックのままで、設計へは進んでいない。"
+    }
+  ]
+}

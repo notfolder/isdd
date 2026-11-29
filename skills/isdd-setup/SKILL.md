@@ -9,7 +9,7 @@ description: >
 license: MIT
 compatibility: Requires Python 3.9 or later (standard library only; tested on 3.9 to 3.15) and bash
 metadata:
-  version: "v2.5.0"
+  version: "v2.6.0"
 ---
 
 # isdd-setup — 対応表チェック導入スキル
@@ -26,6 +26,7 @@ metadata:
 | `scripts/trace_map_checker.py` | 対応表チェッカー（プロジェクトの `scripts/isdd/` に複製する） |
 | `scripts/dependency_checker.py` | 依存チェッカー（同上。設計書第 7 章の依存の規則で import を確かめる） |
 | `scripts/implementation_completeness_checker.py` | 実装完了チェッカー（同上） |
+| `scripts/isdd_settings.py`、`scripts/isdd_ext_list.py` | 設定値を決める（作業の決まりを使うかと、コミットメッセージに入れる issue の書き方 `commit.ref` を、`isdd_setup.py` が読む） |
 
 ## 何を入れるか
 
@@ -37,6 +38,7 @@ metadata:
 | `.gitignore` の `<E2E ディレクトリ>/results/` | E2E の結果（JUnit XML）は git 管理外。スクリプトが無いときだけ足す |
 | `scripts/isdd/dependencies.json` | 依存の規則（設計書第 7 章の書き写し）。スクリプトは規則が空の雛形を無いときだけ作り、このスキルが第 7 章の内容を書き写す。再実行でも上書きしない |
 | `scripts/isdd/pre-commit` と `.git/hooks/pre-commit` | 対応表の壊れた参照（エラー）だけでコミットを止める。未登録（警告）は表示だけ |
+| `scripts/isdd/commit-msg` と `.git/hooks/commit-msg` | 作業の決まり（`isdd-ext-*` の workflow）を使うときだけ作る。コミットメッセージに issue の番号（設定値 `commit.ref` の形）が無いコミットを拒否する。マージと取り消しのコミットは通す |
 | `AGENTS.md` と `CLAUDE.md` の規則ブロック | スキルが起動していない時でも、エージェントが対応表を更新しチェックを実行するようにする |
 | `scripts/isdd/completeness.json` | 実装完了チェックの設定。実行形態・認証の有無・外部連携の有無を記録し、docker compose や「初期ユーザー」を要求するかを決める |
 | エージェントのフック設定 | 応答終了時に `bash scripts/isdd/check.sh` を実行する。作れる環境でだけ作る |
@@ -58,6 +60,8 @@ metadata:
    python3 .agents/skills/isdd-setup/scripts/isdd_setup.py --src src --runtime cli --no-auth --no-external --granularity function
    ```
 
+   作業の決まりを使うかと `commit.ref` は、スクリプトが設定値（`isdd_settings.py`）から読む。設定値にエラーや未設定の必須の値があるときは、スクリプトは `commit-msg` フックを作らずに「注意」を出すので、isdd-spec か isdd-settings で設定値を直すよう報告する。
+
    出力の「省略」「削除」「注意」「保持」の行は、そのまま報告に写す（`.git` が無い、既存の pre-commit がある、実行形態が未指定、`dependencies.json` が既にある、など）。
 3. 第 7 章の依存の規則を `scripts/isdd/dependencies.json` に書き写す。表の 1 行を `{"from": 依存元, "allow": [依存してよい先], "deny": [依存してはいけない先], "reason": 理由}` の 1 要素にする（`allow` か `deny` の片方だけでよい）。規則が無ければ、雛形の `"rules": []` のままにする。既にファイルがあれば、第 7 章と合っているか見て、違えば第 7 章に合わせる。書き方は `dependency_checker.py` の先頭に書いてある。
 4. チェッカーが動くことを確かめる。実装前で `docs/trace_map.md` が無いプロジェクトでは「対応表が見つかりません」のエラーで終わるが、スクリプトが動いたことを確認できればよい。依存チェックの結果（規則なし、合格、違反）も見る。
@@ -78,7 +82,7 @@ metadata:
 - 複製・生成・組み込み・削除したファイルの一覧と、`scripts/isdd/VERSION` に記録した版
 - `completeness.json` に記録した実行形態・認証・外部連携と、`check.sh` に固定した対応表の粒度、その根拠（設計書のどこから読んだか、またはユーザーの回答）
 - `dependencies.json` に書いた規則の件数（無ければ「規則なし」）と、第 7 章のどの表から写したか
-- 省略した項目とその理由（`.git` が無い、既存のフックがある、応答終了時のイベントが無い）
+- 省略した項目とその理由（`.git` が無い、既存のフックがある、応答終了時のイベントが無い、作業の決まりが無いので `commit-msg` を作らなかった）
 - エージェントのフックを作ったか。作った場合はその場所と呼び出すコマンド。作らなかった場合はその理由（応答終了時のイベントが無い環境だった、ユーザーが不要と言った、など）。途中の応答で書いていても、最終報告にもう一度書く
 - チェッカーを 1 回実行した結果
 

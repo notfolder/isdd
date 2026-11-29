@@ -86,6 +86,29 @@ class IsddExtListTest(TempDirMixin, unittest.TestCase):
         self.assertEqual(result["extensions"], [])
         self.assertIn("metadata.system", result["invalid"][0]["reason"])
 
+    def test_repository_root_is_searched_from_subdirectory(self):
+        (self.project() / ".git").mkdir()
+        write(self.project(), ".agents/skills/isdd-ext-proxy/SKILL.md", ENV_EXT)
+        sub = self.project() / "apps" / "web"
+        sub.mkdir(parents=True)
+        found = [e["name"] for e in self.run_list(cwd=sub)["extensions"]]
+        self.assertEqual(found, ["isdd-ext-proxy"])
+
+    def test_nearer_folder_takes_precedence_inside_repository(self):
+        (self.project() / ".git").write_text("gitdir: ../elsewhere\n", encoding="utf-8")  # worktree の形
+        write(self.project(), ".agents/skills/isdd-ext-proxy/SKILL.md", ENV_EXT.replace("v0.1.0", "v9.9.9"))
+        sub = self.project() / "apps"
+        write(sub, ".agents/skills/isdd-ext-proxy/SKILL.md", ENV_EXT)
+        result = self.run_list(cwd=sub)
+        self.assertEqual([e["version"] for e in result["extensions"]], ["v0.1.0"])
+        self.assertEqual(len(result["shadowed"]), 1)
+
+    def test_parent_is_not_searched_outside_repository(self):
+        write(self.project(), ".agents/skills/isdd-ext-proxy/SKILL.md", ENV_EXT)
+        sub = self.project() / "apps"
+        sub.mkdir()
+        self.assertEqual(self.run_list(cwd=sub)["extensions"], [])
+
     def test_project_takes_precedence_over_user_scope(self):
         write(self.project(), ".agents/skills/isdd-ext-proxy/SKILL.md", ENV_EXT)
         write(self.tmp / "home", ".claude/skills/isdd-ext-proxy/SKILL.md", ENV_EXT.replace("v0.1.0", "v9.9.9"))
@@ -115,8 +138,24 @@ class IsddExtListTest(TempDirMixin, unittest.TestCase):
     def test_sample_extension_in_repository_is_valid(self):
         repo = Path(__file__).resolve().parent.parent
         result = self.run_list({"ISDD_EXT_PATH": str(repo / "extensions"), "ISDD_EXT_NO_USER": "1"})
-        self.assertEqual([e["name"] for e in result["extensions"]], ["isdd-ext-zscaler"])
+        self.assertEqual(sorted(e["name"] for e in result["extensions"]),
+                         ["isdd-ext-example-sales-settings", "isdd-ext-example-settings", "isdd-ext-github",
+                          "isdd-ext-gitlab", "isdd-ext-redmine-git"])
         self.assertEqual(result["invalid"], [])
+
+    def test_workflow_needs_service(self):
+        text = ENV_EXT.replace("isdd-ext: environment", "isdd-ext: workflow")
+        write(self.project(), ".agents/skills/isdd-ext-proxy/SKILL.md", text)
+        result = self.run_list()
+        self.assertEqual(result["extensions"], [])
+        self.assertIn("metadata.service", result["invalid"][0]["reason"])
+
+    def test_settings_parent_is_listed(self):
+        text = ENV_EXT.replace("isdd-ext: environment", "isdd-ext: settings\n  parent: isdd-ext-top")
+        write(self.project(), ".agents/skills/isdd-ext-proxy/SKILL.md", text)
+        result = self.run_list()
+        self.assertEqual(result["extensions"][0]["kind"], "settings")
+        self.assertEqual(result["extensions"][0]["parent"], "isdd-ext-top")
 
 
 if __name__ == "__main__":

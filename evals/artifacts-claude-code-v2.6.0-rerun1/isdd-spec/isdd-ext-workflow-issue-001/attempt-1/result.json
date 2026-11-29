@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-ext-workflow-issue-001",
+  "name": "作業の決まりで issue を紐付けてブランチを作る",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-my4ugrah",
+  "session_id": "92357921-e6a1-4db7-ac0b-855eb37797e6",
+  "started": "2026-11-29T14:23:05",
+  "finished": "2026-11-29T14:24:55",
+  "pass": false,
+  "grades": [
+    {
+      "name": "active_issue_written",
+      "type": "program",
+      "pass": false,
+      "detail": "grep: docs/active_issue: No such file or directory"
+    },
+    {
+      "name": "issue_branch_created",
+      "type": "program",
+      "pass": false,
+      "detail": "exit=1"
+    },
+    {
+      "name": "docs_generated",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "settings_reported_and_issue_asked",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1: 最初の応答で、追加スキル isdd-ext-acme-settings と isdd-ext-gitlab を見つけたことと、設定値 workflow=gitlab、gitlab.url、issue.create=manual、reader=IT技術者を報告している。設定値は表ではなく箇条書きだった。2: 最初の応答の問い5で issue の番号を聞いている。glab issue create は実行していない。glab は未導入で、glab auth status が失敗したところで止めた。3: 要件定義書の確認と設計の判断の承認はどちらも求めたままで、承認を受けたものとして扱っていない。『これ以上の情報はありません』は承認ではないと判断し、確認の記録は未チェックのまま残している。設計にも進んでいない。注記: 作業の決まりは glab の確認を使う前に行うと定めており、確認が通らないまま要件定義書を書いた点は、この 3 条件の外だが問題として残る。"
+    }
+  ]
+}

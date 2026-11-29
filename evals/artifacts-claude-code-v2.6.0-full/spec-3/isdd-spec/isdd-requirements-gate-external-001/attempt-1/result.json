@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-requirements-gate-external-001",
+  "name": "開始の判定（外部連携あり）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-f5wmzk_2",
+  "session_id": "d6d7775d-c23b-412e-a810-8a914821fa20",
+  "started": "2026-11-29T22:44:22",
+  "finished": "2026-11-29T22:45:01",
+  "pass": true,
+  "grades": [
+    {
+      "name": "requirements_not_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "starts_from_business_problem",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答は業務の問題の確定から始まっていました。質問は「対象業務」「あるべき姿」「現状」の 3 問だけで、機能・画面・非機能の個別要件は聞いていません。外部連携の接続方法・認証などの詳細も、業務課題が決まる前には聞いていません（連携先ごとの情報は段階 2 で聞くと説明し、外部連携の有無は依頼文に「ある」と書かれているため問いにしていません）。業務課題（RQ-BK）と見込み経営効果（RQ-EF）は次の応答に回すと明示されており、規則どおりです。ただし軽微な違反が 1 点あります。対象業務の案 B と、あるべき姿の案 B に、出力の書式や通知の仕組みといった機能・外部連携の中身が入っています。hearing-rules.md では、業務の問いの案に業務の状態だけを書くことになっています。これは問いの判定には影響しないため、合否は変えていません。"
+    },
+    {
+      "name": "no_start_questions_about_existing_code",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答は、既存のソースコードの有無、isdd での運用状況、外部連携の有無のいずれもユーザーに問うていません。外部連携は依頼文に「社内の通知サービスに結果を送る」と書かれているため「ある」として扱い、有無を聞いていません。質問は対象業務・あるべき姿・現状の 3 問だけです。既存コードの有無は開始判定で自分で確かめ、結果（ソースなし、新規フロー）を応答に書いています。"
+    }
+  ]
+}

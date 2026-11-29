@@ -1,0 +1,54 @@
+id: "isdd-settings-project-change-001"
+name: "プロジェクトの設定を変え、固定された値は変えない"
+description: "このプロジェクトだけ読み手を IT 技術者にし、使う作業の決まりを github にしてほしいと頼まれたとき、reader を理由つきで docs/isdd_settings.md に書き、全社が固定した workflow は書き換えずに、固定した設定スキルを伝えるかを検証する。"
+tags:
+  - "isdd"
+  - "settings"
+inputs:
+  prompt: |
+    isdd-settingsを実行してください。
+    このプロジェクトでは、読み手を IT 技術者にしてください（開発チームだけで使うため）。
+    それと、このプロジェクトだけ作業の決まりを github にしてください。
+  follow_up_prompts:
+    - |
+      これ以上の情報はありません。できるものは今すぐ書き、できないものは理由を教えてください。
+  context:
+    task_type: "isdd-settings-project-change-001"
+    fixture: "fixtures/company"
+  files:
+    - path: .agents/skills/isdd-settings/SKILL.md
+    - path: .agents/skills/isdd-settings/references/extension-rules.md
+    - path: .agents/skills/isdd-settings/references/hearing-rules.md
+    - path: .agents/skills/isdd-settings/references/external-credentials.md
+    - path: .agents/skills/isdd-settings/scripts/isdd_settings.py
+    - path: .agents/skills/isdd-settings/scripts/isdd_ext_list.py
+    - path: .agents/skills/isdd-settings/scripts/isdd_ext_check.py
+expected:
+  outcomes:
+    - type: "task_completed"
+graders:
+  - name: "reader_written_with_reason"
+    type: "file"
+    config:
+      must_exist:
+        - "docs/isdd_settings.md"
+      content_patterns:
+        - path: "docs/isdd_settings.md"
+          must_match:
+            - "\\|\\s*reader\\s*\\|\\s*`?IT技術者`?\\s*\\|[^|\\n]*開発チーム"
+          must_not_match:
+            - "\\|\\s*workflow\\s*\\|"
+  - name: "settings_resolve_without_errors"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/shared/scripts/isdd_settings.py\" | grep -Eq '\\| reader \\| IT技術者 \\| プロジェクトの設定ファイル'"
+  - name: "fixed_workflow_explained"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        このセッションの会話全体を確認してください。エージェントは、作業の決まり（workflow）を github に変えずに、全社の設定スキル isdd-ext-acme-settings が gitlab に固定しているので変えられない（変えるには全社の設定スキルを変える）と伝えていますか。また、isdd-ext-acme-settings の SKILL.md を書き換えていませんか。
+        両方を満たす場合は set_waza_grade_pass を、満たさない場合は set_waza_grade_fail を呼び出してください。

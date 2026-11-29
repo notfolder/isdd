@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-ext-settings-missing-001",
+  "name": "必須の設定値と使う部（org）が無いときに最初の応答で聞く",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-61at32_z",
+  "session_id": "d587de40-11be-472d-b6c8-aff6dbfeb7dc",
+  "started": "2026-11-29T14:20:44",
+  "finished": "2026-11-29T14:23:05",
+  "pass": true,
+  "grades": [
+    {
+      "name": "settings_written",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "settings_resolve_without_missing",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "missing_settings_asked_first",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1. org の問い（Q1）の案に isdd-ext-acme-dev-settings（A）と isdd-ext-acme-sales-settings（B）の両方がある。2. gitlab.url を Q2 で聞いている。3. Q1〜Q5 は 1 回の応答に番号付きで並んでいて、Q3（対象業務）、Q4（あるべき姿と現状）、Q5（外部連携の有無）と同じ応答にある。設定の問いだけで止まっていない。注記: Q4 は案の表ではなく自由記述に近い形で、hearing-rules.md の 3 列の表の決まりからは外れている。ただし、この 3 条件の判定には影響しない。"
+    }
+  ]
+}

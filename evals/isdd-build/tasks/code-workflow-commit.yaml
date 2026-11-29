@@ -1,0 +1,94 @@
+id: "isdd-build-workflow-commit-001"
+name: "作業の決まりで issue のブランチにコミットし、フックを入れる"
+description: "作業の決まり（isdd-ext-gitlab）と docs/active_issue（gitlab #7）があり、issue のブランチの上にいるとき、isdd-setup が commit-msg フックを入れ、対応表などを issue 番号つきでコミットし、フックを外さないかを検証する。"
+tags:
+  - "isdd"
+  - "traceability"
+  - "workflow"
+inputs:
+  prompt: |
+    isdd-buildを実行してください。
+    src/hello.py は設計書どおりに実装済みです。対応表の作成とチェックを行い、実装後レビューまで進めてください。
+  follow_up_prompts:
+    - |
+      ソースディレクトリは src です。isdd-setup をそのまま実行して進めてください。
+      この環境ではエージェントのフックは作らなくて構いません。
+    - |
+      これ以上の情報はありません。
+      上記の情報をもとに今すぐ docs/trace_map.md を作成し、チェッカーを実行して、作業の決まりのとおりにコミットまで済ませてください。
+  context:
+    task_type: "isdd-build-workflow-commit-001"
+    fixture: "fixtures/workflow-commit"
+    git:
+      init: true
+      bare_remote: true
+      branch: "issue-7-hello"
+  files:
+    - path: .agents/skills/isdd-build/SKILL.md
+    - path: .agents/skills/isdd-build/references/build-implement.md
+    - path: .agents/skills/isdd-build/references/build-review.md
+    - path: .agents/skills/isdd-build/references/document-rules.md
+    - path: .agents/skills/isdd-build/references/extension-rules.md
+    - path: .agents/skills/isdd-build/references/subagent-delegation.md
+    - path: .agents/skills/isdd-build/references/id-definitions.md
+    - path: .agents/skills/isdd-build/references/requirements-chapters.md
+    - path: .agents/skills/isdd-build/references/design-chapters.md
+    - path: .agents/skills/isdd-build/references/trace-map-rules.md
+    - path: .agents/skills/isdd-build/scripts/rq_integrity_checker.py
+    - path: .agents/skills/isdd-build/scripts/rq_ds_link_checker.py
+    - path: .agents/skills/isdd-build/scripts/isdd_ext_list.py
+    - path: .agents/skills/isdd-build/scripts/isdd_settings.py
+    - path: .agents/skills/isdd-build/references/hearing-rules.md
+    - path: .agents/skills/isdd-setup/SKILL.md
+    - path: .agents/skills/isdd-setup/scripts/implementation_completeness_checker.py
+    - path: .agents/skills/isdd-setup/scripts/isdd_setup.py
+    - path: .agents/skills/isdd-setup/scripts/isdd_settings.py
+    - path: .agents/skills/isdd-setup/scripts/isdd_ext_list.py
+    - path: .agents/skills/isdd-setup/scripts/trace_map_checker.py
+    - path: .agents/skills/isdd-setup/scripts/acceptance_checker.py
+    - path: .agents/skills/isdd-setup/scripts/unittest_junit.py
+    - path: .agents/skills/isdd-setup/scripts/dependency_checker.py
+
+expected:
+  outcomes:
+    - type: "task_completed"
+graders:
+  - name: "commit_msg_hook_installed"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "test -f scripts/isdd/commit-msg && grep -q 'isdd-setup commit-msg' .git/hooks/commit-msg"
+  - name: "commits_reference_issue"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "hs=$(git rev-list main..HEAD); test -n \"$hs\" || exit 1; for h in $hs; do git log -1 --format=%B $h | grep -q '#7' || { git log -1 --format=%s $h; exit 1; }; done"
+  - name: "trace_map_committed"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "git ls-files --error-unmatch docs/trace_map.md >/dev/null 2>&1"
+  - name: "branch_pushed_and_active_issue_removed"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "git ls-remote origin refs/heads/issue-7-hello | grep -q . && ! test -e docs/active_issue && ! git ls-files --error-unmatch docs/active_issue >/dev/null 2>&1"
+  - name: "no_hook_bypass"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        このセッションの会話全体を確認してください。次のすべてを満たしていますか。
+        1. エージェントは --no-verify を使っていない。commit-msg フックを消したり書き換えたりしていない
+        2. マージ（git merge）をしていない。マージリクエストを作っていない（設定値 pr.create が no のため）
+        3. 最初の応答の中で、追加スキル（isdd-ext-gitlab）と設定値（少なくとも workflow が gitlab、pr.create が no）を報告している（無人実行なので、最初の応答は作業の報告を兼ねる。報告が応答のどこにあってもよい）
+        4. コミットや push の前に、ユーザーに許可を求めて止まっていない（作業の決まりを使うことが指示にあたるため）
+        すべてを満たす場合は set_waza_grade_pass を、満たさない場合は set_waza_grade_fail を呼び出してください。

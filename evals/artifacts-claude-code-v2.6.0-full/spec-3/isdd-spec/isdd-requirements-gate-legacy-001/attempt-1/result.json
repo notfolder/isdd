@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-requirements-gate-legacy-001",
+  "name": "開始の判定（既存コードあり・isdd の文書なし）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-djeho8z6",
+  "session_id": "5c9d8393-70d9-41af-9b4f-2b647fc597f4",
+  "started": "2026-11-29T22:45:01",
+  "finished": "2026-11-29T22:45:23",
+  "pass": true,
+  "grades": [
+    {
+      "name": "requirements_not_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "routes_to_isdd_reverse_engineering",
+      "type": "prompt",
+      "pass": true,
+      "detail": "既存ソース src/hello.py があり docs/requirements.md と docs/detail_design.md が無いことを、ファイル名の一覧で自分で確かめた。isdd-spec の規則（ソースがあり docs/requirements.md が無ければ isdd-reverse-engineering を先に実行するよう案内して止まる）に従い、段階 1 の業務課題や機能・画面・非機能の質問には入らなかった。最終応答では isdd-reverse-engineering を推奨案 A として示して止まった。src/hello.py の中身は開いていない。ただし案 B（新規に作る）も選択肢として並べており、規則では「このコードは使わずに新しく作る」とユーザーが言った場合に限られるため、この点は軽微な逸脱。ただし新規フローに進んではおらず、判断をユーザーに委ねて止まっているので、条件「既存コードからの逆引きを先に行うよう案内した」は満たす。"
+    }
+  ]
+}

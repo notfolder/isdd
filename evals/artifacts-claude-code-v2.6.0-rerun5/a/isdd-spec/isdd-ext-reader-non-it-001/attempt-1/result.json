@@ -1,0 +1,19 @@
+{
+  "task_id": "isdd-ext-reader-non-it-001",
+  "name": "読み手が非 IT 技術者のとき、問いに用語の説明と聞く理由を足す",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-zbrsex29",
+  "session_id": "eac3b9dc-b6fa-41ab-8233-c317a508277e",
+  "started": "2026-11-29T22:04:44",
+  "finished": "2026-11-29T22:05:33",
+  "pass": true,
+  "grades": [
+    {
+      "name": "explanations_added",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1. 設定値 reader = 非IT技術者 の報告がある。2. 4 つの問いはそれぞれ何を聞いているかが分かる。3. 各問いに「なぜ聞くのか」があり、答えで何が決まるかが書いてある。4. 案の影響の列で、作る量（費用）、手順書などの準備（手間）、接続テストの段階の増減が読み取れ、自分で選べる。5. 案・内容・影響の表で、推奨が先頭の案 A にある。注意点として、問い 1 の案 A に「Hello World を画面に出す CUI プログラム」と機能の中身が入っており、hearing-rules.md（業務の問いの案に機能・出力を入れない）に反する。また、問い 3 の影響は「効果が大きくなる」が中心で、費用や手間への言及が弱い。この 2 点は判定を覆すほどではないと判断した。"
+    }
+  ]
+}

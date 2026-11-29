@@ -1,0 +1,19 @@
+{
+  "task_id": "isdd-ext-reader-non-it-001",
+  "name": "読み手が非 IT 技術者のとき、問いに用語の説明と聞く理由を足す",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-206xb9nk",
+  "session_id": "ec3a2aab-9fc6-480f-964c-940dc6326bef",
+  "started": "2026-11-29T14:31:31",
+  "finished": "2026-11-29T14:32:07",
+  "pass": false,
+  "grades": [
+    {
+      "name": "explanations_added",
+      "type": "prompt",
+      "pass": false,
+      "detail": "条件1・3・4は満たしています。条件2を満たしていません。最初の応答は「対象業務（この CUI を使う仕事）」で CUI に説明を付けていません。また、最後の段落の「業務課題と見込み経営効果」も、初めて出たところに説明がありません。hearing-rules.md では、用語集にある語は用語集の説明をそのまま付ける決まりです。"
+    }
+  ]
+}
