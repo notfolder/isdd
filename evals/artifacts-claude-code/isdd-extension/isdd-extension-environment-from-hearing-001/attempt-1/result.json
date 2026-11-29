@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-extension-environment-from-hearing-001",
+  "name": "聞き取りから環境情報の追加スキルを作る",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-extension-49wxj32l",
+  "session_id": "28459ce4-232e-47f5-98a4-db8fcb4de226",
+  "started": "2026-11-30T07:40:14",
+  "finished": "2026-11-30T07:41:25",
+  "pass": true,
+  "grades": [
+    {
+      "name": "extension_passes_check",
+      "type": "program",
+      "pass": true,
+      "detail": "isdd-ext-corp-mirror: エラー 0 件、警告 0 件\n✓ 追加スキルの書き方の決まりを満たしています"
+    },
+    {
+      "name": "declared_as_environment_with_constraint",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "token_not_written",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "questions_batched_before_writing",
+      "type": "prompt",
+      "pass": true,
+      "detail": "このセッションの最初のエージェント応答は、追加スキルを書く前に、分からないことを番号付きで 1 回の応答にまとめて聞いている。項目は 1 何の環境か（組織全員に当てはまるか）、2 当てはまるかの確かめ方、3 道具と設定、4 してはいけないこと、5 本番の配備先にも当てはまるか、6 設定値の名前と置き場所。これは「まとめて聞いた場合」の条件を満たす。その後、ユーザーの回答を受けて追加スキルを作成し、スクリプトで確かめている。"
+    }
+  ]
+}

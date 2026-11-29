@@ -305,7 +305,10 @@ class IsddSettingsTest(TempDirMixin, unittest.TestCase):
         self.assertIn("| gitlab.url | URL | なし（必須） | isdd-ext-gitlab v0.1.0 |", out)
 
     def test_repository_samples_resolve_without_errors(self):
-        env = dict(os.environ, ISDD_EXT_PATH=str(REPO / "extensions"), ISDD_EXT_NO_USER="1")
+        # 見本の全社の設定は workflow = gitlab。作業の決まりの見本は notfolder/isdd-extensions へ移したので、ここで置く
+        write(self.tmp, "workflows/isdd-ext-gitlab/SKILL.md", WORKFLOW_GITLAB)
+        paths = os.pathsep.join([str(REPO / "extensions"), str(self.tmp / "workflows")])
+        env = dict(os.environ, ISDD_EXT_PATH=paths, ISDD_EXT_NO_USER="1")
         proc = subprocess.run([sys.executable, str(SCRIPTS / "isdd_settings.py"), "--json"], cwd=str(self.project()),
                               capture_output=True, text=True, env=env)
         self.assertEqual(proc.returncode, 0, proc.stdout)

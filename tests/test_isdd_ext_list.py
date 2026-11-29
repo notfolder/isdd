@@ -139,9 +139,51 @@ class IsddExtListTest(TempDirMixin, unittest.TestCase):
         repo = Path(__file__).resolve().parent.parent
         result = self.run_list({"ISDD_EXT_PATH": str(repo / "extensions"), "ISDD_EXT_NO_USER": "1"})
         self.assertEqual(sorted(e["name"] for e in result["extensions"]),
-                         ["isdd-ext-example-sales-settings", "isdd-ext-example-settings", "isdd-ext-github",
-                          "isdd-ext-gitlab", "isdd-ext-redmine-git"])
+                         ["isdd-ext-example-sales-settings", "isdd-ext-example-settings"])
         self.assertEqual(result["invalid"], [])
+
+    def installed(self, *source_lines):
+        """gh skill install が出どころを書き足した形の追加スキルを、ホームに置く。"""
+        extra = "".join("\n  " + line for line in source_lines)
+        text = ENV_EXT.replace('  version: "v0.1.0"', '  version: "v0.1.0"' + extra)
+        write(self.tmp / "home", ".claude/skills/isdd-ext-proxy/SKILL.md", text)
+        return self.run_list()
+
+    def test_github_install_from_skill_layout_is_not_stale(self):
+        for path in ("skills/isdd-ext-proxy", "tools/skills/isdd-ext-proxy", "skills/acme/isdd-ext-proxy",
+                     "isdd-ext-proxy"):
+            with self.subTest(path=path):
+                result = self.installed("github-repo: https://github.com/acme/ext", "github-path: " + path)
+                self.assertEqual(len(result["extensions"]), 1)
+                self.assertEqual(result["stale"], [])
+
+    def test_github_install_outside_skill_layout_is_stale(self):
+        result = self.installed("github-repo: https://github.com/acme/ext", "github-path: extensions/isdd-ext-proxy")
+        self.assertEqual(len(result["extensions"]), 1)  # 使うのはやめない
+        self.assertEqual(len(result["stale"]), 1)
+        self.assertIn("gh skill update", result["stale"][0]["reason"])
+
+    def test_local_install_with_same_version_is_not_stale(self):
+        write(self.tmp, "src/isdd-ext-proxy/SKILL.md", ENV_EXT)
+        result = self.installed("local-path: " + str(self.tmp / "src" / "isdd-ext-proxy"))
+        self.assertEqual(result["stale"], [])
+
+    def test_local_install_with_different_version_is_stale(self):
+        write(self.tmp, "src/isdd-ext-proxy/SKILL.md", ENV_EXT.replace("v0.1.0", "v0.2.0"))
+        result = self.installed("local-path: " + str(self.tmp / "src" / "isdd-ext-proxy"))
+        self.assertEqual(len(result["stale"]), 1)
+        self.assertIn("v0.2.0", result["stale"][0]["reason"])
+        self.assertIn("--from-local --force", result["stale"][0]["reason"])
+
+    def test_local_install_with_missing_source_is_stale(self):
+        result = self.installed("local-path: " + str(self.tmp / "gone" / "isdd-ext-proxy"))
+        self.assertEqual(len(result["stale"]), 1)
+
+    def test_extension_without_source_record_is_not_stale(self):
+        write(self.project(), ".agents/skills/isdd-ext-proxy/SKILL.md", ENV_EXT)
+        result = self.run_list()
+        self.assertEqual(len(result["extensions"]), 1)
+        self.assertEqual(result["stale"], [])
 
     def test_workflow_needs_service(self):
         text = ENV_EXT.replace("isdd-ext: environment", "isdd-ext: workflow")

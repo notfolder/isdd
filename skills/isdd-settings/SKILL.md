@@ -142,4 +142,4 @@ python3 .agents/skills/isdd-settings/scripts/isdd_settings.py
 - `isdd_settings.py` の表（設定名・値・出どころ）と、スクリプトの実行ログ
 - 聞いて決めた値と、固定にした設定
 - 書かなかった値と理由（公開するリポジトリなので組織に固有の値を書かなかった、など）
-- 配り方の案内: 組織の設定スキルは、使う人が親の設定スキルと一緒に入れる（`gh skill install`。GitLab にある配布用リポジトリは `git clone` してから `gh skill install ./[リポジトリ] --from-local`）。プロジェクトの設定ファイルは、コミットすればチームで共有される
+- 配り方の案内: 組織の設定スキルは、使う人が親の設定スキルと一緒に入れる（GitHub の配布用リポジトリは `gh skill install`。GitLab などにある配布用リポジトリは `git clone` し、追加スキルが並ぶフォルダを環境変数 `ISDD_EXT_PATH` に入れる。更新は `git pull`）。プロジェクトの設定ファイルは、コミットすればチームで共有される

@@ -30,4 +30,3 @@
 ## ローカル LLM での eval
 
 - Mac mini（M4・16GB）の local モード用に、Qwen3.5-9B（MLX 4bit、約 6GB）と Gemma 4 12B（同 6.7GB）を同じ eval で比べる案。LM Studio の導入が要る。調査結果は .history/2026-11-03-1404-正本反映時期とスキル再構成/session.md の 14 番の応答（追加 2026-10-25）
-- `extensions/` の見本は `gh skill install notfolder/isdd …` では入らない（パスを指定しても not found。2026-11-30 に v2.6.0 で確かめた）。手元の複製から `--from-local` で入れると `gh skill update` で更新されない。見本を配る方法（README に `git clone` と `--from-local` の手順を書く、など）を決める案（追加 2026-11-30）

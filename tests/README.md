@@ -111,7 +111,8 @@
 | ホームの追加スキルも探す。`ISDD_EXT_NO_USER=1` で探さない（評価に利用者の追加スキルを混ぜないため）。`ISDD_EXT_PATH` のフォルダを最優先で探す | isdd_ext_list | `test_user_scope_is_found_and_can_be_disabled`、`test_extra_path_is_searched_first` |
 | `workflow` で `metadata.service` が無いものは読まずに警告する。`settings` は `metadata.parent` を一覧に出す | isdd_ext_list | `test_workflow_needs_service`、`test_settings_parent_is_listed` |
 | Git のリポジトリの中では、カレントディレクトリからリポジトリのいちばん上までの親フォルダも、近い順に探す（Codex が親フォルダまでスキルを読むため）。リポジトリの外では親フォルダを探さない | isdd_ext_list | `test_repository_root_is_searched_from_subdirectory`、`test_nearer_folder_takes_precedence_inside_repository`、`test_parent_is_not_searched_outside_repository` |
-| リポジトリの見本（`extensions/` の 5 つ）は宣言の決まりを満たす | isdd_ext_list | `test_sample_extension_in_repository_is_valid` |
+| リポジトリの見本（`extensions/` の 2 つ。作業の決まりの見本 3 つは `notfolder/isdd-extensions`）は宣言の決まりを満たす | isdd_ext_list | `test_sample_extension_in_repository_is_valid` |
+| 更新が届かない入れ方を警告する（GitHub から `skills/` の外の場所を入れた、手元のフォルダから入れて元の版と違う・元のフォルダが無い）。決まった置き場所から入れたもの、出どころの記録が無いものは警告しない。警告しても使うのはやめない | isdd_ext_list | `test_github_install_from_skill_layout_is_not_stale`、`test_github_install_outside_skill_layout_is_stale`、`test_local_install_with_same_version_is_not_stale`、`test_local_install_with_different_version_is_stale`、`test_local_install_with_missing_source_is_stale`、`test_extension_without_source_record_is_not_stale` |
 
 ## 追加スキルの書き方（extension-rules.md「追加スキルの書き方」、external-credentials.md）
 
