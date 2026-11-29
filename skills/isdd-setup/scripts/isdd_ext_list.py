@@ -14,7 +14,8 @@ isdd_ext_list.py — isdd の追加スキル（isdd-ext-*）を探して一覧�
 
 探す場所（上にあるほど優先。同じ名前の追加スキルは、先に見つかったものだけを使う）:
   1. 環境変数 ISDD_EXT_PATH に並べたフォルダ（os.pathsep 区切り）
-  2. プロジェクト（カレントディレクトリ）の .agents/skills、.claude/skills、.github/skills
+  2. プロジェクト（カレントディレクトリ）の .agents/skills、.claude/skills、.github/skills。
+     Git のリポジトリの中なら、親フォルダをリポジトリのいちばん上まで、近い順に同じように探す
   3. このスクリプトを同梱しているスキルの隣（<スキルの置き場所>/isdd-ext-*）
   4. ホームの .agents/skills、.claude/skills、.copilot/skills
      （環境変数 ISDD_EXT_NO_USER=1 のときは探さない）
@@ -72,13 +73,28 @@ def read_frontmatter(path: Path) -> Optional[Dict[str, str]]:
     return None  # 閉じの --- が無い
 
 
+def project_dirs(cwd: Path) -> List[Path]:
+    """カレントディレクトリから、Git のリポジトリのいちばん上までのフォルダを、近い順に返す。
+
+    リポジトリの中でなければ、カレントディレクトリだけを返す（リポジトリの外の親フォルダは探さない）。
+    `.git` はフォルダでもファイル（worktree）でもよい。
+    """
+    chain = [cwd]
+    for d in [cwd, *cwd.parents]:
+        if (d / ".git").exists():
+            return chain
+        chain.append(d.parent)
+    return [cwd]
+
+
 def search_roots(cwd: Path, script: Path, home: Optional[Path], extra: str, no_user: bool) -> List[Tuple[str, Path]]:
     roots: List[Tuple[str, Path]] = []
     for item in extra.split(os.pathsep):
         if item.strip():
             roots.append(("ISDD_EXT_PATH", Path(item.strip()).expanduser()))
-    for rel in PROJECT_ROOTS:
-        roots.append(("プロジェクト", cwd / rel))
+    for d in project_dirs(cwd):
+        for rel in PROJECT_ROOTS:
+            roots.append(("プロジェクト", d / rel))
     # このスクリプトは <スキルの置き場所>/<スキル>/scripts/ にある
     roots.append(("スキルの隣", script.resolve().parent.parent.parent))
     if home is not None and not no_user:

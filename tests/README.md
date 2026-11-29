@@ -110,6 +110,7 @@
 | 同じ名前の追加スキルは、プロジェクトの側をホームの側より優先する。`.claude/skills` が `.agents/skills` へのリンクでも二重に数えない | isdd_ext_list | `test_project_takes_precedence_over_user_scope`、`test_symlinked_skill_root_is_not_counted_twice` |
 | ホームの追加スキルも探す。`ISDD_EXT_NO_USER=1` で探さない（評価に利用者の追加スキルを混ぜないため）。`ISDD_EXT_PATH` のフォルダを最優先で探す | isdd_ext_list | `test_user_scope_is_found_and_can_be_disabled`、`test_extra_path_is_searched_first` |
 | `workflow` で `metadata.service` が無いものは読まずに警告する。`settings` は `metadata.parent` を一覧に出す | isdd_ext_list | `test_workflow_needs_service`、`test_settings_parent_is_listed` |
+| Git のリポジトリの中では、カレントディレクトリからリポジトリのいちばん上までの親フォルダも、近い順に探す（Codex が親フォルダまでスキルを読むため）。リポジトリの外では親フォルダを探さない | isdd_ext_list | `test_repository_root_is_searched_from_subdirectory`、`test_nearer_folder_takes_precedence_inside_repository`、`test_parent_is_not_searched_outside_repository` |
 | リポジトリの見本（`extensions/` の 5 つ）は宣言の決まりを満たす | isdd_ext_list | `test_sample_extension_in_repository_is_valid` |
 
 ## 追加スキルの書き方（extension-rules.md「追加スキルの書き方」、external-credentials.md）
