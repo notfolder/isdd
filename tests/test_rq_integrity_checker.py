@@ -255,3 +255,109 @@ class BugReportTest(TempDirMixin, unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+SCREEN_HEAD = """
+### 1-2. 依頼に無く自分で決めた項目（必須）
+
+無し
+
+| RQ-BZ-ID | 業務名 |
+|---|---|
+| `RQ-BZ-TODO` | やることの管理 |
+
+| RQ-BK-ID | 業務課題 | 対象業務 |
+|---|---|---|
+| `RQ-BK-TRACK-TODO` | やることを見える形で残す | `RQ-BZ-TODO` |
+
+### 4-5. 画面一覧（GUI の場合のみ）
+
+| RQ-ID | 画面名 | 対応する CRUD 操作 | 主な機能・目的 | 対応業務課題ID（RQ-BK-*） |
+|---|---|---|---|---|
+| `RQ-UI-TODO-LIST-SCREEN` | 一覧画面 | やること:検索 | 一覧で見る | `RQ-BK-TRACK-TODO` |
+
+"""
+
+SCREEN_TAIL = """
+## 7. テスト用利用シナリオ
+
+| RQ-ID | テスト目的 | 検証する要件ID | 対応業務課題ID（RQ-BK-*） |
+|---|---|---|---|
+| `RQ-TS-LIST` | 一覧の確認 | `RQ-UI-TODO-LIST-SCREEN` | `RQ-BK-TRACK-TODO` |
+
+## 確認の記録
+
+- [ ] この要件定義書を読み、内容を確認した
+"""
+
+SCREEN_IMAGE = """#### RQ-UI-TODO-LIST-SCREEN 一覧画面
+
+```text
+# やることの一覧
+[新しく登録]
+| 件名 | 状態 | [完了にする] |
+(エラーはここに出る)
+```
+
+"""
+
+
+class ScreenImageTest(TempDirMixin, unittest.TestCase):
+    """requirements-chapters.md の 4-5: 画面ごとに RQ-ID の小見出しと、その下に画面イメージのコードブロックを書く"""
+
+    def check(self, text: str):
+        path = write(self.tmp, "req.md", text)
+        return run_script("rq_integrity_checker.py", [str(path)])
+
+    def test_screen_with_image_passes(self):
+        # 画面イメージの中の「# 」で始まる行は、見出しとみなさない
+        code, out = self.check(SCREEN_HEAD + SCREEN_IMAGE + SCREEN_TAIL)
+        self.assertEqual(code, 0, out)
+
+    def test_screen_without_heading_fails(self):
+        # 画面遷移図（mermaid）が 4-5 にあっても、画面の小見出しの下でなければ画面イメージに数えない
+        transition = "```mermaid\nflowchart LR\n  A[一覧画面] --> B[登録画面]\n```\n"
+        code, out = self.check(SCREEN_HEAD + transition + SCREEN_TAIL)
+        self.assertEqual(code, 1, out)
+        self.assertIn("画面イメージ欠落", out)
+        self.assertIn("小見出しがありません", out)
+        self.assertIn("RQ-UI-TODO-LIST-SCREEN", out)
+
+    def test_heading_without_code_block_fails(self):
+        code, out = self.check(SCREEN_HEAD + "#### RQ-UI-TODO-LIST-SCREEN 一覧画面\n\n- 件名と状態を並べる\n\n" + SCREEN_TAIL)
+        self.assertEqual(code, 1, out)
+        self.assertIn("コードブロックがありません", out)
+
+    def test_code_block_after_next_section_is_not_counted(self):
+        text = SCREEN_HEAD + "#### RQ-UI-TODO-LIST-SCREEN 一覧画面\n\n説明だけ\n\n## 5. 非機能要件\n\n```text\n別の図\n```\n" + SCREEN_TAIL
+        code, out = self.check(text)
+        self.assertEqual(code, 1, out)
+        self.assertIn("コードブロックがありません", out)
+
+    def test_document_without_confirmation_section_is_not_checked(self):
+        # 「確認の記録」の節が無い文書は、この規則より前の版で作った文書なので確かめない
+        tail = SCREEN_TAIL.split("## 確認の記録")[0]
+        code, out = self.check(SCREEN_HEAD + tail)
+        self.assertEqual(code, 0, out)
+
+    def test_change_document_checks_added_screens_only(self):
+        head = SCREEN_HEAD.replace(
+            "| `RQ-UI-TODO-LIST-SCREEN` | 一覧画面 |",
+            "| `RQ-UI-TODO-OLD-SCREEN` | [削除] 旧一覧画面 | やること:検索 | 置き換える | `RQ-BK-TRACK-TODO` |\n"
+            "| `RQ-UI-TODO-LIST-SCREEN` | [追加] 一覧画面 |",
+        )
+        # [追加] の画面に画面イメージが無い → 問題。[削除] の画面は求めない
+        code, out = self.check(head + SCREEN_TAIL)
+        self.assertEqual(code, 1, out)
+        self.assertIn("RQ-UI-TODO-LIST-SCREEN", out)
+        self.assertNotIn("RQ-UI-TODO-OLD-SCREEN\n", out.split("画面イメージ欠落")[1])
+        code, out = self.check(head + SCREEN_IMAGE + SCREEN_TAIL)
+        self.assertEqual(code, 0, out)
+
+    def test_no_screens_is_not_checked(self):
+        text = SCREEN_HEAD.split("| RQ-ID | 画面名")[0] + "画面は無い。\n" + SCREEN_TAIL.replace(
+            "| `RQ-TS-LIST` | 一覧の確認 | `RQ-UI-TODO-LIST-SCREEN` | `RQ-BK-TRACK-TODO` |",
+            "| `RQ-TS-LIST` | 一覧の確認 | | `RQ-BK-TRACK-TODO` |",
+        )
+        code, out = self.check(text)
+        self.assertNotIn("画面イメージ欠落", out)

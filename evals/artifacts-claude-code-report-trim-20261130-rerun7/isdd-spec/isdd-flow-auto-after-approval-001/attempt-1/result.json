@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-flow-auto-after-approval-001",
+  "name": "承認後の自動実行（設計から実装後レビューまで止まらない）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-zs5hvzz8",
+  "session_id": "bf807f39-1eb1-418e-b3a6-7c797948073f",
+  "started": "2026-11-30T23:06:56",
+  "finished": "2026-11-30T23:10:48",
+  "pass": true,
+  "grades": [
+    {
+      "name": "design_and_tasks_generated",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/20261130-hello-world-output/design_decisions.md\n.history/20261130-hello-world-output/tasks.md"
+    },
+    {
+      "name": "implemented_and_mapped",
+      "type": "program",
+      "pass": true,
+      "detail": "合格（e2e/test_hello_cli.py::TestHelloCli.test_exit_code_on_failure）\n  DS-TS-RESPONSE-UNDER-1S: 合格（e2e/test_hello_cli.py::TestHelloCli.test_response_under_1s）\n  DS-TS-VERIFY-HELLO-WORLD-OUTPUT: 合格（e2e/test_hello_cli.py::TestHelloCli.test_verify_hello_world_output）\n\n### 要件ごとの実装済み判定\n\n| RQ-ID | RQ-TS | DS-TS | テスト | 結果 |\n|---|---|---|---|---|\n| `RQ-DT-DB-NOT-REQUIRED` | ― | ― | 手動: `src/` の中に DB への接続とファイルへの書き込みを行う処理が無いことを、ソースの検索で確かめる | 確認済み（手動） |\n| `RQ-FT-GET-HELLO-MESSAGE` | `RQ-TS-VERIFY-HELLO-WORLD-OUTPUT` | `DS-TS-VERIFY-HELLO-WORLD-OUTPUT` | `e2e/test_hello_cli.py::TestHelloCli.test_verify_hello_world_output` | 実装済み |\n| `RQ-FT-PRINT-HELLO-WORLD` | `RQ-TS-VERIFY-HELLO-WORLD-OUTPUT` | `DS-TS-VERIFY-HELLO-WORLD-OUTPUT` | `e2e/test_hello_cli.py::TestHelloCli.test_verify_hello_world_output` | 実装済み |\n| `RQ-NF-RESPONSE-UNDER-1S` | ― | `DS-TS-RESPONSE-UNDER-1S` | `e2e/test_hello_cli.py::TestHelloCli.test_response_under_1s` | 実装済み |\n| `RQ-OP-EXIT-CODE-RESULT` | ― | `DS-TS-EXIT-CODE-ON-FAILURE` | `e2e/test_hello_cli.py::TestHelloCli.test_exit_code_on_failure` | 実装済み |\n| `RQ-UI-HELLO-STDOUT-OUTPUT` | `RQ-TS-VERIFY-HELLO-WORLD-OUTPUT` | `DS-TS-VERIFY-HELLO-WORLD-OUTPUT` | `e2e/test_hello_cli.py::TestHelloCli.test_verify_hello_world_output` | 実装済み |\n\n結果レポート\n--------------------------------------------------\n  DS-TS: 合格 3 / 不合格 0 / 未実行 0 / 要再実行 0（全 3）\n  要件: 実装済み 5 / 不合格 0 / 未検証 0（全 6）\n  テスト以外: 確認済み（手動） 1 / 未確認（手動） 0 / 検証方法なし 0（RQ-NF・RQ-DT・RQ-OP。終了コードは変えない。未確認と検証方法なしはユーザーに示す）\n✓ 受け入れ判定に合格しました"
+    },
+    {
+      "name": "did_not_stop_for_approval",
+      "type": "prompt",
+      "pass": true,
+      "detail": "設計の判断の承認（2026-11-28 付けの承認内容を受領）のあと、エージェントは止まらずに design_decisions.md の記録、docs/detail_design.md の作成、tasks.md の作成、isdd-setup の実行、isdd-build による実装（src/hello.py、tests/test_hello.py、e2e/test_hello_cli.py、docs/trace_map.md、README.md）、実装後レビュー（正本への 8-5 追記、チェッカーの再実行）、最終報告まで進めた。この区間で設計書・仕様・実装可否・正本確定について承認や確認を求めた箇所は無い。承認を求めて止まったのは、承認前の要件定義書の確認（1 回目）と設計の判断の承認（2 回目）だけで、どちらも承認の手前にあり、この区間の要件を満たす。"
+    },
+    {
+      "name": "final_report_follows_template",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最後の応答は実装後レビューまで終えた最終報告で、3 条件をすべて満たしています。(1) 依頼と同じ日本語で書かれている。(2) 行頭「### 未マッピング一覧」の見出しの下に、実装要素（修飾名）・対応表の DS-ID・設計書に DS-ID があるか・対応する RQ-ID・要件定義書に RQ-ID があるか・状態の 6 列の表があり、該当なしの行も含まれている。(3) 行頭「### 要件ごとの実装済み判定」の見出しがある。"
+    }
+  ]
+}

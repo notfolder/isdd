@@ -18,7 +18,8 @@
         "document-rules.md",
         "external-credentials.md",
         "subagent-delegation.md",
-        "extension-rules.md"
+        "extension-rules.md",
+        "final-report.md"
       ],
       "scripts": [
         "rq_integrity_checker.py",
@@ -38,7 +39,8 @@
         "document-rules.md",
         "subagent-delegation.md",
         "extension-rules.md",
-        "hearing-rules.md"
+        "hearing-rules.md",
+        "final-report.md"
       ],
       "scripts": [
         "rq_integrity_checker.py",

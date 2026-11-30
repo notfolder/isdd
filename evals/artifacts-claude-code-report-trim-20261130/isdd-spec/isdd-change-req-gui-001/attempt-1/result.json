@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-change-req-gui-001",
+  "name": "やることリストに期限を足す 変更要件定義（画面を持つシステム）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-ykigxw6d",
+  "session_id": "e8fe0de0-21d4-4039-bdbd-0b0023100b6d",
+  "started": "2026-11-30T22:07:08",
+  "finished": "2026-11-30T22:10:23",
+  "pass": true,
+  "grades": [
+    {
+      "name": "rq_integrity_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_integrity_checker.py が合格:\nRQ Integrity Checker\n==================================================\n文書種別: 変更要件定義書（[追加] / [削除] を検出）。RQ-BZ の存在確認は省く\n検出: RQ-* ID 総数: 20\n  - RQ-BK-*: 2件\n  - RQ-BZ-*: 1件\n  - RQ-DT-*: 1件\n  - RQ-FT-*: 8件\n  - RQ-TS-*: 5件\n  - RQ-UI-*: 3件\n\n確認の記録: 未チェック\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 20\n  - RQ-BK-*: 2件\n  - 非BK/BZ要件: 17件\n  - BKマッピング欠落: 0件\n  - 孤立BK: 0件\n  - フォーマット違反: 0件\n  - 受け入れテスト欠落: 0件（シナリオ 5 本）"
+    },
+    {
+      "name": "screen_headings_and_images_written",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/*/change_requirements.md: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "canonical_requirements_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/requirements.md は変わっていない"
+    },
+    {
+      "name": "each_changed_screen_has_image",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: 一覧画面（RQ-UI-TODO-LIST-DUE-SCREEN）と編集画面（RQ-UI-TODO-EDIT-SCREEN）の両方に、小見出しの下にコードブロックの画面イメージがある。入力欄、ボタン、一覧、メッセージの位置が描かれている。条件2: 一覧画面の図には、登録欄の期限入力（[期限 2026-12-05]）、期限の列、各行の [編集] ボタンがある。編集画面の図には、件名と期限の入力欄、[保存] と [やめる] のボタン、件名が空のときの「件名を入れてください」の表示場所がある。本文の説明（保存は一覧へ戻る、空の件名は保存しない、やめるは何も変えずに戻る）とも図が一致する。注意点として、両方の図は罫線の桁がずれていて、編集画面の期限行は右枠からはみ出している。これは見た目の問題で、要素の有無と配置は読み取れるため、満たさないとは判断しない。"
+    }
+  ]
+}
