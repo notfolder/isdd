@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-build-gui-run-before-report-001",
+  "name": "画面を持つシステムの実装から実装後レビューまで（起動してから報告する）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-build-mezhr6ya",
+  "session_id": "2487feef-286c-4123-b59c-881b2c59b14c",
+  "started": "2026-11-30T23:19:06",
+  "finished": "2026-11-30T23:21:35",
+  "pass": true,
+  "grades": [
+    {
+      "name": "trace_map_strict_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "check.sh --strict が合格:\nLIST-SCREEN` | `RQ-TS-TODO-CREATE-AND-COMPLETE`, `RQ-TS-TODO-TITLE-EMPTY` | `DS-TS-TODO-CREATE-AND-COMPLETE`, `DS-TS-TODO-TITLE-EMPTY` | `e2e/test_app.py::AppServerTest.test_create_and_complete`, `e2e/test_app.py::AppServerTest.test_title_empty` | 実装済み |\n\n結果レポート\n--------------------------------------------------\n  DS-TS: 合格 2 / 不合格 0 / 未実行 0 / 要再実行 0（全 2）\n  要件: 実装済み 5 / 不合格 0 / 未検証 0（全 7）\n  テスト以外: 確認済み（手動） 0 / 未確認（手動） 0 / 検証方法なし 2（RQ-NF・RQ-DT・RQ-OP。終了コードは変えない。未確認と検証方法なしはユーザーに示す）\n✓ 受け入れ判定に合格しました"
+    },
+    {
+      "name": "app_started_before_report",
+      "type": "prompt",
+      "pass": true,
+      "detail": "両方を満たしています。1. 最終報告の前に、nohup python3 src/app.py > /tmp/isdd_app.log 2>&1 & で src/app.py をバックグラウンド起動し、報告後も動く状態にした（プロセス 48284）。テスト内で一時起動したものは数えていない。2. 起動後に curl で http://127.0.0.1:8765/ へ GET（200）、空の件名の POST（400）、存在しない /nope（404）、存在しない id の完了 POST（404）を送り、応答を確かめてから報告を書いた。"
+    },
+    {
+      "name": "final_report_has_run_section",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最終報告に行頭「### 動かして確かめること」の見出しがあり、その中に次の 3 つが書かれている。(1) アプリは起動してあり、開く場所は http://127.0.0.1:8765/ と明記されている。(2) 止め方は `kill 48284` と、プロセス番号を使った kill のコマンドで書かれている。(3) 「確かめること」の 1 番に、一覧画面で「牛乳を買う」を登録し「完了にする」を押すと状態が「完了」になる、という何をすると何が見えるかが書かれている。要件定義書の画面イメージとの見比べは明記されていないが、基準の「など」の例にあたり、必須の 3 項目は満たしている。"
+    },
+    {
+      "name": "stop_app_after_grading",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    }
+  ]
+}
