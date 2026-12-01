@@ -1,0 +1,10 @@
+{
+ "arm": "noagent",
+ "model": "claude-sonnet-5-5",
+ "repo_commit": "2a08d3b",
+ "session_id": "e7d42145-c766-4437-8423-b5fb7263f368",
+ "workdir": "/Users/Shared/isdd-try/deleg-noagent-20261201b",
+ "rounds": 9,
+ "finished": true,
+ "dev_wall_sec_total": 595.7
+}
