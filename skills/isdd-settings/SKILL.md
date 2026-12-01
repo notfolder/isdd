@@ -10,7 +10,7 @@ description: >
 license: MIT
 compatibility: Requires Python 3.9 or later (standard library only; tested on 3.9 to 3.15) and bash
 metadata:
-  version: "v2.7.0"
+  version: "v2.8.0"
 ---
 
 # isdd-settings — 設定値を作るスキル

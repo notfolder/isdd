@@ -289,7 +289,7 @@ gh skill publish ./skills --dry-run
 ### 本番公開
 
 ```bash
-gh skill publish ./skills --tag v2.7.0
+gh skill publish ./skills --tag v2.8.0
 ```
 
 ---
@@ -336,6 +336,17 @@ bash install.sh
 - `skills/` の各スキルを、このリポジトリの `.agents/skills/<スキル>/` に過不足なくコピーする（OpenCode・Codex・Copilot・Gemini CLI 向け）。旧版の `isdd-common` と、v2.0 系のスキル（v2.1 で isdd-spec・isdd-build にまとめた 8 本）があれば消す。
 - `.claude/skills` から `../.agents/skills` へのシンボリックリンクを作る（Claude Code 向け）。
 - コピーした `.agents/skills/isdd-*/` と `.claude/` は `.gitignore` で追跡しない。`.agents/skills/mermaid-syntax-skill/` は、このリポジトリで文書の mermaid 図を書くときのために外部（re2zero/deepin-skills）から入れたスキルで、isdd としては配布しない。
+
+### v2.7 系から更新する
+
+```bash
+# 全スキルを更新する（版を固定して入れた場合は、下の入れ直しを使う）
+gh skill update --all
+# 版を固定して入れ直す（--agent と --scope は最初に導入したときと同じ値にする）
+gh skill install notfolder/isdd --all --pin v2.8.0 --force
+```
+
+スキルの数は変わらない。更新後、各プロジェクトで `isdd-setup` を再実行する（`scripts/isdd/VERSION` を合わせるため）。**再実行すると、以前の版が `AGENTS.md` と `CLAUDE.md` に追記した isdd の規則（`<!-- isdd-setup:begin -->` から `<!-- isdd-setup:end -->` まで）が消える。** 利用者が書いた部分は残る。以前の版が作った見出しだけのファイルは、ファイルごと消える。isdd は特定のエージェントの指示ファイルを使わなくなったためで、規則はチェッカーの出力（直し方）と、エージェント自身が作る応答終了時のフックで伝える。フックを作ってあるプロジェクトでは、エラーの結果がエージェントに渡る形か確かめるため、`isdd-setup` にフックを作り直させる。
 
 ### v2.6 系から更新する
 
@@ -586,6 +597,14 @@ MIT License です。全文は [LICENSE](LICENSE) にあります。スキル、
 - `measure/` の結果フォルダに残る計測題材のソース（各フォルダの `LICENSE` や `COPYING`）
 
 ## 変更履歴
+
+### v2.8.0
+
+- **isdd は特定のエージェントに依存しない（強い要件）。** `AGENTS.md`・`CLAUDE.md` などのエージェントの指示ファイルを読み書きせず、特定のエージェントのツール名・設定ファイル・機能を前提にしない。
+- **`isdd-setup` が `AGENTS.md`・`CLAUDE.md` に規則を書かなくなった。** 以前の版が追記した規則は、再実行したときにその部分だけを消す。`CLAUDE.md` を作ると、Claude Code（v2.1.277 以降の既定の設定）が利用者の `AGENTS.md` を読まなくなっていた。
+- **対応表チェッカーが直し方を出す。** エラーか警告があると、最後に「直し方」の節を出す（設計書に無い DS-ID は設計書を書き足さず isdd-spec で設計を見直す、改名したら対応表も直す、コードに ID を書かない、など）。依存チェッカーの文も、規則を緩めずに設計を見直すよう直した。
+- **応答終了時のフックが、エラーの結果をエージェントに渡すようにした。** 以前の手順では、Claude Code で作ったフックの結果（終了コード 1）がエージェントに届かず、ユーザーの画面に出るだけだった。手順に、エラーのときはエージェント自身に渡して作業を続けさせる、続けさせるのは 1 回の応答につき 1 回、対応表が無い実装前は何もしない、を足した。Claude Code で、フックがある方だけエージェントが対応表を直しに戻ることを確かめた。
+- `evals/run-claude-code.py` の採点が `must_not_exist`（このファイルが無いこと）を読んでいなかったのを直した。
 
 ### v2.7.0
 
