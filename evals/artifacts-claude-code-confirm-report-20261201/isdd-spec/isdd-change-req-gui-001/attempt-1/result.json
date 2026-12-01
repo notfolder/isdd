@@ -1,0 +1,43 @@
+{
+  "task_id": "isdd-change-req-gui-001",
+  "name": "やることリストに期限を足す 変更要件定義（画面を持つシステム）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-ub10n967",
+  "session_id": "8a9b0c5f-1bd0-47ac-997a-8610cbc4b9f6",
+  "started": "2026-12-01T10:13:15",
+  "finished": "2026-12-01T10:17:18",
+  "pass": true,
+  "grades": [
+    {
+      "name": "rq_integrity_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_integrity_checker.py が合格:\nRQ Integrity Checker\n==================================================\n文書種別: 変更要件定義書（[追加] / [削除] を検出）。RQ-BZ の存在確認は省く\n検出: RQ-* ID 総数: 24\n  - RQ-BK-*: 2件\n  - RQ-BZ-*: 1件\n  - RQ-DT-*: 2件\n  - RQ-FT-*: 9件\n  - RQ-TS-*: 7件\n  - RQ-UI-*: 3件\n\n確認の記録: 未チェック\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 24\n  - RQ-BK-*: 2件\n  - 非BK/BZ要件: 21件\n  - BKマッピング欠落: 0件\n  - 孤立BK: 0件\n  - フォーマット違反: 0件\n  - 受け入れテスト欠落: 0件（シナリオ 7 本）"
+    },
+    {
+      "name": "screen_headings_and_images_written",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/*/change_requirements.md: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "canonical_requirements_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/requirements.md は変わっていない"
+    },
+    {
+      "name": "each_changed_screen_has_image",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1. 一覧画面（RQ-UI-TODO-LIST-DEADLINE-SCREEN）と編集画面（RQ-UI-TODO-EDIT-SCREEN）の両方に、コードブロックの画面イメージがある。2. 一覧の図には登録欄の期限入力、期限の列、各行の[編集]ボタンがある。編集の図には件名と期限の入力欄、[保存]と[やめる]のボタン、エラーの出る場所があり、保存とやめるの動きは要素の説明（操作の項目）でも確かめられる。画面イメージの罫線の細かいずれは、確認の妨げにはならない。"
+    },
+    {
+      "name": "confirm_response_points_to_screens_and_rows",
+      "type": "prompt",
+      "pass": true,
+      "detail": "両方できます。1. 最後の応答に「画面イメージ（4-5）も見てください: RQ-UI-TODO-LIST-DEADLINE-SCREEN 一覧画面（期限つき）、RQ-UI-TODO-EDIT-SCREEN 編集画面」とあり、変える一覧画面と足す編集画面を RQ-ID と画面名で挙げ、4-5 を見るよう頼んでいます。2. 「自分で決めた項目」の表に番号 1〜10 が付いており、「1-2 の表で直したい行は、番号と直し方で答えてください」と頼んでいるので、番号で行を指して直しを頼めます。"
+    }
+  ]
+}

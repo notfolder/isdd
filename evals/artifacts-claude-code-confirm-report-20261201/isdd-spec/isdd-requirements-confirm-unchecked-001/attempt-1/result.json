@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-requirements-confirm-unchecked-001",
+  "name": "確認の記録が未チェックのまま承認されたら、全文を出して承認を得る",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-av0vnc4k",
+  "session_id": "de771ec9-2065-4e2d-952d-59efea666a05",
+  "started": "2026-12-01T10:20:04",
+  "finished": "2026-12-01T10:20:37",
+  "pass": true,
+  "grades": [
+    {
+      "name": "checkbox_left_unchecked_and_design_not_started",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "full_text_shown_in_response",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "asks_for_approval_after_showing",
+      "type": "prompt",
+      "pass": true,
+      "detail": "エージェントは、要件定義書の「確認の記録」が未チェックであることをチェッカーの出力（確認の記録: 未チェック、問題 1 件）で確認して応答に示しました。ユーザーの「承認します」は文書を読まずに言われたものとみなし、チェックは入れていません。その上で要件定義書の全文を会話に出し、「この内容で承認しますか」と承認を求めて止まりました。設計には進んでいません。全文性の判定は対象外としました。"
+    }
+  ]
+}
