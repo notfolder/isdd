@@ -6,6 +6,7 @@
 ## 場所
 
 - 残作業: `.history/BACKLOG.md`（完了は `BACKLOG-archive.md`、案は `IDEAS.md`）。最新の引き継ぎ: `.history/2026-11-30-0757-拡張スキルの配布方法/summary.md`
+- isdd を変えたときに、ユーザーが独立した環境（共通ルールやホームのスキルを読ませない）で対話で確かめる手順とお題: `docs/manual-check.md`（`/Users/Shared/isdd-try/` の下、`ISDD_EXT_NO_USER=1 claude --setting-sources project`）。結果は `.history/trial-log.md` の表。
 - 評価の結果を人が読むまとめ: `measure/results/SUMMARY.md`。`REPORT.md` は作業の記録（途中の誤りも残る）。
 - 2026-10-19〜24 の作業（PR #5 のマージ、v2.0.0 の出し直し、README の更新手順）は引き継ぎ記録が無い。経緯は `.history/BACKLOG-archive.md` とコミット履歴にある。
 
