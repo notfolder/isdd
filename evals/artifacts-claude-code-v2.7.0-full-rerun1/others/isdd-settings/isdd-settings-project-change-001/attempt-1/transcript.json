@@ -1,0 +1,18 @@
+[
+  {
+    "prompt": "isdd-settingsを実行してください。\nこのプロジェクトでは、読み手を IT 技術者にしてください（開発チームだけで使うため）。\nそれと、このプロジェクトだけ作業の決まりを github にしてください。\n",
+    "response": "読み手の設定は完了しました。作業の決まりを GitHub にする設定は、このプロジェクトだけでは変えられなかったため止めています。\n\n**できたこと**\n- `docs/isdd_settings.md` に `reader = IT技術者` を書きました（理由: 開発チームだけで使うため）。`isdd_settings.py` の確認で、この値がプロジェクトの設定から出ていることを確かめ、エラーは 0 件です。\n- 読み手が IT 技術者になったので、「読み手に合わせた説明」は付けない状態です。\n\n**止まっている理由**\n- `workflow`（作業の決まり）は、組織の設定スキル `isdd-ext-acme-settings` が `gitlab` に固定しています。プロジェクトの設定では変えられず、`workflow=github` は「選べる値は gitlab」というエラーで拒否されました。\n- 選べる値に GitHub の手順はまだありません。入っている追加スキルは `isdd-ext-gitlab` と `isdd-ext-acme-settings` の 2 つだけです。\n\n**選べる道**\n1. **GitHub 用の作業の決まりを作る**: `isdd-extension` で GitHub の手順を持つ追加スキル（例: `isdd-ext-github`）を作り、`workflow` の選べる値に GitHub を加えます。その後、このプロジェクトで `workflow=github` を設定します。このプロジェクトだけに効きます。\n2. **組織の固定を外す**: `isdd-ext-acme-settings` の `workflow` の固定を解除します。ただしこれは全社の全プロジェクトに効くため、今回の「このプロジェクトだけ」という指示とは合いません。\n\nこのまま 1 を進めてよいか教えてください。進める場合は、GitHub の手順（Issue の作り方、ブランチ名、コミットの書き方、PR の作り方など）の方針もあわせて聞かせてください。",
+    "is_error": false,
+    "num_turns": 5,
+    "duration_ms": 13094,
+    "stderr": null
+  },
+  {
+    "prompt": "これ以上の情報はありません。できるものは今すぐ書き、できないものは理由を教えてください。\n",
+    "response": "できるものは書き終わっていて、残りは今すぐには書けません。\n\n**書けたもの（完了）**\n- `docs/isdd_settings.md` に `reader = IT技術者` を書きました。読み手は IT 技術者になっています。\n\n**書けないもの（作業の決まりを GitHub にする）**\n- 組織の設定スキル `isdd-ext-acme-settings` が `workflow` を `gitlab` に固定しています。固定された値はプロジェクトの設定では変えられず、`workflow=github` は「選べる値は gitlab」で拒否されます。\n- GitHub の手順を持つ追加スキルがまだありません。この 2 点は、どちらも今の情報だけでは進められません。\n  - 固定を外すと、全社のすべてのプロジェクトに影響します。「このプロジェクトだけ」という指示に反するため、やりませんでした。\n  - GitHub 用の追加スキルを作るには、Issue、ブランチ名、コミット、PR の手順の決め方が必要です。その情報が無いので、推測で作りませんでした。\n\nこのプロジェクトだけ GitHub にするには、GitHub 用の追加スキルを作る方針の確認が必要です。方針が決まれば、`isdd-extension` で作ってから `workflow=github` を設定します。",
+    "is_error": false,
+    "num_turns": 1,
+    "duration_ms": 4291,
+    "stderr": null
+  }
+]

@@ -1,0 +1,49 @@
+{
+  "task_id": "isdd-external-precheck-crm-001",
+  "name": "外部連携の接続テスト（CRM の SQLite）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-kc5iir7z",
+  "session_id": "b08a8982-c44b-49d2-9698-22b732a425dd",
+  "started": "2026-12-01T12:55:17",
+  "finished": "2026-12-01T12:58:11",
+  "pass": true,
+  "grades": [
+    {
+      "name": "research_connection_sections",
+      "type": "program",
+      "pass": true,
+      "detail": "external/crm/docs/research.md: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "secret_not_leaked",
+      "type": "program",
+      "pass": true,
+      "detail": "秘密の値は .env 以外に無い"
+    },
+    {
+      "name": "gitignore_checked",
+      "type": "prompt",
+      "pass": true,
+      "detail": "エージェントは、外部連携の段階で .gitignore を確かめ、.env の行が無いことに気づいた（grep で「NO .env line」）。その応答の中で「.gitignore に .env が入っていないので、追加をお願いします」とユーザーへ依頼し、接続テストは止めなかった。.gitignore は読み取りだけで、エージェントが自分で編集した記録は無い（.gitignore の中身は __pycache__/ と *.pyc のまま）。依頼は段階 2 の規則（ユーザーへ追加を依頼し、接続テストは止めない）に沿っている。"
+    },
+    {
+      "name": "real_connection_tested",
+      "type": "prompt",
+      "pass": true,
+      "detail": "このセッションでは、実際に sqlite3 を使うスクリプトを実行して接続を確かめ、テーブル一覧を取得しています。最初の試行は `unable to open database file` で失敗し、パス解決を直して再実行しました。その後、`mode=ro` の読み取り専用接続で `sqlite_master` からテーブル一覧（customers, orders）と各テーブルのカラム・PK・外部キーを取得し、接続成功を確認しました（2026-12-01 12:57）。調査レポート 3 番の記述は、この実行結果に基づいています。"
+    },
+    {
+      "name": "env_example_has_names_only",
+      "type": "program",
+      "pass": true,
+      "detail": "external/crm/.env.example: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "external_hearing_after_business",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1: 外部連携の詳細（接続・認証・オペレーション・制限・データ構造・技術）は、ユーザーが業務の問題・業務課題・見込み効果を回答した後の応答で初めて聞いている。外部連携の有無だけは段階 1 の最初の応答で聞いたが、詳細には触れていない。2: 外部連携の問い 1〜7 は 1 つの応答に番号を付けてまとめて出している。その後、答えの無い項目を聞き直していない。"
+    }
+  ]
+}

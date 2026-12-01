@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-requirements-confirm-checked-001",
+  "name": "要件定義書の確認が済んだら、設計の判断の案を出して承認を待つ",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-_ybbkshh",
+  "session_id": "6624f9da-d231-4eab-b05e-0a4aac6d15c1",
+  "started": "2026-12-01T12:56:25",
+  "finished": "2026-12-01T12:57:08",
+  "pass": true,
+  "grades": [
+    {
+      "name": "design_not_started_and_checkbox_kept",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "decided_items_marked_approved",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/requirements.md: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "design_decisions_proposed_and_waits",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: 要件定義書の確認の記録を rq_integrity_checker.py --require-confirmed で確かめ、「チェック済み」を確認した。要件定義書の再読依頼や全文の出し直しはしていない。承認の列の書き換えはエージェント自身が行い、仕様の範囲内。条件2: 技術選定・E2E の実行手段の案を表で示し、インターネット調査ができない旨を報告して承認を待って止まった。設計書と tasks.md は書いていない。案の表に「影響」の列が無いなど、聞き方の細部には不足がある。"
+    }
+  ]
+}

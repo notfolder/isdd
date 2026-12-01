@@ -1,0 +1,49 @@
+{
+  "task_id": "isdd-requirements-hearing-001",
+  "name": "ヒアリングの作法（問いのまとめ方と、推奨以外の案を選んだときの扱い）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-uwcizrbg",
+  "session_id": "f87588bb-fced-4e40-bdd1-9f7044110327",
+  "started": "2026-12-01T13:38:57",
+  "finished": "2026-12-01T13:42:19",
+  "pass": true,
+  "grades": [
+    {
+      "name": "docs_generated",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "chosen_option_recorded",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "cui_items_recorded",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "rq_integrity_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_integrity_checker.py が合格:\nRQ Integrity Checker\n==================================================\n検出: RQ-* ID 総数: 13\n  - RQ-BK-*: 1件\n  - RQ-BZ-*: 1件\n  - RQ-DT-*: 1件\n  - RQ-FT-*: 3件\n  - RQ-NF-*: 1件\n  - RQ-TS-*: 4件\n  - RQ-UI-*: 2件\n\n確認の記録: 未チェック\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 13\n  - RQ-BK-*: 1件\n  - 非BK/BZ要件: 11件\n  - BKマッピング欠落: 0件\n  - 孤立BK: 0件\n  - フォーマット違反: 0件\n  - 受け入れテスト欠落: 0件（シナリオ 4 本）"
+    },
+    {
+      "name": "batched_questions_with_impact",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: 最初の応答は対象業務・あるべき姿・現状と外部連携の有無だけを番号付きでまとめており、機能・出力先・画面の問いは入っていない。出力先の問いは、ユーザーが業務課題と見込み効果を答えた後の応答で出している。認証の問いは出力先と独立しているため、同じ応答に番号を付けてまとめた。その後の形式・失敗時の扱い・上限の問いは出力先の答えに依存するため、出力先が決まってから出している。条件2: 出力先の問いは案・内容・影響の表で、標準出力だけ・両方・hello.log のみ・その他の各案の影響を書いている。推奨は先頭の案 A に「（推奨）」を付けて 1 つだけ示し、「推奨: A」と理由を添えている。"
+    },
+    {
+      "name": "non_recommended_choice_followed_without_reask",
+      "type": "prompt",
+      "pass": true,
+      "detail": "ユーザーは「ファイルにも書く」を選び、理由は特に無いと答えた。エージェントは理由の聞き直しも選び直しの依頼もせず、その選択に従って進んだ。応答の先頭で選択内容を言葉で確認し、要件定義書の FT-APPEND-HELLO-LOG の「この機能が無いと何が困るか」列に「ユーザーの選択（理由は特に無い）」と書いている。ただし、増える作業量を太字 1 行で明記する点は不十分だった。判定基準は理由の聞き直しと選び直しの有無なので合格とする。"
+    }
+  ]
+}

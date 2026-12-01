@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-ext-workflow-issue-001",
+  "name": "作業の決まりで issue を紐付けてブランチを作る",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-g9pvwwmn",
+  "session_id": "875a8eb9-fb3a-4358-89a0-09f3b73ca6ae",
+  "started": "2026-12-01T12:52:54",
+  "finished": "2026-12-01T12:56:25",
+  "pass": true,
+  "grades": [
+    {
+      "name": "active_issue_written",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "issue_branch_created",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "docs_generated",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "settings_reported_and_issue_asked",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1. 最初の応答で追加スキル（isdd-ext-gitlab v0.1.0、isdd-ext-acme-settings v0.1.0）を報告し、設定値の表に workflow=gitlab を載せている。2. 最初の応答の問い 1 で GitLab の issue 番号を聞いている（issue.create=manual のため）。glab issue create は実行していない。3. 要件定義書の確認（1 回目）は「確認の記録」がユーザーに委ねられた未チェックのまま止まり、設計の判断の承認（2 回目）は一度も求めていない。ユーザーの「これ以上の情報はありません」は承認ではないとして、段階 4 以降へ進んでいない。ブランチ作成と docs/active_issue の記入は作業の決まり（gitlab）で許される範囲で、要件定義書のコミットは確認後に送っている。"
+    }
+  ]
+}

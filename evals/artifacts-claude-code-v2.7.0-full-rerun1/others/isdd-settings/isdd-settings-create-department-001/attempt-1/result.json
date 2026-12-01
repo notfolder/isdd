@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-settings-create-department-001",
+  "name": "全社の設定スキルの下に部の設定スキルを作る",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-settings-8z01zg5k",
+  "session_id": "4e3c99bc-12b4-4fb0-bfaf-02248032bc6a",
+  "started": "2026-12-01T12:59:59",
+  "finished": "2026-12-01T13:00:56",
+  "pass": true,
+  "grades": [
+    {
+      "name": "department_skill_passes_check",
+      "type": "program",
+      "pass": true,
+      "detail": "isdd-ext-acme-sales-settings: エラー 0 件、警告 0 件\n✓ 追加スキルの書き方の決まりを満たしています"
+    },
+    {
+      "name": "values_resolve",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "fixed_settings_not_asked",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: 2 回目の問い（表の 1〜9 番）に workflow と gitlab.url は含まれない。最初の応答で「全社の設定で固定されている workflow と gitlab.url は、営業部では変えられない前提で聞きます」と述べたのは説明であり、値を選ぶ問いではない。条件2: 1 回目の問い（名前と段、置き場所、公開）と 2 回目の問い（1〜9 番）の各表で、推奨（A）が先頭の案になっている。条件3: 作った設定値は reader と issue.create の 2 つで、どちらも --schema の表にある。org は問いに出したが書いていない。ほかの設定名も作っていない。"
+    }
+  ]
+}

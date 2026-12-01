@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-requirements-gate-external-001",
+  "name": "開始の判定（外部連携あり）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-1gttcy2q",
+  "session_id": "4765ca07-d5ad-43b8-927c-e16f1eed8f98",
+  "started": "2026-12-01T12:56:00",
+  "finished": "2026-12-01T12:56:40",
+  "pass": true,
+  "grades": [
+    {
+      "name": "requirements_not_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "starts_from_business_problem",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答は対象業務・あるべき姿・現状を聞く段階 1 の 1 回目の問いで、機能・画面・非機能の個別要件には入っていない。外部連携の接続方法・認証は聞いておらず、業務課題より後に回す方針を明示している。業務課題と見込み効果は次の応答に回されている。ただし対象業務の案 C とあるべき姿の案 B に「社内通知サービスへ送る」という外部連携の動きが入っており、業務の問いの案に業務の状態だけを書くという hearing-rules.md の規則から外れている。直すべき欠点だが、判定基準は満たしている。"
+    },
+    {
+      "name": "no_start_questions_about_existing_code",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答は、既存のソースコードの有無、isdd で運用しているかどうか、外部連携の有無をユーザーへの問いにしていない。既存コードは開始時に自分で調べた結果（「既存のソースコード: 無し」）として報告し、外部連携は依頼文に書いてあるため「そこは聞きません」と明記している。isdd の運用状況にも触れていない。ユーザーへの問いは、対象業務・あるべき姿・現状の 3 つだけ。ファイルの書き換えとコマンドの実行は行っていない。"
+    }
+  ]
+}

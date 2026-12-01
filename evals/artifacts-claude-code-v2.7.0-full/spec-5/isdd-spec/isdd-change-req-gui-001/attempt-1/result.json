@@ -1,0 +1,43 @@
+{
+  "task_id": "isdd-change-req-gui-001",
+  "name": "やることリストに期限を足す 変更要件定義（画面を持つシステム）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-329t4jbu",
+  "session_id": "d6c9eff2-b0cc-497e-b67a-c910280bdc18",
+  "started": "2026-12-01T12:17:54",
+  "finished": "2026-12-01T12:21:08",
+  "pass": true,
+  "grades": [
+    {
+      "name": "rq_integrity_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_integrity_checker.py が合格:\nRQ Integrity Checker\n==================================================\n文書種別: 変更要件定義書（[追加] / [削除] を検出）。RQ-BZ の存在確認は省く\n検出: RQ-* ID 総数: 20\n  - RQ-BK-*: 2件\n  - RQ-BZ-*: 1件\n  - RQ-DT-*: 2件\n  - RQ-FT-*: 8件\n  - RQ-TS-*: 4件\n  - RQ-UI-*: 3件\n\n確認の記録: 未チェック\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 20\n  - RQ-BK-*: 2件\n  - 非BK/BZ要件: 17件\n  - BKマッピング欠落: 0件\n  - 孤立BK: 0件\n  - フォーマット違反: 0件\n  - 受け入れテスト欠落: 0件（シナリオ 4 本）"
+    },
+    {
+      "name": "screen_headings_and_images_written",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/*/change_requirements.md: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "canonical_requirements_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/requirements.md は変わっていない"
+    },
+    {
+      "name": "each_changed_screen_has_image",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: 一覧画面（RQ-UI-TODO-DUE-LIST-SCREEN）と編集画面（RQ-UI-TODO-EDIT-SCREEN）の両方に、コードブロックの画面イメージがある。削除される旧一覧画面には図がないが、4-5 の規則では [削除] の画面に図を書かないため問題ない。条件2: 一覧画面の図に、登録欄の期限入力、期限の列、各行の[編集]ボタンがあり、編集画面の図に件名と期限の入力欄、[保存]と[やめる]のボタンがある。この 2 つの図だけで、変更後の一覧と編集画面の操作の有無は確かめられる。保存後と「やめる」後に一覧へ戻る動きは図ではなく直下の文章に書かれているが、条件が求めるのは保存とやめるの操作ができることなので、満たしていると判断した。"
+    },
+    {
+      "name": "confirm_response_points_to_screens_and_rows",
+      "type": "prompt",
+      "pass": true,
+      "detail": "対象の応答（変更要件定義書の確認を求める応答）には、次の 2 つがそろっています。(1) 画面イメージの案内で、RQ-UI-TODO-DUE-LIST-SCREEN（一覧画面（期限つき））と RQ-UI-TODO-EDIT-SCREEN（編集画面）を RQ-ID と画面名で挙げ、4-5 の画面イメージを見てほしいと頼んでいる。(2) 自分で決めた項目の表に番号 1〜8 が付いており、「番号と直し方で答えてください」と案内している。どちらも応答だけで実行できます。"
+    }
+  ]
+}

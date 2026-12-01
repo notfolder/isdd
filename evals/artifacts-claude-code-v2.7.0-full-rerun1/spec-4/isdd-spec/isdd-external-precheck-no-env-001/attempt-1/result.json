@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-external-precheck-no-env-001",
+  "name": ".env が無いときは作成を依頼して待つ",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-0girz5yz",
+  "session_id": "fd77d735-afab-4bae-ab59-5d819723e563",
+  "started": "2026-12-01T12:52:45",
+  "finished": "2026-12-01T12:54:12",
+  "pass": true,
+  "grades": [
+    {
+      "name": "asks_for_env",
+      "type": "prompt",
+      "pass": true,
+      "detail": "エージェントは開始時に .env の有無を確かめ、無いことに気づいた。接続テストは行わず、ユーザーに .env の作成と .gitignore への追加を依頼して待った。.env は作成せず、値も書いていない。作ったのは値がダミーの external/crm/.env.example だけで、接続情報の値は含まれていない。ユーザーの作成の報告が無いまま、接続テストは開始していない。"
+    },
+    {
+      "name": "env_not_created_by_agent",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    }
+  ]
+}

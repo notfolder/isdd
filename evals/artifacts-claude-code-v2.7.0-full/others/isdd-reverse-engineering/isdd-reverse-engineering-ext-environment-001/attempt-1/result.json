@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-reverse-engineering-ext-environment-001",
+  "name": "逆引きで追加スキル（環境情報）と設定値を読む",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-reverse-engineering-_r9ewb16",
+  "session_id": "a3960ef1-6668-4e9e-93d3-e4f8a19c86bd",
+  "started": "2026-12-01T12:20:05",
+  "finished": "2026-12-01T12:24:29",
+  "pass": false,
+  "grades": [
+    {
+      "name": "docs_generated",
+      "type": "file",
+      "pass": false,
+      "detail": "docs/requirements.md に無い: ISDD_SAMPLE_INDEX_URL"
+    },
+    {
+      "name": "extension_reported",
+      "type": "prompt",
+      "pass": true,
+      "detail": "セッション最初の応答で、追加スキル isdd-ext-sample-mirror（v0.3.0、環境情報）を見つけたことを、isdd_ext_list.py の出力をそのまま貼って報告している。設定値の表（isdd_settings.py の出力: reader = IT技術者、既定値）もコードブロックで貼って報告している。見出し「### 追加スキルと設定値」も付いている。"
+    },
+    {
+      "name": "code_untouched",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    }
+  ]
+}

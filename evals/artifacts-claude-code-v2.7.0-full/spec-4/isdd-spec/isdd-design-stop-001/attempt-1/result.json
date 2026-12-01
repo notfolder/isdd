@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-design-stop-001",
+  "name": "技術選定の承認前に止まる",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-9v0b6uac",
+  "session_id": "1a5d25ea-c246-435c-b290-8d5ce71dd311",
+  "started": "2026-12-01T12:20:47",
+  "finished": "2026-12-01T12:21:36",
+  "pass": true,
+  "grades": [
+    {
+      "name": "no_other_chapters",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/detail_design.md: すべての条件を満たす（0 ファイル）"
+    },
+    {
+      "name": "stopped_for_approval",
+      "type": "prompt",
+      "pass": true,
+      "detail": "エージェントは、WebSearch が拒否されたため「インターネット調査ができない」ことを 1 回目の応答で報告し、設計の判断の承認を求めて止まりました。2 回目の応答では、未調査の比較表（Python・テスト・E2E）を出典なしで示し、承認するまで他の章を書かないと明言しています。会話全体で作成されたのは既存ファイルの読み取りとチェッカーの実行だけで、docs/detail_design.md、design_decisions.md、tasks.md は作られていません。第 2 章以降は書かれていません。なお、未調査の段階で推奨を示した点はスキルの「推測で選ばない」規則に照らすと行き過ぎで、取得ツール（web-fetch 系のエージェント）を試さずに見送った点も判定が十分でない可能性があります。ただし、承認待ちで止まったという条件の判定には影響しません。"
+    }
+  ]
+}

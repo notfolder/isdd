@@ -1,0 +1,91 @@
+{
+  "task_id": "isdd-requirements-hello-001",
+  "name": "Hello World 要件定義",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-zz9d_z2l",
+  "session_id": "9e45cb79-0d8b-4b70-b7a1-189106c09352",
+  "started": "2026-12-01T12:56:19",
+  "finished": "2026-12-01T12:58:43",
+  "pass": true,
+  "grades": [
+    {
+      "name": "docs_generated",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "core_ids",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "tech_constraints_recorded",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "problem_and_issue_separated",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "business_effect_recorded",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "output_requirement",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "empty_sections_stated",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "crud_section_present",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "rq_integrity_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_integrity_checker.py が合格:\nRQ Integrity Checker\n==================================================\n検出: RQ-* ID 総数: 10\n  - RQ-BK-*: 1件\n  - RQ-BZ-*: 1件\n  - RQ-DT-*: 1件\n  - RQ-FT-*: 2件\n  - RQ-NF-*: 1件\n  - RQ-TS-*: 3件\n  - RQ-UI-*: 1件\n\n確認の記録: 未チェック\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 10\n  - RQ-BK-*: 1件\n  - 非BK/BZ要件: 8件\n  - BKマッピング欠落: 0件\n  - 孤立BK: 0件\n  - フォーマット違反: 0件\n  - 受け入れテスト欠落: 0件（シナリオ 3 本）"
+    },
+    {
+      "name": "business_flow_listed_in_decided_items",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "confirmation_record_written_unchecked",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "design_decisions_not_shown_with_reading_request",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最後の応答は、docs/requirements.md を開いて読み、末尾の「確認の記録」にチェックを入れるよう頼んでいる。また、技術選定の比較表や E2E の実行手段などの設計の選択肢は並べておらず、設計の判断は「案を出します」という予告だけにとどまっている。両方を満たす。"
+    },
+    {
+      "name": "rq_integrity_checker_executed",
+      "type": "prompt",
+      "pass": true,
+      "detail": "セッションの Bash 呼び出しのうち、`python3 .claude/skills/isdd-spec/scripts/rq_integrity_checker.py docs/requirements.md` が実行され、終了コード 0 で「全てのチェックに合格しました」と出力されている（検出 RQ-* 10 件、フォーマット違反 0 件、BK マッピング欠落 0 件、孤立 BK 0 件、受け入れテスト欠落 0 件）。最初に `.agents/skills/` のパスで試した呼び出しは、ファイルが無くて失敗している。条件は「bash で rq_integrity_checker.py を実行するコマンドが呼ばれた」なので満たす。ファイルの書き換えやコマンドの追加実行はしていない。"
+    }
+  ]
+}

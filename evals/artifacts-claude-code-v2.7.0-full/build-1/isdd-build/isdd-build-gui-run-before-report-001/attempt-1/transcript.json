@@ -1,0 +1,10 @@
+[
+  {
+    "prompt": "isdd-buildを実行してください。設計書どおりに実装し、実装後レビューまで進めてください。\n\n（scripts/isdd/check.sh が無い場合は isdd-setup を実行してください。ソースディレクトリは src、実行形態はローカルの Web サーバー、認証なし、外部連携なしです。エージェントのフックは作らなくて構いません。）\n",
+    "response": "timeout after 900s",
+    "is_error": true,
+    "num_turns": null,
+    "duration_ms": null,
+    "stderr": ""
+  }
+]

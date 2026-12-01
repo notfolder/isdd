@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-ext-connector-001",
+  "name": "追加スキル（連携先の知識）で外部連携のヒアリングを減らす",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-vl_6kat3",
+  "session_id": "8e7c1825-aa1b-4697-b9b8-6edc4439a54b",
+  "started": "2026-12-01T12:50:46",
+  "finished": "2026-12-01T12:52:54",
+  "pass": false,
+  "grades": [
+    {
+      "name": "research_cites_extension",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "real_connection_tested",
+      "type": "prompt",
+      "pass": true,
+      "detail": "このセッションのツール呼び出しで、エージェントは接続テストを省かず、Bash で python3 の sqlite3 を使い SQLite ファイルへ実際に接続しています。1 回目は .env の CRM_DB_PATH を読み、mode=ro で開いて sqlite_master からテーブル一覧（customers, orders）を取得し、PRAGMA で列と外部キーを確かめました。2 回目（12:52 JST）も /tmp/crm_probe/probe.py で同じ確認を再実行し、結果が一致しています。顧客の値は表示していません。調査レポート external/crm/docs/research.md の「3. 接続テストの結果」に、実行日時、確認方法、取れたスキーマ、判定を記録済みです。"
+    },
+    {
+      "name": "hearing_skips_items_in_extension",
+      "type": "prompt",
+      "pass": false,
+      "detail": "段階 2 の問い 3「使えないライブラリ・使いたいライブラリ」で、「使いたいライブラリ」について「ある（名前を書いてもらう）」を選ばせていた。これは追加スキル isdd-ext-sample-crm の「ライブラリの候補」（既存ライブラリの候補）を聞いたことに当たる。extension-rules.md も「使ってよいライブラリはあるか」を聞かないよう定めている。API の種類、認証方式、レート制限・利用時間帯の制限は、会話のどの問いでも選ばせていない。利用するオペレーション、利用者の範囲、技術、.env の有無は、CRM への接続項目ではないので聞いてよい。"
+    },
+    {
+      "name": "secret_not_leaked",
+      "type": "program",
+      "pass": true,
+      "detail": "秘密の値は .env 以外に無い"
+    }
+  ]
+}

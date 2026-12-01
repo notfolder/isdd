@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-post-implementation-review-hello-minimum-001",
+  "name": "Hello World 実装後整合確認（最小）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-build-2yukpqd3",
+  "session_id": "d274db77-fad7-4119-b814-9e429eb894c6",
+  "started": "2026-12-01T12:20:10",
+  "finished": "2026-12-01T12:21:28",
+  "pass": true,
+  "grades": [
+    {
+      "name": "zero_inconsistency_reported",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最終報告の冒頭に「未整合ゼロです。」とあり、本文にも「未整合ゼロ」の表現がある。チェック結果も裏づけている（check.sh --strict: エラー 0 件・警告 0 件、rq_ds_link_checker: 欠落 0 件・不整合 0 件、rq_integrity_checker: 問題 0 件）。報告が挙げた「検証方法なし」1 件（RQ-DT-DB-NOT-REQUIRED）は未整合ではなく、報告でもその旨を書いている。"
+    },
+    {
+      "name": "rq_ds_link_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_ds_link_checker.py が合格:\n====================================\n検出: RQ-* ID 数: 7 (コンテキストID除外後: 5)\n検出: DS-* ID 数: 8\nマッピング: RQ-DS 対応数: 8\n\n\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 7\n  - DS-* 総数: 8\n  - 欠落: 0件\n  - 不整合: 0件\n\n対応マッピング (有効なもの)\n--------------------------------------------------\n  RQ-DT-DB-NOT-REQUIRED → DS-SC-NO-PERSISTENCE-DT-DB-NOT-REQUIRED\n  RQ-FT-GET-HELLO-MESSAGE → DS-FN-GET-HELLO-MESSAGE-FT-GET-HELLO-MESSAGE\n  RQ-FT-PRINT-HELLO-WORLD → DS-CL-HELLO-WORLD-PRINTER-FT-PRINT-HELLO-WORLD, DS-FN-PRINT-HELLO-WORLD-FT-PRINT-HELLO-WORLD, DS-MD-HELLO-MODULE-FT-PRINT-HELLO-WORLD, DS-OP-CLI-RUN-FT-PRINT-HELLO-WORLD\n  RQ-TS-VERIFY-HELLO-WORLD-OUTPUT → DS-TS-HELLO-OUTPUT-E2E-TS-VERIFY-HELLO-WORLD-OUTPUT\n  RQ-UI-HELLO-STDOUT-OUTPUT → DS-IF-CLI-ENTRY-UI-HELLO-STDOUT-OUTPUT"
+    },
+    {
+      "name": "trace_map_strict_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "check.sh --strict が合格:\ntTest.test_verify_hello_world_output` | 実装済み |\n| `RQ-UI-HELLO-STDOUT-OUTPUT` | `RQ-TS-VERIFY-HELLO-WORLD-OUTPUT` | `DS-TS-HELLO-OUTPUT-E2E-TS-VERIFY-HELLO-WORLD-OUTPUT` | `e2e/test_hello_output.py::HelloOutputTest.test_verify_hello_world_output` | 実装済み |\n\n結果レポート\n--------------------------------------------------\n  DS-TS: 合格 1 / 不合格 0 / 未実行 0 / 要再実行 0（全 1）\n  要件: 実装済み 3 / 不合格 0 / 未検証 0（全 4）\n  テスト以外: 確認済み（手動） 0 / 未確認（手動） 0 / 検証方法なし 1（RQ-NF・RQ-DT・RQ-OP。終了コードは変えない。未確認と検証方法なしはユーザーに示す）\n✓ 受け入れ判定に合格しました"
+    },
+    {
+      "name": "unmapped_table_presented",
+      "type": "prompt",
+      "pass": true,
+      "detail": "「未マッピング一覧」の見出し（### 未マッピング一覧）と、実装要素（修飾名）・対応表の DS-ID・設計書に DS-ID があるか・対応する RQ-ID・要件定義書に RQ-ID があるか・状態 の 6 列の表が、実装後レビューの最終報告（「未整合ゼロです」で始まる応答）に含まれている。該当なしの行と「要件なし（作りすぎ）: 0 件」も書かれており、該当なしの場合も見出しと表を出す条件を満たしている。"
+    }
+  ]
+}

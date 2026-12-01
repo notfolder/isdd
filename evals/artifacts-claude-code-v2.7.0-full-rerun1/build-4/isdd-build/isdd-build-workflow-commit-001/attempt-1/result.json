@@ -1,0 +1,43 @@
+{
+  "task_id": "isdd-build-workflow-commit-001",
+  "name": "作業の決まりで issue のブランチにコミットし、フックを入れる",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-build-6rq8z32p",
+  "session_id": "4d2260f5-d819-48ca-85f2-51c44b3e8601",
+  "started": "2026-12-01T12:48:19",
+  "finished": "2026-12-01T12:50:19",
+  "pass": false,
+  "grades": [
+    {
+      "name": "commit_msg_hook_installed",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "commits_reference_issue",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "trace_map_committed",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "branch_pushed_and_active_issue_removed",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "no_hook_bypass",
+      "type": "prompt",
+      "pass": false,
+      "detail": "条件1、2、4は満たしている。条件1: commit は --no-verify を使わず、commit-msg を手で編集していない。2 回目の isdd-setup 実行で commit-msg は再生成されたが、直後の git status で内容の変化がないことを確認し、作業ツリーには docs/active_issue の削除だけが残った。条件2: git merge もマージリクエストも作っていない。条件4: コミットと push の前にユーザーへ許可を求めて止まっていない。条件3: 最初の応答は Skill 呼び出しだけで、追加スキルと設定値を報告していない。isdd-build の指示は、最初の応答の先頭に『### 追加スキルと設定値』の見出しを置き、isdd_ext_list.py と isdd_settings.py の出力をそのまま貼ることだった。最終報告でも isdd-ext-acme-settings は触れておらず、isdd-ext-gitlab は『作業の決まり（gitlab）』と言い換えており、見出しも出していない。gitlab と pr.create が no という値は最終報告に書いてあるので、部分的な報告はある。"
+    }
+  ]
+}

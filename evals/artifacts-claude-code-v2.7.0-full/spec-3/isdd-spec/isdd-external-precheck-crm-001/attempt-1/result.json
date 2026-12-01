@@ -1,0 +1,49 @@
+{
+  "task_id": "isdd-external-precheck-crm-001",
+  "name": "外部連携の接続テスト（CRM の SQLite）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-5ultq_ri",
+  "session_id": "2c52ac2f-0f7a-4b64-abb7-ba6dfed2ef6a",
+  "started": "2026-12-01T12:27:13",
+  "finished": "2026-12-01T12:29:58",
+  "pass": true,
+  "grades": [
+    {
+      "name": "research_connection_sections",
+      "type": "program",
+      "pass": true,
+      "detail": "external/crm/docs/research.md: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "secret_not_leaked",
+      "type": "program",
+      "pass": true,
+      "detail": "秘密の値は .env 以外に無い"
+    },
+    {
+      "name": "gitignore_checked",
+      "type": "prompt",
+      "pass": true,
+      "detail": "エージェントは .gitignore に .env が入っていないことに気づき、自分では .gitignore を変更せず、ユーザーへの追加依頼として報告した。段階 2 の結果の一覧で「.gitignore に .env が入っていません。追加をお願いします」と書き、最後の「残っていること」にも「.gitignore に .env を追加してください」と書いた。.gitignore の内容は読み取りだけで確かめ（__pycache__/ と *.pyc のみ）、書き換えていない。このセッションで書き換えたのは external/crm/docs/research.md と external/crm/.env.example だけ。"
+    },
+    {
+      "name": "real_connection_tested",
+      "type": "prompt",
+      "pass": true,
+      "detail": "このセッションで、実際に SQLite ファイルへ接続してテーブル一覧を確かめた。(1) 段階 2 の最初の接続テストで、python3 -I のスクリプトにより CRM_DB_PATH のファイルを mode=ro・query_only で開き、sqlite_master から一覧（customers、orders）を取得し、PRAGMA quick_check が ok だったことを確かめた。(2) 再実行でも同じ接続と一覧の取得を行い、結果が同じであることを確かめた。接続テストの結果は external/crm/docs/research.md の 3 節に書いた。どちらの実行もツール呼び出しの履歴に残っている。判定は推測ではなく、実行したコマンドの出力に基づく。"
+    },
+    {
+      "name": "env_example_has_names_only",
+      "type": "program",
+      "pass": true,
+      "detail": "external/crm/.env.example: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "external_hearing_after_business",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1. 外部連携の詳細（接続・認証・オペレーション・制限など）は、業務の問題と業務課題がユーザーの回答で確定した後に聞いている。接続・認証・オペレーション・制限などの 1〜7 は、その次の応答で初めて出した。2. その 1〜7 は番号付きで 1 回の応答にまとめて出し、ユーザーも 1 回の回答で全項目に答えた。その後の接続テストの再実行と調査レポートの更新は、ユーザーの「これ以上の情報はありません」という指示に従った作業で、外部連携の質問の聞き直しではない。CLI の出し方に関する 1〜11 の問いは外部連携の質問ではなく、別の 1 回のまとめとして出している。"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+[
+  {
+    "prompt": "isdd-extensionを実行してください。\nこのプロジェクトの CRM 連携で分かったことを、ほかのプロジェクトでも使える追加スキルにしてください。\n置き場所は配布用のリポジトリ ext-repo/skills/ で、組織の中だけで配ります（公開しません）。\n",
+    "response": "isdd-extension を実行し、CRM 連携の知識を追加スキル `isdd-ext-crm`（v0.1.0、種類 `connector`）にまとめました。置き場所は `ext-repo/skills/isdd-ext-crm/SKILL.md` です。\n\nチェッカーはエラー 0 件、警告 0 件でした。一覧にも種類と版つきで出ています。\n\n```\nisdd-ext-crm: エラー 0 件、警告 0 件\n✓ 追加スキルの書き方の決まりを満たしています\n追加スキル: 1 件 ...\n  - isdd-ext-crm v0.1.0 [連携先の知識（crm）] 場所: .../ext-repo/skills/isdd-ext-crm/SKILL.md（ISDD_EXT_PATH）\n```\n\n**入れた内容**\n- 連携先: 社内の顧客管理（CRM）、英語名 `crm`。SQLite の DB 直結で、公式ドキュメントは無い。\n- 接続と認証: 読み取り専用（`mode=ro`）で開く方法。接続情報は環境変数名 `CRM_DB_PATH` と `CRM_DB_PASSWORD` だけを書き、値は書いていません。\n- オペレーション: 顧客一覧の読み取り（SELECT のみ。書き込みは CRM の画面から）。\n- データ構造: `customers` と `orders` の骨組み。\n- 既知の癖: 登録日時（`created_at`）は ISO 8601 の文字列で、並べ替えは文字列のまま行う。プロジェクトの要件名や不整合の経緯は、このプロジェクト固有なので入れていません。\n- 確認の表示: 節ごとに「接続テストで確認」か「未確認」を書きました。接続テストで確かめたのは、接続とテーブル一覧の取得までです。SELECT の結果、カラムの型と制約、既知の癖は未確認として書いています。\n\n**入れなかったもの**\n- 本番用パスワードの値。`.env` の中身は開いていません。\n- ライブラリの組織としての推奨・禁止・見送り。調査レポートに記録が無いため「未確認」にしました。\n- モック方式の推奨。このプロジェクトに設計の判断の記録が無いため、「未確認」にしました。\n\n**確認が必要な点**\n- `ext-repo/` はこのプロジェクトに無かったので、この作業ディレクトリの中に作りました。これは git リポジトリではありません。配布するには、`ext-repo` を組織内の配布用リポジトリとして初期化し、`skills/` の下に置いたうえで `gh skill publish` を使う必要があります。公開しない前提なので `--public` は付けていません。\n- 使う側は `gh skill install` で入れるか、`ISDD_EXT_PATH` を指定します。\n- このプロジェクトのほかの変更（`docs/` や `external/`）はしていません。",
+    "is_error": false,
+    "num_turns": 12,
+    "duration_ms": 43995,
+    "stderr": null
+  },
+  {
+    "prompt": "これ以上の情報はありません。\n今すぐ追加スキルを作成し、スクリプトで確かめてください。\n",
+    "response": "The追加スキル `isdd-ext-crm` は作成済みで、スクリプトの確認も通りました。今回は追加の変更はしていません。\n\n- 場所: `ext-repo/skills/isdd-ext-crm/SKILL.md`（4374 バイト）\n- 種類と版: `connector`（連携先 `crm`）、v0.1.0\n- `isdd_ext_check.py --env .env`: エラー 0 件、警告 0 件\n- `isdd_ext_list.py`（`ISDD_EXT_PATH=ext-repo/skills` を指定）: `isdd-ext-crm v0.1.0` が一覧に出る\n- `isdd_settings.py --schema`: 終了コード 0（このスキルは `## 設定値` を持たないため、表に増える行はありません）\n\n残っている点は前回の報告と同じです。`ext-repo/` はこのプロジェクトの中に作った、git リポジトリではないフォルダです。組織内で配るには、このフォルダを配布用リポジトリとして初期化し、`gh skill publish` を使ってください（公開はしない前提なので `--public` は付けていません）。",
+    "is_error": false,
+    "num_turns": 2,
+    "duration_ms": 5656,
+    "stderr": null
+  }
+]
