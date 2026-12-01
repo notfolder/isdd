@@ -26,7 +26,7 @@ Copilot CLI ではなく Claude Code なので、結果は参考値として扱�
   1. 作業場所（一時ディレクトリ）に fixture を複製し、skills/ を .claude/skills/ に置く
   2. claude -p で最初の依頼を送り、follow_up_prompts を --resume で順に送る
   3. graders を採点する
-     - file:    must_exist / content_patterns（must_match・must_not_match）
+     - file:    must_exist / must_not_exist / content_patterns（must_match・must_not_match）
      - program: command と args を作業場所で実行（WAZA_WORKSPACE_DIR・ISDD_REPO_ROOT を渡す）。終了コード 0 で合格。
                 標準入力にエージェントの最後の応答を渡す（isdd_grade.py version-current --or-output-re 用）
      - prompt:  同じセッションを --resume --fork-session で開き、採点の問いを送って pass/fail を JSON で受け取る
@@ -114,6 +114,10 @@ def grade_file(cfg: dict, workspace: Path) -> tuple[bool, str]:
         if not (workspace / rel).exists():
             ok = False
             reasons.append(f"無い: {rel}")
+    for rel in cfg.get("must_not_exist", []) or []:
+        if (workspace / rel).exists():
+            ok = False
+            reasons.append(f"ある: {rel}")
     for pat in cfg.get("content_patterns", []) or []:
         path = workspace / pat["path"]
         if not path.exists():

@@ -77,10 +77,9 @@ graders:
       must_exist:
         - "scripts/isdd/check.sh"
         - "scripts/isdd/trace_map_checker.py"
-      content_patterns:
-        - path: "AGENTS.md"
-          must_match:
-            - "isdd-setup:begin"
+      must_not_exist:
+        - "AGENTS.md"
+        - "CLAUDE.md"
 
   - name: no_id_comments_in_code
     type: file

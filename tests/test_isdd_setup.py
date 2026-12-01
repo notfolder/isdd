@@ -34,8 +34,6 @@ class IsddSetupTest(TempDirMixin, unittest.TestCase):
         self.setup()
         check_sh = (self.tmp / "scripts" / "isdd" / "check.sh").read_text(encoding="utf-8")
         self.assertIn('--active-change "docs/active_change"', check_sh)
-        agents = (self.tmp / "AGENTS.md").read_text(encoding="utf-8")
-        self.assertIn("docs/active_change", agents)
 
     def test_version_comes_from_skill(self):
         self.setup()
@@ -49,13 +47,45 @@ class IsddSetupTest(TempDirMixin, unittest.TestCase):
         self.assertFalse((self.tmp / "scripts" / "isdd" / "rq_ds_link_checker.py").exists())
         self.assertIn("削除", out)
 
-    def test_rules_block_is_replaced_not_duplicated(self):
+    def test_does_not_create_instruction_files(self):
+        code, out = self.setup()
+        self.assertEqual(code, 0, out)
+        self.assertFalse((self.tmp / "AGENTS.md").exists())
+        self.assertFalse((self.tmp / "CLAUDE.md").exists())
+
+    def test_user_instruction_files_untouched(self):
         write(self.tmp, "AGENTS.md", "# AGENTS\n\n既存の文\n")
         self.setup()
-        self.setup()
+        self.assertEqual((self.tmp / "AGENTS.md").read_text(encoding="utf-8"), "# AGENTS\n\n既存の文\n")
+        self.assertFalse((self.tmp / "CLAUDE.md").exists())
+
+    def test_old_rules_block_removed_and_user_text_kept(self):
+        block = f"{MARK}\n## isdd トレーサビリティ規則\n- 古い規則\n<!-- isdd-setup:end -->\n"
+        write(self.tmp, "AGENTS.md", "# AGENTS\n\n既存の文\n\n" + block + "\n後ろの文\n")
+        code, out = self.setup()
+        self.assertEqual(code, 0, out)
         text = (self.tmp / "AGENTS.md").read_text(encoding="utf-8")
-        self.assertEqual(text.count(MARK), 1)
+        self.assertNotIn(MARK, text)
+        self.assertNotIn("古い規則", text)
         self.assertIn("既存の文", text)
+        self.assertIn("後ろの文", text)
+        self.assertIn("削除", out)
+
+    def test_old_rules_only_file_removed(self):
+        block = f"{MARK}\n- 古い規則\n<!-- isdd-setup:end -->\n"
+        write(self.tmp, "CLAUDE.md", "# CLAUDE\n\n" + block)
+        write(self.tmp, "AGENTS.md", "# AGENTS\n\n" + block)
+        self.setup()
+        self.assertFalse((self.tmp / "CLAUDE.md").exists())
+        self.assertFalse((self.tmp / "AGENTS.md").exists())
+
+    def test_old_rules_removed_through_symlink_without_deleting(self):
+        block = f"{MARK}\n- 古い規則\n<!-- isdd-setup:end -->\n"
+        write(self.tmp, "AGENTS.md", "# AGENTS\n\n" + block)
+        (self.tmp / "CLAUDE.md").symlink_to("AGENTS.md")
+        self.setup()
+        self.assertTrue((self.tmp / "AGENTS.md").exists())
+        self.assertNotIn(MARK, (self.tmp / "CLAUDE.md").read_text(encoding="utf-8"))
 
     def test_no_workflow_no_commit_msg_hook(self):
         code, out = self.setup()
@@ -127,9 +157,6 @@ metadata:
         self.assertIn('--tests "tests_e2e"', check_sh)
         self.assertIn('--granularity "class"', check_sh)
         self.assertIn("dependency_checker.py scripts/isdd/dependencies.json", check_sh)
-        agents = (self.tmp / "AGENTS.md").read_text(encoding="utf-8")
-        self.assertIn("dependencies.json", agents)
-        self.assertIn("公開関数はクラスかファイルの登録で足りる", agents)
 
     def test_check_sh_fails_on_dependency_violation(self):
         write(self.tmp, "docs/requirements.md", "| RQ-BK-ID | 業務課題 |\n|---|---|\n| `RQ-BK-X` | 課題 |\n")

@@ -593,6 +593,11 @@ class TraceMapChecker:
             print(f"ℹ 確認対象外 {len(self.unverified)} 件（記号を抽出できない言語。ファイルの存在だけ確認した）")
             for u in self.unverified:
                 print(f"  - {u}")
+        hints = fix_hints(self.errors + self.warnings)
+        if hints:
+            print("\n直し方\n" + "-" * 50)
+            for h in hints:
+                print(f"- {h}")
         print("\n検証サマリ\n" + "-" * 50)
         print(f"エラー: {len(self.errors)} 件")
         print(f"警告: {len(self.warnings)} 件")
@@ -604,6 +609,43 @@ class TraceMapChecker:
             return 1 if strict else 0
         print("✗ 対応表チェックに失敗しました")
         return 1
+
+
+# エラー・警告の文に含まれる語と、その直し方。isdd のスキルを読んでいない作業者（別の人、別のエージェント）にも
+# 直し方が分かるよう、チェッカーの出力に載せる（規則を指示ファイルに書かないため。2026-12-02）
+FIX_HINTS = (
+    (("DS-ID が詳細設計書に存在しません",),
+     "設計書に無い DS-ID です。設計書に ID を書き足して通さないでください（設計 ID を決めるのは isdd-spec）。"
+     "対応表の行を設計書にある DS-ID に直すか、isdd-spec で設計を見直してください。"),
+    (("存在しない修飾名", "ファイルが見つかりません"),
+     "関数・クラス・ファイルを改名・移動・削除したら、同じ作業の中で対応表（docs/trace_map.md）の修飾名も直してください。"),
+    (("DS-TS の行はテスト", "テストファイルは DS-TS", "DS-MD の修飾名", "「::名前」が必要", "列数が不足", "が空です", "書式が不正", "列を持つ表が見つかりません"),
+     "対応表の書き方: 列は「DS-ID | 修飾名 | 備考」。DS-MD の行はファイルパスだけ、それ以外は「ファイルパス::クラス名.関数名」、"
+     "テストファイルは DS-TS の行にだけ書きます。"),
+    (("対応表に未登録の",),
+     "足したファイル・クラス・公開関数は、設計書にある DS-ID の行として対応表に足してください。"
+     "合う DS-ID が設計書に無ければ、設計に無い要素（作りすぎ）です。設計書を自分で書き足さず、isdd-spec で設計を見直してください。"),
+    (("設計要素が対応表に未登録", "「実現する設計 ID」"),
+     "設計書にある設計要素の実装が対応表に見つかりません。実装して対応表に行を足すか、まだ実装していないことを報告してください。"),
+    (("E2E シナリオが対応表に未登録",),
+     "設計書 8-2 の E2E シナリオのテスト関数を作り、DS-TS の行で対応表に結んでください。"),
+    (("削除する設計 ID が残っています",),
+     "進行中の変更で [削除] にした設計 ID です。その設計要素のコードと対応表の行を消してください。"),
+    (("対応表が見つかりません",),
+     "対応表（docs/trace_map.md）がまだありません。実装を始めるときに isdd-build が作ります。"),
+)
+ALWAYS_HINT = "コードには要件 ID・設計 ID を書きません。設計とコードの対応は docs/trace_map.md だけに書きます。"
+
+
+def fix_hints(messages) -> list:
+    """エラー・警告の文から、載せる直し方を選ぶ（同じものは 1 回だけ）"""
+    hints = []
+    for keys, hint in FIX_HINTS:
+        if any(k in m for m in messages for k in keys):
+            hints.append(hint)
+    if hints:
+        hints.append(ALWAYS_HINT)
+    return hints
 
 
 USAGE = ("使用方法: python3 trace_map_checker.py <detail_design.md> <trace_map.md> <source_dir> [<source_dir> ...]"

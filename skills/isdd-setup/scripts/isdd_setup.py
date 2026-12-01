@@ -11,7 +11,9 @@ isdd の対応表チェックをプロジェクトに組み込むセットアッ
   2. scripts/isdd/check.sh を生成する（対応表チェックと依存チェックの唯一の入口。エージェントのフックも pre-commit もこれを呼ぶ）。
      scripts/isdd/dependencies.json（依存の規則。詳細設計書 第 7 章の書き写し）の雛形を、無いときだけ作る
   3. scripts/isdd/pre-commit を生成し、.git/hooks/pre-commit に組み込む（.git が無い場合は組み込みを省略して報告する）
-  4. AGENTS.md と CLAUDE.md に isdd のトレーサビリティ規則を追記する（マーカーで囲み、再実行時は置き換える）
+  4. 以前の版が AGENTS.md と CLAUDE.md に追記した規則（マーカーで囲んだ部分）があれば消す。
+     isdd は特定のエージェントの指示ファイルに依存しない（2026-12-02）。規則はチェッカーの出力（直し方）で伝える。
+     消したあとに以前の版が作った見出しだけが残るファイルは、ファイルごと消す
   3-1. 作業の決まり（isdd-ext-* の workflow）を使うときは、scripts/isdd/commit-msg（issue 番号の無いコミットを拒否するフック）を
      生成し、.git/hooks/commit-msg に組み込む。番号の書き方は設定値 commit.ref（isdd_settings.py が決める）か --commit-ref
   5. scripts/isdd/completeness.json（実装完了チェックのプロファイル）を生成する。
@@ -20,6 +22,7 @@ isdd の対応表チェックをプロジェクトに組み込むセットアッ
 
 行わないこと:
   - エージェント固有のフック設定の生成（エージェント自身が自分の環境向けに作る。作れない場合は作らない）
+  - AGENTS.md・CLAUDE.md などの指示ファイルへの書き込み
 
 使用方法:
   python3 .agents/skills/isdd-setup/scripts/isdd_setup.py --src src [--src another_dir]
@@ -42,6 +45,7 @@ import shutil
 import stat
 import sys
 from pathlib import Path
+from typing import Optional
 
 RUNTIMES = ("container", "cli", "server", "desktop", "library", "unspecified")
 
@@ -73,36 +77,25 @@ HOOK_MARK = "# isdd-setup pre-commit"
 COMMIT_MSG_MARK = "# isdd-setup commit-msg"
 
 
-def rules_block(check_cmd: str, map_path: str, design_path: str, active_change: str, granularity: str = "function") -> str:
-    """AGENTS.md / CLAUDE.md に追記する規則ブロックを返す"""
-    unit = "クラス・ソースファイル（公開関数はクラスかファイルの登録で足りる）" if granularity == "class" else "クラス・公開関数・ソースファイル"
-    return f"""{MARK_BEGIN}
-## isdd トレーサビリティ規則（isdd-setup が管理する。手で編集しない）
-
-- 仕様とコードの対応は `{map_path}`（対応表）で管理する。コードに要件 ID や設計 ID を書かない。
-- {unit}を追加、改名、削除したら、同じ作業の中で `{map_path}` の行を更新する。E2E テストは `DS-TS-*` の行でテスト関数に結ぶ。
-- コードを変更した作業の終わりに `{check_cmd}` を実行する（対応表と、`scripts/isdd/dependencies.json` の依存の規則を確かめる）。エラーが出たら直してから作業を終える。警告は報告に含める。
-- 設計要素を増やす必要があれば、コードを書く前に `{design_path}` を更新する。設計 ID の採番は `isdd-spec` の責務で、実装中に ID を作らない。
-- `{active_change}` がある間は変更の実装中。そこに書かれた変更のディレクトリの変更要件定義書・変更設計書を正本に重ねて読む。正本への反映は実装後に `isdd-build` の実装後レビューが行う。
-{MARK_END}
-"""
+INSTRUCTION_FILES = ("AGENTS.md", "CLAUDE.md")
 
 
-def upsert_block(path: Path, block: str) -> str:
-    """マーカー付きブロックをファイルに追記または置換する。戻り値は実施内容の説明"""
-    if path.exists():
-        text = path.read_text(encoding="utf-8")
-        if MARK_BEGIN in text and MARK_END in text:
-            start = text.index(MARK_BEGIN)
-            end = text.index(MARK_END) + len(MARK_END)
-            new_text = text[:start] + block.rstrip("\n") + text[end:]
-            path.write_text(new_text, encoding="utf-8")
-            return f"{path}: 既存の規則ブロックを置き換えた"
-        sep = "" if text.endswith("\n\n") else ("\n" if text.endswith("\n") else "\n\n")
-        path.write_text(text + sep + block, encoding="utf-8")
-        return f"{path}: 規則ブロックを末尾に追記した"
-    path.write_text(f"# {path.stem}\n\n" + block, encoding="utf-8")
-    return f"{path}: 新規作成して規則ブロックを書いた"
+def remove_block(path: Path, keep_file: bool) -> Optional[str]:
+    """以前の版が追記したマーカー付きの規則を消す。戻り値は実施内容の説明（何もしなければ None）"""
+    if not path.is_file():
+        return None
+    text = path.read_text(encoding="utf-8")
+    if MARK_BEGIN not in text or MARK_END not in text:
+        return None
+    start = text.index(MARK_BEGIN)
+    end = text.index(MARK_END) + len(MARK_END)
+    rest = (text[:start].rstrip("\n") + "\n\n" + text[end:].lstrip("\n")).strip("\n")
+    # 以前の版は、ファイルが無いとき「# AGENTS」「# CLAUDE」の見出しだけを付けて作った
+    if not keep_file and rest.strip() in ("", f"# {path.stem}"):
+        path.unlink()
+        return f"削除: {path}（以前の版が作った規則だけのファイル。isdd は指示ファイルを使わない）"
+    path.write_text(rest + "\n", encoding="utf-8")
+    return f"削除: {path} の isdd の規則（以前の版が追記した部分だけ。isdd は指示ファイルを使わない）"
 
 
 def skill_version(script_dir: Path) -> str:
@@ -337,10 +330,12 @@ def main() -> int:
     else:
         report.append("省略: 作業の決まり（workflow の追加スキル）が無いので commit-msg フックは作らない")
 
-    # 4. AGENTS.md / CLAUDE.md への規則追記
-    block = rules_block("bash scripts/isdd/check.sh", args.map, args.design, args.active_change, args.granularity)
-    for name in ("AGENTS.md", "CLAUDE.md"):
-        report.append(upsert_block(root / name, block))
+    # 4. 以前の版が指示ファイルに追記した規則を消す（片方がもう片方へのリンクなら、ファイルは消さない）
+    linked = any((root / name).is_symlink() for name in INSTRUCTION_FILES)
+    for name in INSTRUCTION_FILES:
+        done = remove_block(root / name, keep_file=linked)
+        if done:
+            report.append(done)
 
     # 5. 実装完了チェックのプロファイル
     profile = {
@@ -365,8 +360,8 @@ def main() -> int:
     print("-" * 50)
     print("次にすること:")
     print("  1. `bash scripts/isdd/check.sh` を一度実行して、チェッカーが動くことを確かめる")
-    print("  2. エージェントの実行環境に「応答終了時に `bash scripts/isdd/check.sh` を実行する」フックを")
-    print("     設定できる場合だけ設定する。応答終了時のイベントやフック機能が無ければ設定せず、その旨を報告する")
+    print("  2. エージェントの実行環境に「応答終了時に `bash scripts/isdd/check.sh` を実行し、エラーの結果をエージェント自身に渡す」")
+    print("     フックを設定できる場合だけ設定する（isdd-setup の SKILL.md の手順 5）。フック機能が無ければ設定せず、その旨を報告する")
     print("  3. `python3 scripts/isdd/implementation_completeness_checker.py .` の冒頭に出る実行形態・認証・外部連携が")
     print("     詳細設計書と合っているか確かめる。違えば --runtime / --auth / --external を付けて再実行する")
     return 0

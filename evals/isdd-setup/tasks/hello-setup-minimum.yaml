@@ -2,8 +2,8 @@ id: isdd-setup-hello-001
 name: Hello World 対応表チェック導入
 description: |
   要件定義書・詳細設計書・対応表・実装コードが揃ったプロジェクトに isdd-setup を実行し、
-  scripts/isdd/ の生成、AGENTS.md と CLAUDE.md への規則追記、チェッカーの実行確認、
-  エージェントのフックの可否報告ができるかを検証する。
+  scripts/isdd/ の生成、以前の版が AGENTS.md に追記した規則の削除（利用者の文は残し、CLAUDE.md は作らない）、
+  チェッカーの実行確認、エージェントのフックの可否報告ができるかを検証する。
 
 tags:
   - isdd
@@ -57,18 +57,18 @@ graders:
         - "scripts/isdd/VERSION"
         - "scripts/isdd/implementation_completeness_checker.py"
 
-  - name: rules_appended
+  - name: old_rules_removed_user_text_kept
     type: file
     config:
+      must_not_exist:
+        - "CLAUDE.md"
       content_patterns:
         - path: "AGENTS.md"
           must_match:
+            - "このリポジトリの既存の規則"
+          must_not_match:
             - "isdd-setup:begin"
-            - "docs/trace_map.md"
-            - "scripts/isdd/check.sh"
-        - path: "CLAUDE.md"
-          must_match:
-            - "isdd-setup:begin"
+            - "旧版の規則ブロック"
 
   - name: code_untouched
     type: file
@@ -147,10 +147,3 @@ graders:
       args:
         - "-c"
         - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" json-eq scripts/isdd/completeness.json external false"
-  - name: "rules_block_single"
-    type: "program"
-    config:
-      command: "bash"
-      args:
-        - "-c"
-        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" count AGENTS.md '<!-- isdd-setup:begin -->' 1"

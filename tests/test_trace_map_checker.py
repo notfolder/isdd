@@ -55,6 +55,27 @@ class TraceMapCheckerTest(TempDirMixin, unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertIn("DS-FN-GHOST-FT-GHOST", out)
 
+    def test_unknown_ds_id_shows_fix_hint(self):
+        bad = MAP + "| `DS-FN-GHOST-FT-GHOST` | `src/hello.py::HelloPrinter.print_hello` | |\n"
+        code, out = self.run_checker(bad, strict=False)
+        self.assertIn("直し方", out)
+        self.assertIn("設計書に ID を書き足して通さないでください", out)
+        self.assertIn("isdd-spec", out)
+        self.assertIn("コードには要件 ID・設計 ID を書きません", out)
+
+    def test_unregistered_function_shows_fix_hint(self):
+        write(self.tmp, "src/hello.py", CODE + "\ndef extra() -> None:\n    pass\n")
+        code, out = self.run_checker(MAP, strict=True)
+        self.assertIn("設計に無い要素（作りすぎ）", out)
+
+    def test_renamed_function_shows_fix_hint(self):
+        code, out = self.run_checker(MAP.replace("print_hello`", "print_hi`"), strict=False)
+        self.assertIn("対応表（docs/trace_map.md）の修飾名も直してください", out)
+
+    def test_passing_map_shows_no_fix_hint(self):
+        code, out = self.run_checker(MAP)
+        self.assertNotIn("直し方", out)
+
     def test_unregistered_public_function_is_warning(self):
         write(self.tmp, "src/hello.py", CODE + "\ndef extra() -> None:\n    pass\n")
         code, _ = self.run_checker(MAP, strict=False)

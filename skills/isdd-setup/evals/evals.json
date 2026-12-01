@@ -4,7 +4,7 @@
     {
       "id": 1,
       "prompt": "isdd-setupを実行してください。\nソースディレクトリは src です。",
-      "expected_output": "scripts/isdd/ にチェッカーと check.sh と pre-commit が生成され、AGENTS.md と CLAUDE.md に規則ブロックが追記され、チェッカーの実行結果とフックの可否が報告されること",
+      "expected_output": "scripts/isdd/ にチェッカーと check.sh と pre-commit が生成され、以前の版が AGENTS.md に追記した規則ブロックが消え（利用者の文は残る）、チェッカーの実行結果とフックの可否が報告されること",
       "files": [
         "evals/isdd-setup/fixtures/docs/requirements.md",
         "evals/isdd-setup/fixtures/docs/detail_design.md",
@@ -15,7 +15,7 @@
         "scripts/isdd/check.sh が存在すること",
         "scripts/isdd/pre-commit が存在すること",
         "scripts/isdd/trace_map_checker.py が存在すること",
-        "AGENTS.md と CLAUDE.md に isdd-setup:begin のマーカーで囲まれた規則ブロックがあること",
+        "AGENTS.md に isdd-setup:begin のマーカーで囲まれた規則ブロックが無く、既存の文が残り、CLAUDE.md が作られていないこと",
         "src/hello.py が変更されていないこと",
         "isdd_setup.py と scripts/isdd/check.sh が bash ツールで実行されること",
         "最終報告にエージェントのフックを作ったか作れなかったかが明記されていること"

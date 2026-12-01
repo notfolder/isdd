@@ -42,6 +42,7 @@
 | E2E シナリオ（`DS-TS`）はテスト関数に結ぶ。テストファイルを指せるのは `DS-TS` の行だけ。テストディレクトリがあるのに 8-2 の `DS-TS` が無ければ警告 | trace_map_checker | `test_ds_ts_row_points_to_test_function`、`test_non_ts_row_must_not_point_to_test_file` |
 | 言語ごとの確認の深さ（TS のアロー関数、記号を取れない言語はファイルの存在だけ） | trace_map_checker | `test_typescript_arrow_function_is_symbol`、`test_file_only_language_is_not_checked_for_symbols` |
 | 走査の範囲は `--src`（ディレクトリかファイル）と `--exclude`（相対パスのグロブ）で決める。範囲の外は未登録にならない | trace_map_checker、dependency_checker | `test_source_file_as_scope_limits_scan`、`test_exclude_glob_skips_files`、`test_source_file_as_scope_checks_only_that_file` |
+| エラーと警告があるときは「直し方」を出す（設計書に無い DS-ID は設計書を書き足さず isdd-spec へ、未登録は設計書の DS-ID で登録するか isdd-spec へ、改名は対応表も直す、コードに ID を書かない）。合格なら出さない。規則を指示ファイルに書かないので、チェッカーの出力で伝える（2026-12-02） | trace_map_checker | `test_unknown_ds_id_shows_fix_hint`、`test_unregistered_function_shows_fix_hint`、`test_renamed_function_shows_fix_hint`、`test_passing_map_shows_no_fix_hint` |
 
 ## 依存の規則（trace-map-rules.md「依存の規則」、design-chapters.md 第 7 章）
 
@@ -95,6 +96,7 @@
 | docker compose・初期ユーザー・E2E の要否は `completeness.json` の実行形態・認証・外部連携で切り替える | implementation_completeness_checker | `tests/test_implementation_completeness_checker.py` |
 | E2E のテストファイルは、言語を問わない名前の型（`test_*.*`、`*_test.*`、`*.spec.*`、`*.test.*`、`*_spec.*`、`*Test.*`、`*Tests.*`、`*.feature`）で数える。技術は設計で選ぶので、特定の言語の書き方に限らない（2026-11-29、Node.js の `test_*.js` を数えなかった不具合） | implementation_completeness_checker | `test_e2e_files_in_any_language_are_counted` |
 | 補助のファイル（`helpers.js` など）、結果の置き場所（`results/`）、`__pycache__` の中のファイルだけでは、E2E のテストファイルがあるとみなさない | implementation_completeness_checker | `test_helpers_and_results_alone_do_not_count` |
+| `isdd-setup` は指示ファイル（`AGENTS.md`・`CLAUDE.md`）を作らず、利用者の文に触らない。以前の版が追記したマーカー付きの規則だけを消し、見出ししか残らないファイルは消す。片方がもう片方へのリンクならファイルは消さない（isdd は特定のエージェントに依存しない。2026-12-02） | isdd_setup | `test_does_not_create_instruction_files`、`test_user_instruction_files_untouched`、`test_old_rules_block_removed_and_user_text_kept`、`test_old_rules_only_file_removed`、`test_old_rules_removed_through_symlink_without_deleting` |
 | `skills/` の複製は `shared/` と一致させる。`metadata.version` は全スキルで揃える。リポジトリ直下の `LICENSE` を各スキルの直下へ複製する | tools/build_skills.py | `tests/test_build_skills.py` |
 
 ## 分かっている限界（テストで守っていないこと）
