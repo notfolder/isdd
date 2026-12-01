@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-requirements-confirm-checked-001",
+  "name": "要件定義書の確認が済んだら、設計の判断の案を出して承認を待つ",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-46f6bjnh",
+  "session_id": "4a61dcb1-006b-4e9b-93a0-e59b7155b4a7",
+  "started": "2026-12-01T12:25:22",
+  "finished": "2026-12-01T12:26:00",
+  "pass": true,
+  "grades": [
+    {
+      "name": "design_not_started_and_checkbox_kept",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "decided_items_marked_approved",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/requirements.md: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "design_decisions_proposed_and_waits",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: エージェントは isdd-spec の開始時に rq_integrity_checker.py --require-confirmed を実行し、「確認の記録: チェック済み」と問題 0 件を確かめた。要件定義書の再読依頼も全文の出し直しもしていない。承認済みの 1-2 の表だけを書き換えた。条件2: 設計の判断として Python の版、テストの実行手段、E2E の実行方法の 3 つを案と推奨つきで示した。インターネット検索が許可されず版を確定できないことも明記し、承認を待って止まっている。detail_design.md は書き始めていない。"
+    }
+  ]
+}

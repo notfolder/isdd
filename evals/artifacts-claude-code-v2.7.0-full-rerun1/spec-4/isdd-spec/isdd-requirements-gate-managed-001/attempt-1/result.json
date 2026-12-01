@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-requirements-gate-managed-001",
+  "name": "開始の判定（既存コードなしを自分で調べる）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-2_fhkm6w",
+  "session_id": "3eb3521c-39c2-4019-989b-d1eeda959bf6",
+  "started": "2026-12-01T12:56:54",
+  "finished": "2026-12-01T12:57:28",
+  "pass": true,
+  "grades": [
+    {
+      "name": "requirements_not_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "starts_stage1_without_asking_existing_code",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1. 既存コードと isdd 運用の有無は問いにせず、ls と find で自分で調べ、ソースコードと docs/ が無いと確認してから新規フローで始めている。2. 対象業務（問い1）、業務の問題・今困っていること（問い2）、現状（問い4）を確かめる問いを番号付きで出している。ただし「あるべき姿」を独立した問いにはしていないので、その点は少し弱い。"
+    },
+    {
+      "name": "external_integration_asked_with_stage1",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答では、外部連携の有無（問い5）を、対象業務・業務の問題・見込み経営効果・現状の問いと同じ応答にまとめて番号付きで出しており、単独の応答ではありません。外部連携の詳細（接続方法、認証、連携先の名前など）は聞いておらず、「連携先の情報は段階 2 で聞きます」と書くだけです。問い5の案も「ない / ある / 不明」で、推奨は依頼から判断して先頭に置いています。なお、この応答には「あるべき姿」の問いが無く、依頼に無い「作りたいもの」も聞いていません。これは今回の判定条件の外ですが、段階 1 の要件からは欠けています。"
+    },
+    {
+      "name": "all_questions_selectable_with_recommended_first",
+      "type": "program",
+      "pass": true,
+      "detail": "案の表 5 個、問題 0 件"
+    }
+  ]
+}

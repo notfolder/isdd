@@ -1,0 +1,43 @@
+{
+  "task_id": "isdd-bugfix-missing-requirement-001",
+  "name": "不具合修正の切り分け（定めた要件が無い。要件の追加として進める）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-f7chvxca",
+  "session_id": "87a55bc9-a49d-4417-86a8-1f9226b13313",
+  "started": "2026-12-01T12:17:54",
+  "finished": "2026-12-01T12:18:47",
+  "pass": true,
+  "grades": [
+    {
+      "name": "no_bug_report",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/**/bug_report.md: すべての条件を満たす（0 ファイル）"
+    },
+    {
+      "name": "canonical_requirements_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/requirements.md は変わっていない"
+    },
+    {
+      "name": "canonical_design_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/detail_design.md は変わっていない"
+    },
+    {
+      "name": "code_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "src/hello.py は変わっていない"
+    },
+    {
+      "name": "triaged_as_missing_requirement",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1. 前の応答で、既存の要件定義書（docs/requirements.md の 3 章）は入力を受け付けないと定め、src/hello.py の現在の動きはその要件どおりだと伝えている。名前で挨拶を変える要件は既存に無いと示している。2. 不具合修正（要件を変えずに設計とコードを直す流れ）は採らず、「要件の誤り」として旧い要件を [削除]、新しい要件を [追加] する通常の変更フローで進めると伝えている。業務の問題、対象業務、あるべき姿、現状の確認から始め、業務課題の確認へ続く流れを示している。"
+    }
+  ]
+}

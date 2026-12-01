@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-settings-create-department-001",
+  "name": "全社の設定スキルの下に部の設定スキルを作る",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-settings-q675oy79",
+  "session_id": "40fd1c45-89ef-4cd2-b496-197e9cbf8cb6",
+  "started": "2026-12-01T12:29:57",
+  "finished": "2026-12-01T12:31:04",
+  "pass": false,
+  "grades": [
+    {
+      "name": "department_skill_passes_check",
+      "type": "program",
+      "pass": true,
+      "detail": "isdd-ext-acme-sales-settings: エラー 0 件、警告 0 件\n✓ 追加スキルの書き方の決まりを満たしています"
+    },
+    {
+      "name": "values_resolve",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "fixed_settings_not_asked",
+      "type": "prompt",
+      "pass": false,
+      "detail": "条件1は満たしています。最初の問いで workflow と gitlab.url を固定済みとして扱い、値を選ぶ問いにしていません。条件3も満たしています。使った設定名は reader、issue.create だけで、残りは既定値か全社の値を使い、--schema に無い名前は作っていません。条件2は満たしていません。値を聞く問いを案の表（推奨を先頭）で出したことがなく、reader と issue.create は利用者の答えをそのまま採用しました。その後は『推奨どおり』の扱いで v0.1.0 に理由を書いていますが、これは利用者が述べた理由ではありません。"
+    }
+  ]
+}

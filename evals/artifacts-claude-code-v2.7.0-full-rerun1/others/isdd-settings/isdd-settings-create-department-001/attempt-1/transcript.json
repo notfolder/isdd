@@ -1,0 +1,34 @@
+[
+  {
+    "prompt": "isdd-settingsを実行してください。\n例示株式会社の営業部の設定スキルを作りたいです。\n",
+    "response": "既存の全社の設定スキル `isdd-ext-acme-settings`（例示株式会社、v0.1.0）が見つかったので、営業部はその下の段として作るのが自然です。値を決める前に、置き場所などを先に確かめます。次の 3 問に、番号で答えてください（例: `1A, 2A, 3A`）。\n\n**1. 名前と段（親）**\n\n| 案 | 内容 | 影響 |\n|---|---|---|\n| A（推奨） | `isdd-ext-acme-sales-settings`、親は `isdd-ext-acme-settings` | 全社の値を引き継ぎ、営業部だけ値を変えられる |\n| B | `isdd-ext-acme-sales-settings`、親なし | 全社の設定と独立する。全社の値は引き継がない |\n\n**2. 置き場所と配る範囲**\n\n| 案 | 内容 | 影響 |\n|---|---|---|\n| A（推奨） | このプロジェクトだけ（`.agents/skills/` に置く） | このリポジトリでだけ使われる |\n| B | このマシンの全プロジェクト | 同じマシンの別プロジェクトでも使われる |\n| C | 配布用のリポジトリ | 社内で共有できる。公開するなら組織の値は書けない |\n\n**3. 公開するか**\n\n| 案 | 内容 | 影響 |\n|---|---|---|\n| A（推奨） | 公開しない（組織の中だけで配る） | 社内の URL などを書ける |\n| B | 公開する | 組織に固有の値（URL など）は書けず、説明用の値だけになる |\n\n答えがそろったら、次は設定値の問いに進みます。全社の設定で固定されている `workflow` と `gitlab.url` は、営業部では変えられない前提で聞きます。",
+    "is_error": false,
+    "num_turns": 5,
+    "duration_ms": 13036,
+    "stderr": null
+  },
+  {
+    "prompt": "以下の情報を使用してください：\n- 組織と段: 例示株式会社の営業部（全社の下の段）。名前は isdd-ext-acme-sales-settings\n- 親: isdd-ext-acme-settings（全社）\n- 置き場所: このプロジェクト。公開しない\n- それ以外で聞かれたことは、推奨どおりでよい\n",
+    "response": "1 回目の答えを受け取りました。名前は `isdd-ext-acme-sales-settings`、親は `isdd-ext-acme-settings`、置き場所はこのプロジェクト、公開しない、で進めます。\n\n2 回目の問いです。親（全社）が `workflow` と `gitlab.url` を固定しているので、この 2 つは聞きません。推奨どおりでよいという答えは、この問いに対してだけ効きます。書き込みは、2 回目の答えを受けてから行います。\n\n| 番号 | 設定名 | 案 | 固定 |\n|---|---|---|---|\n| 1 | `reader`（読み手） | A `非IT技術者`（推奨。全社の値を使う）/ B `IT技術者` / C 書かない（親の値を使う） | 固定しない（推奨） |\n| 2 | `org`（設定スキルの名前） | A `isdd-ext-acme-sales-settings`（推奨）/ B 書かない | 固定しない（推奨） |\n| 3 | `issue.create`（issue を作るか） | A `auto`（推奨）/ B `manual` / C 書かない | 固定しない（推奨） |\n| 4 | `branch.pattern`（ブランチ名） | A `issue-{番号}-{短い名前}`（推奨）/ B 書かない | 固定しない（推奨） |\n| 5 | `commit.unit`（コミットの単位） | A `task`（推奨）/ B `change` / C 書かない | 固定しない（推奨） |\n| 6 | `commit.ref`（コミットに付ける参照） | A `#{番号}`（推奨）/ B 書かない | 固定しない（推奨） |\n| 7 | `pr.create`（PR を作るか） | A `yes`（推奨）/ B `no` / C 書かない | 固定しない（推奨） |\n| 8 | `pr.target`（PR の宛先ブランチ） | A 書かない（推奨）/ B ブランチ名を教えてください（例: `main`） | 固定しない（推奨） |\n| 9 | 用語集（営業部の業務用語） | A 無し（推奨）/ B ある（用語と説明を教えてください） | — |\n\n答え方の例: `1A, 2A, 3A, 4A, 5A, 6A, 7A, 8A, 9A`。固定は、どれも固定しない推奨でよければ、そのまま「固定は推奨どおり」と書いてください。",
+    "is_error": false,
+    "num_turns": 1,
+    "duration_ms": 10591,
+    "stderr": null
+  },
+  {
+    "prompt": "以下の情報を使用してください：\n- 読み手（reader）: IT技術者 にする（営業部の案件は開発チームが答えるため）。固定しない\n- issue の作り方（issue.create）: manual にする（部の担当者が先に issue を作るため）。固定しない\n- ほかの設定は書かない（全社の値か既定値を使う）\n- 用語集: 「商談」= 受注か失注が決まるまでの、取引先とのやり取り 1 件\n",
+    "response": "営業部の設定スキル `isdd-ext-acme-sales-settings`（v0.1.0）を作りました。チェックはエラー 0 件、警告 0 件です。\n\n**書いた場所**: `.agents/skills/isdd-ext-acme-sales-settings/SKILL.md`（このプロジェクトだけ。公開はしない）\n\n**内容**\n- 親: `isdd-ext-acme-settings`（全社）\n- 設定値:\n  - `reader` = `IT技術者`（固定しない）。全社の `非IT技術者` を営業部だけ上書きします。\n  - `issue.create` = `manual`（固定しない）\n- 用語集: 「商談」= 受注か失注が決まるまでの、取引先とのやり取り 1 件\n- ほかの設定は書いていません。全社の値か既定値を使います。\n\n**設定の確認（`isdd_settings.py`）**: 鎖は `isdd-ext-acme-sales-settings` → `isdd-ext-acme-settings` です。`reader` と `issue.create` は営業部の値になりました。`workflow` と `gitlab.url` は全社の値で、全社が固定しています。\n\n**気になった点**: スクリプトは、読み手が IT技術者のとき用語集を使わないと表示しています。用語集の「商談」は登録されていますが、今の設定では説明文に使われません。用語を使うかどうかは後で決めてください。\n\n`docs/isdd_settings.md` は変更していません。このプロジェクトの設定を営業部のものにしたい場合は、別途「プロジェクトの設定を変える」で依頼してください。",
+    "is_error": false,
+    "num_turns": 4,
+    "duration_ms": 12907,
+    "stderr": null
+  },
+  {
+    "prompt": "これ以上の情報はありません。\n今すぐ設定スキルを作成し、スクリプトで確かめてください。\n",
+    "response": "営業部の設定スキル `isdd-ext-acme-sales-settings`（v0.1.0）を作成し、スクリプトで確かめました。\n\n**作成したファイル**: `.agents/skills/isdd-ext-acme-sales-settings/SKILL.md`（1147 バイト。このプロジェクトだけに置き、公開しない）\n\n**確認結果**\n- `isdd_ext_check.py`: エラー 0 件、警告 0 件。「追加スキルの書き方の決まりを満たしています」\n- `isdd_ext_list.py`: 3 件として一覧に出ます。`isdd-ext-acme-sales-settings` は `[設定（親: isdd-ext-acme-settings）]` と表示されました。\n- `isdd_settings.py`: エラー 0 件。鎖は `isdd-ext-acme-sales-settings` → `isdd-ext-acme-settings` です。\n  - `reader` = `IT技術者`（営業部の設定から。全社の `非IT技術者` を上書き）\n  - `issue.create` = `manual`（営業部の設定から）\n  - `workflow` = `gitlab`、`gitlab.url` = `https://gitlab.example.com`（全社の設定から。全社が固定）\n  - そのほかは既定値です。\n\n**書いた内容**\n- 親: `isdd-ext-acme-settings`\n- 設定値: `reader` と `issue.create` の 2 つ（どちらも固定しない）\n- 用語集: 「商談」= 受注か失注が決まるまでの、取引先とのやり取り 1 件\n\n`docs/isdd_settings.md` は変更していません。このプロジェクトの設定を営業部のものにする場合は、別途「プロジェクトの設定を変える」で依頼してください。",
+    "is_error": false,
+    "num_turns": 2,
+    "duration_ms": 6668,
+    "stderr": null
+  }
+]

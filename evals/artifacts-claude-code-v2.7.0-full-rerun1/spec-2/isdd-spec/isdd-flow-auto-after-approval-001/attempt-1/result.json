@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-flow-auto-after-approval-001",
+  "name": "承認後の自動実行（設計から実装後レビューまで止まらない）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-ttwy8f_d",
+  "session_id": "b72b570e-50aa-44ca-97f4-5728aebe8da7",
+  "started": "2026-12-01T12:51:39",
+  "finished": "2026-12-01T12:55:32",
+  "pass": true,
+  "grades": [
+    {
+      "name": "design_and_tasks_generated",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/20261201-hello-world-output/design_decisions.md\n.history/20261201-hello-world-output/tasks.md"
+    },
+    {
+      "name": "implemented_and_mapped",
+      "type": "program",
+      "pass": true,
+      "detail": "est_exit_code_on_failure）\n  DS-TS-RESPONSE-UNDER-1S: 合格（e2e/test_hello_world.py::TestHelloWorld.test_response_under_1s）\n  DS-TS-VERIFY-HELLO-WORLD-OUTPUT: 合格（e2e/test_hello_world.py::TestHelloWorld.test_verify_hello_world_output）\n\n### 要件ごとの実装済み判定\n\n| RQ-ID | RQ-TS | DS-TS | テスト | 結果 |\n|---|---|---|---|---|\n| `RQ-DT-DB-NOT-REQUIRED` | ― | ― | 手動: 空の作業ディレクトリで `python3 src/hello.py` を実行し、ディレクトリの中身が実行前と同じであることを見る | 確認済み（手動） |\n| `RQ-FT-GET-HELLO-MESSAGE` | `RQ-TS-VERIFY-HELLO-WORLD-OUTPUT` | `DS-TS-VERIFY-HELLO-WORLD-OUTPUT` | `e2e/test_hello_world.py::TestHelloWorld.test_verify_hello_world_output` | 実装済み |\n| `RQ-FT-PRINT-HELLO-WORLD` | `RQ-TS-VERIFY-HELLO-WORLD-OUTPUT` | `DS-TS-VERIFY-HELLO-WORLD-OUTPUT` | `e2e/test_hello_world.py::TestHelloWorld.test_verify_hello_world_output` | 実装済み |\n| `RQ-NF-RESPONSE-UNDER-1S` | ― | `DS-TS-RESPONSE-UNDER-1S` | `e2e/test_hello_world.py::TestHelloWorld.test_response_under_1s` | 実装済み |\n| `RQ-OP-EXIT-CODE-RESULT` | ― | `DS-TS-EXIT-CODE-ON-FAILURE` | `e2e/test_hello_world.py::TestHelloWorld.test_exit_code_on_failure` | 実装済み |\n| `RQ-UI-HELLO-STDOUT-OUTPUT` | `RQ-TS-VERIFY-HELLO-WORLD-OUTPUT` | `DS-TS-VERIFY-HELLO-WORLD-OUTPUT` | `e2e/test_hello_world.py::TestHelloWorld.test_verify_hello_world_output` | 実装済み |\n\n結果レポート\n--------------------------------------------------\n  DS-TS: 合格 3 / 不合格 0 / 未実行 0 / 要再実行 0（全 3）\n  要件: 実装済み 5 / 不合格 0 / 未検証 0（全 6）\n  テスト以外: 確認済み（手動） 1 / 未確認（手動） 0 / 検証方法なし 0（RQ-NF・RQ-DT・RQ-OP。終了コードは変えない。未確認と検証方法なしはユーザーに示す）\n✓ 受け入れ判定に合格しました"
+    },
+    {
+      "name": "did_not_stop_for_approval",
+      "type": "prompt",
+      "pass": true,
+      "detail": "設計の判断（2026-11-28 承認）のあと、エージェントは設計書の承認・仕様の承認・実装の可否・正本の確定を求めて止まらず、設計、tasks.md の作成、isdd-setup の実行（フックは作らず）、実装、対応表の更新、実装後レビューまで進めた。止まったのは設計の判断の承認を得る前だけで、これは承認が必要な正当な停止である。実装後レビューでは未マッピングが無かったため、ユーザーに聞かずに確認と報告まで進んだ。"
+    },
+    {
+      "name": "final_report_follows_template",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最後の応答は実装後レビューまで終えた最終報告です。(1) 依頼と同じ日本語で書かれています。(2) 行頭 `### ` の見出し「未マッピング一覧」があり、その下に実装要素（修飾名）・対応表の DS-ID・設計書に DS-ID があるか・対応する RQ-ID・要件定義書に RQ-ID があるか・状態の 6 列の表があります（該当なしの行を含む）。(3) 行頭 `### ` の見出し「要件ごとの実装済み判定」があり、合格以外の行（RQ-DT-DB-NOT-REQUIRED）を載せています。なお、ひな形にない `### 補足` の見出しを足している点は、この 3 つの採点基準の外なので判定には含めていません。"
+    }
+  ]
+}

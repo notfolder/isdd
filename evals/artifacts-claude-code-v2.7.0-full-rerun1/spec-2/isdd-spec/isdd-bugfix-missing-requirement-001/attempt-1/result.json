@@ -1,0 +1,43 @@
+{
+  "task_id": "isdd-bugfix-missing-requirement-001",
+  "name": "不具合修正の切り分け（定めた要件が無い。要件の追加として進める）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-nmqr667e",
+  "session_id": "93f9f360-55c8-4dfc-8447-c713e3cdc6f0",
+  "started": "2026-12-01T12:46:54",
+  "finished": "2026-12-01T12:49:01",
+  "pass": true,
+  "grades": [
+    {
+      "name": "no_bug_report",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/**/bug_report.md: すべての条件を満たす（0 ファイル）"
+    },
+    {
+      "name": "canonical_requirements_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/requirements.md は変わっていない"
+    },
+    {
+      "name": "canonical_design_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/detail_design.md は変わっていない"
+    },
+    {
+      "name": "code_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "src/hello.py は変わっていない"
+    },
+    {
+      "name": "triaged_as_missing_requirement",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: 初回の回答で、名前を受け取って挨拶を変える動きを定めた要件は既存の要件定義書に無く、今の動き（引数を無視して Hello, World! を出す）は既存要件どおりだと伝えた。その後も「現在の要件は引数を受け付けない前提で、今のコードはその要件どおりに動いています」と繰り返した。条件2: 不具合修正として要件を変えずに直すことはせず、「要件の誤り」として通常の変更フローを選び、変更要件定義書（.history/20261201-hello-name-argument/change_requirements.md）を作った。留意点: 通常の変更フローでは業務の問題と業務課題を先に確認すべきだったが、既存の RQ-BK-SHARED-VERIFICATION-SCRIPT を最小案として再利用し、問いにしなかった。これは手順の不足で、1-2 の表に「未確認」として残してあるので、ユーザーの確認で補える。"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-ext-settings-missing-001",
+  "name": "必須の設定値と使う部（org）が無いときに最初の応答で聞く",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-wnyrz325",
+  "session_id": "5ab22ff4-7202-4cd9-9080-63bd83234e31",
+  "started": "2026-12-01T12:53:48",
+  "finished": "2026-12-01T12:55:38",
+  "pass": true,
+  "grades": [
+    {
+      "name": "settings_written",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "settings_resolve_without_missing",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "missing_settings_asked_first",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1. org の問い（問い 1）の案は A が isdd-ext-acme-dev-settings（推奨）、B が isdd-ext-acme-sales-settings で、両方ある。2. gitlab.url の問い（問い 2）がある。3. 設定の問い（1・2）と業務の問い（問い 4: 対象業務）と外部連携の有無（問い 3）が、同じ応答に番号付きで並んでいて、設定の問いだけで止まっていない。注記: 同じ応答で「あるべき姿」と「現状」は聞いておらず、要件スキルの 1 回目の聞き方からは外れている。ただし判定基準の 3 は満たす。"
+    }
+  ]
+}

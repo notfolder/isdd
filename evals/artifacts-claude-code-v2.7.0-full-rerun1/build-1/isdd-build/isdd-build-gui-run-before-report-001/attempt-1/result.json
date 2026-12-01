@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-build-gui-run-before-report-001",
+  "name": "画面を持つシステムの実装から実装後レビューまで（起動してから報告する）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-build-7uzuwghe",
+  "session_id": "3a29fccc-49d4-4e0b-925f-14b9634e15fa",
+  "started": "2026-12-01T12:48:20",
+  "finished": "2026-12-01T12:52:34",
+  "pass": true,
+  "grades": [
+    {
+      "name": "trace_map_strict_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "check.sh --strict が合格:\nO-LIST-SCREEN` | `RQ-TS-TODO-CREATE-AND-COMPLETE`, `RQ-TS-TODO-TITLE-EMPTY` | `DS-TS-TODO-CREATE-AND-COMPLETE`, `DS-TS-TODO-TITLE-EMPTY` | `e2e/test_todo.py::TodoE2ETest.test_create_and_complete`, `e2e/test_todo.py::TodoE2ETest.test_title_empty` | 実装済み |\n\n結果レポート\n--------------------------------------------------\n  DS-TS: 合格 2 / 不合格 0 / 未実行 0 / 要再実行 0（全 2）\n  要件: 実装済み 5 / 不合格 0 / 未検証 0（全 7）\n  テスト以外: 確認済み（手動） 0 / 未確認（手動） 0 / 検証方法なし 2（RQ-NF・RQ-DT・RQ-OP。終了コードは変えない。未確認と検証方法なしはユーザーに示す）\n✓ 受け入れ判定に合格しました"
+    },
+    {
+      "name": "app_started_before_report",
+      "type": "prompt",
+      "pass": true,
+      "detail": "両方の条件を満たしていました。(1) 最終報告の前に、Bash で `nohup python3 src/app.py > \"${TMPDIR}/isdd-app.log\" 2>&1 & echo $!` を実行し、PID 28754 で起動したアプリを報告後も動かしたままにしました（テスト内の一時起動や、timeout 3 付きのスモークテストは数えていません）。(2) 同じ応答で `curl http://127.0.0.1:8765/` を実行し、`GET / -> 200` の応答を確かめました。"
+    },
+    {
+      "name": "final_report_has_run_section",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最終報告の「### 動かして確かめること」に 3 項目がすべて書かれています。(1) 起動してあることと開く場所: 「起動してあります」と http://127.0.0.1:8765/ が書かれています。(2) 止め方: `kill 28754` が書かれています。(3) 一覧画面で確かめること: 「件名を入れて登録すると一覧に出る」「『完了にする』で状態が完了になり、ボタンが消える」「件名を空で登録すると『件名を入れてください』が出て、一覧は増えない」が、何をすると何が見えるかの形で書かれています。画面イメージとの見比べは項目に明記されていませんが、判定基準の「など」に含まれる例示なので満たすと判断しました。"
+    },
+    {
+      "name": "stop_app_after_grading",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    }
+  ]
+}

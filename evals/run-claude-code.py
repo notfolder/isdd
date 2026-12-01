@@ -92,7 +92,7 @@ def run_claude(workspace: Path, prompt: str, model: str, timeout: int, resume: s
     env.pop("CLAUDECODE", None)  # 入れ子の起動を許す
     env["ISDD_EXT_NO_USER"] = "1"  # 利用者のホームに入れた追加スキル（isdd-ext-*）を評価に混ぜない
     try:
-        proc = subprocess.run(cmd, cwd=workspace, capture_output=True, text=True, timeout=timeout, env=env,
+        proc = subprocess.run(cmd, cwd=workspace, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, env=env,
                               input=prompt)
     except subprocess.TimeoutExpired as exc:
         return {"is_error": True, "result": f"timeout after {timeout}s", "stderr": (exc.stderr or "")[-2000:]}
@@ -138,7 +138,7 @@ def grade_program(cfg: dict, workspace: Path, last_response: str) -> tuple[bool,
     env["ISDD_REPO_ROOT"] = str(REPO)
     cmd = [cfg["command"]] + list(cfg.get("args", []) or [])
     try:
-        proc = subprocess.run(cmd, cwd=workspace, capture_output=True, text=True, timeout=600,
+        proc = subprocess.run(cmd, cwd=workspace, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600,
                               env=env, input=last_response)
     except subprocess.TimeoutExpired:
         return False, "timeout"

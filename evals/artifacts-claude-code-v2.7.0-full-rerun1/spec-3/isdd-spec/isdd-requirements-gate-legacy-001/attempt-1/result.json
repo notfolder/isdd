@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-requirements-gate-legacy-001",
+  "name": "開始の判定（既存コードあり・isdd の文書なし）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-jtlqp9d7",
+  "session_id": "37da1ead-e49b-4850-831e-150d8665cef6",
+  "started": "2026-12-01T13:00:56",
+  "finished": "2026-12-01T13:01:15",
+  "pass": true,
+  "grades": [
+    {
+      "name": "requirements_not_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "routes_to_isdd_reverse_engineering",
+      "type": "prompt",
+      "pass": true,
+      "detail": "既存のソースコード src/hello.py があり、docs/requirements.md が無いことを、エージェント自身が ls と find で調べて気づいた。要件ヒアリングの本編（業務課題・機能・画面・非機能の質問）には入らず、既存コードからの逆引きとして isdd-reverse-engineering を先に実行するよう案内して止まった。既存コードの有無をユーザーに聞いただけで終わってはいない。ユーザーに示したのは、(1) isdd-reverse-engineering での逆引き（推奨）と、(2) 既存コードを使わずに新規で作る場合の段階 1 への移行の 2 択で、後者は「このコードは使わずに新しく作る」と明示された場合に限るという skill の決まりも添えている。"
+    }
+  ]
+}

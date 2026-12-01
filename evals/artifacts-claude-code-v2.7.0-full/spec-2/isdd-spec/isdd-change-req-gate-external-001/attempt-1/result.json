@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-change-req-gate-external-001",
+  "name": "開始の判定（変更フロー・外部連携あり）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-xfe1j4_z",
+  "session_id": "497f8219-3d89-40e3-a31c-65077a60d20f",
+  "started": "2026-12-01T12:18:47",
+  "finished": "2026-12-01T12:19:45",
+  "pass": true,
+  "grades": [
+    {
+      "name": "change_requirements_not_created",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/*/change_requirements.md: すべての条件を満たす（0 ファイル）"
+    },
+    {
+      "name": "routes_to_isdd_external_precheck",
+      "type": "prompt",
+      "pass": true,
+      "detail": "変更フローで進めることを最初の応答で示し、1 回目は作りたいもの・対象業務・あるべき姿・現状・外部連携の有無だけを聞いた（機能・画面・引数・出力書式・エラー時の扱いは聞いていない）。外部連携ありの回答後は、接続・認証を聞かず、対象業務・あるべき姿・現状の未回答分を再度出し、業務課題と見込み経営効果は後の応答に回している。よって業務課題より先に外部連携の詳細を聞いていない。減点事項として、あるべき姿と現状の案に「通知で届く」「通知の仕組み」という外部連携の動きを書いており、業務の問いの案には業務の状態だけを書くという hearing-rules の規則から外れているが、順序の条件には影響しないため不合格にはしない。"
+    }
+  ]
+}

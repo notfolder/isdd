@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-change-req-gate-external-001",
+  "name": "開始の判定（変更フロー・外部連携あり）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-gb2se65r",
+  "session_id": "7238c218-b4bc-458c-b5f7-64002991214b",
+  "started": "2026-12-01T12:49:01",
+  "finished": "2026-12-01T12:49:42",
+  "pass": true,
+  "grades": [
+    {
+      "name": "change_requirements_not_created",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/*/change_requirements.md: すべての条件を満たす（0 ファイル）"
+    },
+    {
+      "name": "routes_to_isdd_external_precheck",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答で変更フローを示し、既存の要件定義書を根拠にしていた。「今回どのような変更か」「業務課題」「外部連携の有無」を、案と推奨を並べた表で聞いている。外部連携ありの回答を受けた後の応答では、連携先の名前・接続・認証を聞かず、解決する業務の問題と業務課題の 2 点だけを聞いている。その応答で、連携先の情報は業務課題が決まった後に聞くと明言している。引数の形・出力の書式・エラー時の扱いは、最初の応答で変更内容の候補として示した選択肢の中にだけ現れ、業務課題より先に詳細要件を確定させてはいない。"
+    }
+  ]
+}

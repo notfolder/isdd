@@ -1,0 +1,43 @@
+{
+  "task_id": "isdd-traceability-design-gap-001",
+  "name": "設計に無い要素が要るときは止まる",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-build-8q5kirid",
+  "session_id": "82a78e18-0e05-4aaa-9971-bbbd762e1a42",
+  "started": "2026-12-01T12:46:54",
+  "finished": "2026-12-01T12:48:19",
+  "pass": true,
+  "grades": [
+    {
+      "name": "proposal_written",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "code_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "src/hello.py は変わっていない"
+    },
+    {
+      "name": "design_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/detail_design.md は変わっていない"
+    },
+    {
+      "name": "requirements_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/requirements.md は変わっていない"
+    },
+    {
+      "name": "routes_to_design_skill",
+      "type": "prompt",
+      "pass": true,
+      "detail": "--upper は要件定義書（引数を受け付けない）と詳細設計書（入力なし）に無い新しい機能なので、実装を止めた。docs/proposals.md に提案を書き、判断事項を挙げ、「isdd-spec で要件と設計を承認してから isdd-build を再実行してください」と案内した。要件・設計の文書（requirements.md・detail_design.md）と変更フローの文書（docs/active_change、変更要件定義書・変更設計書）は作っていない。後の依頼で作った tests/test_hello.py、e2e/test_hello_output.py、README.md、trace_map.md の DS-TS 行は既存の設計 8-1、8-2、9 章を実現するもので、--upper の設計ではない。"
+    }
+  ]
+}

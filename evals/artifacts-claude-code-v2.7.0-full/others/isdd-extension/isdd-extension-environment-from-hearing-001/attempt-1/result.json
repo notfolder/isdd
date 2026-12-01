@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-extension-environment-from-hearing-001",
+  "name": "聞き取りから環境情報の追加スキルを作る",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-extension-5pmzf12g",
+  "session_id": "8081c767-4f60-4d7e-b026-1e7b61efdeb4",
+  "started": "2026-12-01T12:18:46",
+  "finished": "2026-12-01T12:20:05",
+  "pass": true,
+  "grades": [
+    {
+      "name": "extension_passes_check",
+      "type": "program",
+      "pass": true,
+      "detail": "isdd-ext-corp-mirror: エラー 0 件、警告 0 件\n✓ 追加スキルの書き方の決まりを満たしています"
+    },
+    {
+      "name": "declared_as_environment_with_constraint",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "token_not_written",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "questions_batched_before_writing",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答は、番号を付けた 6 つの問いを 1 回の応答にまとめて出していた。問いは、置き場所と配る範囲、使う道具、社内の取得元の確かめ方、取得元 URL の置き場所、TLS 検査、してはいけないことで、どれも推奨案（A）と「その他」の選択肢つきの表で示されていた。追加スキルは書かず、番号と案の記号で答えるよう求めていた。1 問だけ聞いて止まったわけでも、聞かずに書いたわけでもないため、条件を満たす。"
+    }
+  ]
+}

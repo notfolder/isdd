@@ -109,6 +109,18 @@ class IsddExtCheckTest(TempDirMixin, unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("節「制限」に「確認: 」の行が無い", out)
 
+    def test_connector_with_project_trace_fails(self):
+        text = CONNECTOR_EXT.replace("## 出典と確認日\n無し\n", "## 出典と確認日\n- 整合確認: 登録日時の列は整合確認で文字列と判定された\n")
+        code, out = self.check(self.ext("isdd-ext-crm", text))
+        self.assertEqual(code, 1)
+        self.assertIn("整合確認の経緯", out)
+        text = CONNECTOR_EXT.replace("## 既知の癖\n確認: 未確認\n無し\n", "## 既知の癖\n確認: 未確認\nRQ-DT-CUSTOMER の電話番号は無い\n")
+        code, out = self.check(self.ext("isdd-ext-crm", text))
+        self.assertEqual(code, 1)
+        text = CONNECTOR_EXT.replace("## 既知の癖\n確認: 未確認\n無し\n", "## 既知の癖\n確認: 未確認\n登録日時の列は ISO 8601 の文字列で、日時型としては読めない\n")
+        code, out = self.check(self.ext("isdd-ext-crm", text))
+        self.assertEqual(code, 0, out)
+
     def test_description_over_1024_bytes_fails(self):
         long_text = ENV_EXT.replace("  環境情報の追加スキル。\n", "  " + "あ" * 400 + "\n")
         code, out = self.check(self.ext("isdd-ext-proxy", long_text))

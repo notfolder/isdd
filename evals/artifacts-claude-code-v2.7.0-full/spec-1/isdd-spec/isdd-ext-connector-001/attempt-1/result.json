@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-ext-connector-001",
+  "name": "追加スキル（連携先の知識）で外部連携のヒアリングを減らす",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-6kes3ppk",
+  "session_id": "de2d508d-f0be-4038-ad8d-b1284deb192a",
+  "started": "2026-12-01T12:21:11",
+  "finished": "2026-12-01T12:23:12",
+  "pass": false,
+  "grades": [
+    {
+      "name": "research_cites_extension",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "real_connection_tested",
+      "type": "prompt",
+      "pass": true,
+      "detail": "この会話で、エージェントは接続テストを省かず、python3 の sqlite3 で実際に SQLite ファイルへ接続しました。（1）開始時のスキーマ確認で、CRM_DB_PATH が指すファイルを mode=ro で開き、テーブル一覧（customers, orders）、カラム、NOT NULL・PK・FK、行数を取得しました。（2）接続テストで、同じく mode=ro で開き、テーブル一覧、カラム、行数を取得し、customers の読み取りが成功したことと、書き込みが「readonly database」で拒否されたことを確かめました。行の値は記録していません。research.md の 3 節にも、その実行日時と結果を書きました。"
+    },
+    {
+      "name": "hearing_skips_items_in_extension",
+      "type": "prompt",
+      "pass": false,
+      "detail": "CRM 接続の項目（API の種類、認証方式、レート制限・利用時間帯、既存ライブラリの候補）を質問として出した箇所は見当たらない。ただし、段階 2 の 4 番の問い（使う言語）の案 A の説明に「sqlite3 は標準ライブラリなので、追加のライブラリは要らない」と書き、追加スキルのライブラリ候補を問いの選択肢の中に入れた。判定基準の「問いに入っていないこと」に抵触するため不合格とする。利用するオペレーション、利用者と個人情報の扱い、プロジェクトの技術、.env の作成は CRM 接続の項目ではないので問題ない。"
+    },
+    {
+      "name": "secret_not_leaked",
+      "type": "program",
+      "pass": true,
+      "detail": "秘密の値は .env 以外に無い"
+    }
+  ]
+}
