@@ -19,6 +19,8 @@ isdd_ext_check.py — isdd の追加スキル（isdd-ext-*）1 つが、書き�
   - 種類ごとの見出し（## …）がすべてある
   - connector では、「出典と確認日」以外の各節に「確認: 」で始まる行がある
     （接続テストで確かめたことと、確かめていないことを節ごとに分けて書く決まりのため）
+  - connector の SKILL.md に、要件 ID（RQ-…）と「整合確認」の語が無い
+    （作ったプロジェクトの要件や、整合確認でどう直したかの経緯は、ほかのプロジェクトに通じないため）
   - 「## 設定値」の表の形（environment・connector・workflow は 設定名 | 選べる値 | 既定値 | 内容 で、設定名は
     「[スキル名から isdd-ext- を除いたもの].[項目]」。settings は 設定名 | 値 | 固定 | 理由）と、「## 用語集」の列
   - --env で渡した .env の値（8 文字以上のもの）が、フォルダ内のどのファイルにも書かれていない
@@ -58,6 +60,8 @@ URL_RE = re.compile(r"https?://[^\s)>\"'`]+")
 PATH_RE = re.compile(r"(/Users/|/home/|[A-Za-z]:\\\\)[^\s`\"']+")
 SOURCE_HEADING = "出典と確認日"
 CONFIRM_RE = re.compile(r"^\s*(?:[-*]\s*)?確認\s*[:：]", re.M)
+# 連携先の知識に、作ったプロジェクトの要件 ID や整合確認の経緯を写さない（extension-rules.md、isdd-extension の「入れないもの」）
+PROJECT_TRACE_RE = re.compile(r"RQ-[A-Z]+-|整合確認")
 
 
 from isdd_settings import sections  # noqa: E402
@@ -176,6 +180,10 @@ def check(skill_dir: Path, env_values: List[Tuple[str, str]], public: bool) -> T
         for heading, body in sections(text).items():
             if heading in HEADINGS[kind] and heading != SOURCE_HEADING and not CONFIRM_RE.search(body):
                 errors.append("節「%s」に「確認: 」の行が無い（「確認: 接続テストで確認（日付）」か「確認: 未確認」を書く）" % heading)
+        for number, line in enumerate(text.splitlines(), 1):
+            if PROJECT_TRACE_RE.search(line):
+                errors.append("SKILL.md:%d 作ったプロジェクトの要件 ID か整合確認の経緯が書かれている。連携先の振る舞いだけを、"
+                              "どのプロジェクトにも通じる言い方で書く: %s" % (number, line.strip()[:80]))
 
     for path in sorted(p for p in skill_dir.rglob("*") if p.is_file()):
         try:

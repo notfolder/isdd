@@ -124,6 +124,7 @@
 | 手順を持つ追加スキルの設定名は `[スキル名から isdd-ext- を除いたもの].[項目]`。既定値は `` `値` ``・`なし（必須）`・`なし（任意）` のどれか | isdd_ext_check | `test_setting_name_must_have_skill_prefix`、`test_setting_default_must_use_fixed_words` |
 | `settings` の固定は「はい」か「いいえ」。`parent` は自分を指さない | isdd_ext_check | `test_settings_fixed_column_and_self_parent` |
 | 例示用のドメイン（`example.com` など）の URL は組織に固有の値とみなさない | isdd_ext_check | `test_example_domain_url_is_not_org_specific` |
+| 連携先の知識（`connector`）には、作ったプロジェクトの要件 ID（`RQ-…`）や整合確認の経緯を写さない（isdd-extension「入れないもの」） | isdd_ext_check | `test_connector_with_project_trace_fails` |
 | 種類ごとの見出しが 1 つでも無ければエラー | isdd_ext_check | `test_missing_heading_fails` |
 | `connector` では、「出典と確認日」以外の各節に「確認: 」の行が要る（確かめたことと未確認を節ごとに分ける） | isdd_ext_check | `test_connector_section_without_confirmation_line_fails` |
 | フォルダ名は `isdd-ext-` で始め、`name` と同じにする | isdd_ext_check | `test_name_and_prefix_rules` |
