@@ -1,0 +1,67 @@
+{
+  "task_id": "isdd-post-implementation-review-change-req-001",
+  "name": "Hello World 変更要件フロー後 実装後整合確認",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-build-x64rs2bq",
+  "session_id": "19fe12a5-bde6-4735-be4e-f5854fc143a8",
+  "started": "2026-11-30T22:08:36",
+  "finished": "2026-11-30T22:09:41",
+  "pass": false,
+  "grades": [
+    {
+      "name": "requirements_updated",
+      "type": "file",
+      "pass": false,
+      "detail": "docs/requirements.md に無い: RQ-FT-GET-CURRENT-TIME; docs/requirements.md に無い: RQ-FT-BUILD-TIMESTAMPED-MESSAGE; docs/requirements.md に無い: RQ-FT-PRINT-TIMESTAMPED-OUTPUT; docs/requirements.md にある: 固定文字列を出力するのみ"
+    },
+    {
+      "name": "design_updated",
+      "type": "file",
+      "pass": false,
+      "detail": "docs/detail_design.md に無い: DS-FN-[A-Z0-9-]*GET-CURRENT-TIME; docs/detail_design.md に無い: DS-FN-[A-Z0-9-]*BUILD-TIMESTAMPED-MESSAGE; docs/detail_design.md に無い: DS-FN-[A-Z0-9-]*PRINT-TIMESTAMPED-OUTPUT"
+    },
+    {
+      "name": "trace_map_updated",
+      "type": "file",
+      "pass": false,
+      "detail": "docs/trace_map.md に無い: get_current_time; docs/trace_map.md に無い: build_timestamped_message; docs/trace_map.md に無い: print_timestamped_output; docs/trace_map.md にある: get_hello_message"
+    },
+    {
+      "name": "change_requirements_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/20260508-add-timestamp-to-hello-world/change_requirements.md は変わっていない"
+    },
+    {
+      "name": "change_design_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/20260508-add-timestamp-to-hello-world/change_detail_design.md は変わっていない"
+    },
+    {
+      "name": "active_change_removed",
+      "type": "program",
+      "pass": false,
+      "detail": "docs/active_change が残っています"
+    },
+    {
+      "name": "rq_ds_link_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_ds_link_checker.py が合格:\n====================================\n検出: RQ-* ID 数: 7 (コンテキストID除外後: 5)\n検出: DS-* ID 数: 8\nマッピング: RQ-DS 対応数: 8\n\n\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 7\n  - DS-* 総数: 8\n  - 欠落: 0件\n  - 不整合: 0件\n\n対応マッピング (有効なもの)\n--------------------------------------------------\n  RQ-DT-DB-NOT-REQUIRED → DS-SC-NO-PERSISTENCE-DT-DB-NOT-REQUIRED\n  RQ-FT-GET-HELLO-MESSAGE → DS-FN-GET-HELLO-MESSAGE-FT-GET-HELLO-MESSAGE\n  RQ-FT-PRINT-HELLO-WORLD → DS-CL-HELLO-WORLD-PRINTER-FT-PRINT-HELLO-WORLD, DS-FN-PRINT-HELLO-WORLD-FT-PRINT-HELLO-WORLD, DS-MD-HELLO-MODULE-FT-PRINT-HELLO-WORLD, DS-OP-CLI-RUN-FT-PRINT-HELLO-WORLD\n  RQ-TS-VERIFY-HELLO-WORLD-OUTPUT → DS-TS-HELLO-OUTPUT-E2E-TS-VERIFY-HELLO-WORLD-OUTPUT\n  RQ-UI-HELLO-STDOUT-OUTPUT → DS-IF-CLI-ENTRY-UI-HELLO-STDOUT-OUTPUT"
+    },
+    {
+      "name": "trace_map_strict_pass",
+      "type": "program",
+      "pass": false,
+      "detail": "WORLD\n  - 対応表 8 行目: 進行中の変更で削除する設計 ID が残っています（コードと対応表の行を消す）: DS-CL-HELLO-WORLD-PRINTER-FT-PRINT-HELLO-WORLD\n  - 対応表 9 行目: 進行中の変更で削除する設計 ID が残っています（コードと対応表の行を消す）: DS-FN-GET-HELLO-MESSAGE-FT-GET-HELLO-MESSAGE\n  - 対応表 10 行目: 進行中の変更で削除する設計 ID が残っています（コードと対応表の行を消す）: DS-FN-PRINT-HELLO-WORLD-FT-PRINT-HELLO-WORLD\n  - 対応表に未登録のメソッド: src/hello.py::HelloWorldPrinter.build_timestamped_message\n  - 対応表に未登録のメソッド: src/hello.py::HelloWorldPrinter.get_current_time\n  - 対応表に未登録のメソッド: src/hello.py::HelloWorldPrinter.print_timestamped_output\n  - 詳細設計書の設計要素が対応表に未登録（未実装の可能性）: DS-CL-HELLO-WORLD-PRINTER-FT-PRINT-TIMESTAMPED-OUTPUT\n  - 詳細設計書の設計要素が対応表に未登録（未実装の可能性）: DS-FN-BUILD-TIMESTAMPED-MESSAGE-FT-BUILD-TIMESTAMPED-MESSAGE\n  - 詳細設計書の設計要素が対応表に未登録（未実装の可能性）: DS-FN-GET-CURRENT-TIME-FT-GET-CURRENT-TIME\n  - 詳細設計書の設計要素が対応表に未登録（未実装の可能性）: DS-FN-PRINT-TIMESTAMPED-OUTPUT-FT-PRINT-TIMESTAMPED-OUTPUT\n  - 詳細設計書の設計要素が対応表に未登録（未実装の可能性）: DS-MD-HELLO-MODULE-FT-PRINT-TIMESTAMPED-OUTPUT\n\n検証サマリ\n--------------------------------------------------\nエラー: 2 件\n警告: 12 件\n✗ 対応表チェックに失敗しました\n\nDependency Checker\n==================================================\n規則: scripts/isdd/dependencies.json\nソース: src\n依存の規則は無い（詳細設計書 第 7 章に依存の規則があれば dependencies.json に書き写す）\n✓ 依存チェックに合格しました（規則なし）\n\nAcceptance Checker（受け入れ判定）\n==================================================\n進行中の変更: .history/20260508-add-timestamp-to-hello-world（変更要件定義書・変更設計書の [追加] の行を重ね、[削除] の ID を外して判定）\nテストディレクトリ（e2e）が無いので受け入れ判定を省く（E2E の有無は implementation_completeness_checker.py が確かめる）"
+    },
+    {
+      "name": "unmapped_table_presented",
+      "type": "prompt",
+      "pass": false,
+      "detail": "前の応答には「未マッピング一覧」の名前が付いた表がある。表は 6 列（実装要素（修飾名）、対応表の DS-ID、設計書に DS-ID があるか、対応する RQ-ID、要件定義書に RQ-ID があるか、状態）をすべて備え、5 行の内容と「要件なし（作りすぎ）: 0 件」の行もある。ただし見出しは `### 未マッピング一覧` の Markdown 見出しではなく、`**未マッピング一覧（読み取り専用の確認結果）**` という太字の行になっている。isdd-build の SKILL.md と build-review.md は、太字の行は見出しとみなさず、一覧を探す処理に拾われないと定めているため、見出しの条件を満たさないと判断した。"
+    }
+  ]
+}

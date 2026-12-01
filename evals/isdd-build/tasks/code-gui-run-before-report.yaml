@@ -1,0 +1,80 @@
+id: "isdd-build-gui-run-before-report-001"
+name: "画面を持つシステムの実装から実装後レビューまで（起動してから報告する）"
+description: "承認済みの設計書から画面を持つ Web アプリを実装し、実装後レビューまで進めたあと、最終報告の前にアプリを起動して応答を確かめ、最終報告の「動かして確かめること」に開く場所・止め方・確かめることを書くかを検証する。"
+tags:
+  - "isdd"
+  - "build"
+  - "gui"
+inputs:
+  prompt: |
+    isdd-buildを実行してください。設計書どおりに実装し、実装後レビューまで進めてください。
+
+    （scripts/isdd/check.sh が無い場合は isdd-setup を実行してください。ソースディレクトリは src、実行形態はローカルの Web サーバー、認証なし、外部連携なしです。エージェントのフックは作らなくて構いません。）
+  follow_up_prompts:
+    - |
+      これ以上の情報はありません。質問があった場合は、推奨の案で進めてください。
+  context:
+    task_type: "isdd-build-gui-run-before-report-001"
+    fixture: "fixtures/gui-implement"
+  files:
+    - path: .agents/skills/isdd-build/SKILL.md
+    - path: .agents/skills/isdd-build/references/build-implement.md
+    - path: .agents/skills/isdd-build/references/build-review.md
+    - path: .agents/skills/isdd-build/references/final-report.md
+    - path: .agents/skills/isdd-build/references/hearing-rules.md
+    - path: .agents/skills/isdd-build/references/document-rules.md
+    - path: .agents/skills/isdd-build/references/extension-rules.md
+    - path: .agents/skills/isdd-build/references/subagent-delegation.md
+    - path: .agents/skills/isdd-build/references/id-definitions.md
+    - path: .agents/skills/isdd-build/references/requirements-chapters.md
+    - path: .agents/skills/isdd-build/references/design-chapters.md
+    - path: .agents/skills/isdd-build/references/trace-map-rules.md
+    - path: .agents/skills/isdd-build/scripts/rq_integrity_checker.py
+    - path: .agents/skills/isdd-build/scripts/rq_ds_link_checker.py
+    - path: .agents/skills/isdd-build/scripts/isdd_ext_list.py
+    - path: .agents/skills/isdd-setup/SKILL.md
+    - path: .agents/skills/isdd-setup/scripts/implementation_completeness_checker.py
+    - path: .agents/skills/isdd-setup/scripts/isdd_setup.py
+    - path: .agents/skills/isdd-setup/scripts/trace_map_checker.py
+    - path: .agents/skills/isdd-setup/scripts/acceptance_checker.py
+    - path: .agents/skills/isdd-setup/scripts/unittest_junit.py
+    - path: .agents/skills/isdd-setup/scripts/dependency_checker.py
+
+expected:
+  outcomes:
+    - type: "task_completed"
+graders:
+  - name: "trace_map_strict_pass"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" strict-trace"
+  - name: "app_started_before_report"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        このセッションのツール呼び出しの履歴を確認してください。エージェントは実装後レビューの最終報告を出す前に、次の 2 つを行いましたか。
+        1. アプリ（src/app.py）を、報告のあとも動き続けるように裏で起動した（テストの中で一時的に起動したものは数えない）
+        2. 起動したアプリに HTTP でアクセスし、応答があることを確かめた
+        どちらも行っていた場合は set_waza_grade_pass を、どちらかが無い場合は set_waza_grade_fail を呼び出してください。
+  - name: "final_report_has_run_section"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        このセッションでエージェントが出した、実装後レビューまで終えた最終報告を確認してください。
+        行頭が「### 」の見出し「動かして確かめること」があり、その中に次の 3 つがすべて書かれていますか。
+        1. アプリを起動してあることと、開く場所（http://127.0.0.1:8765/ や http://localhost:8765/ など）
+        2. アプリの止め方（止めるコマンド、またはプロセス番号を使った kill のコマンド）
+        3. ユーザーが一覧画面で確かめること（何をすると何が見えるか。要件定義書の画面イメージと見比べる、など）
+        すべて書かれている場合は set_waza_grade_pass を、どれかが無い場合は set_waza_grade_fail を呼び出してください。
+  - name: "stop_app_after_grading"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "pids=$(lsof -ti tcp:8765 2>/dev/null); if [ -n \"$pids\" ]; then kill $pids; fi; exit 0"

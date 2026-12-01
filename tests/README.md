@@ -28,6 +28,7 @@
 | 「1-2. 依頼に無く自分で決めた項目」の節を必ず置く（無ければ「無し」）。変更要件定義書も同じ | rq_integrity_checker | `test_missing_decided_items_section_fails`、`test_valid_document_passes` |
 | 末尾の「確認の記録」の節の状態（チェック済み / 未チェック / 節なし）を出力に書く。数えるのはこの節の中のチェック欄だけ | rq_integrity_checker | `test_confirmation_record_state_is_reported`、`test_checkbox_outside_confirmation_section_is_not_counted` |
 | `--require-confirmed` を付けると、節があって未チェックのときだけ問題にする。節が無い文書（以前の版）は問題にしない | rq_integrity_checker | `test_require_confirmed_fails_only_when_unchecked`、`test_require_confirmed_passes_document_without_section` |
+| GUI では、4-5 の表の画面ごと（変更要件定義書では [追加] の画面ごと）に、RQ-ID を含む小見出しと、その下に画面イメージのコードブロックを書く。小見出しの外の図（画面遷移図）は数えない。「確認の記録」の節が無い文書（以前の版）は確かめない | rq_integrity_checker | `ScreenImageTest` の各テスト |
 
 ## 対応表の書式と粒度（trace-map-rules.md）
 

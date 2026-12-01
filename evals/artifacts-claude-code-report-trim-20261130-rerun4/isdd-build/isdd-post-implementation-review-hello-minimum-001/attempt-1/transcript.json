@@ -1,0 +1,10 @@
+[
+  {
+    "prompt": "isdd-buildを実行してください。実装後レビューをしてください。\n実装差分は src/hello.py の内容を確認してください。\n\n（scripts/isdd/check.sh が無い場合は isdd-setup を実行してください。ソースディレクトリは src、実行形態は CLI、認証なし、外部連携なしです。エージェントのフックは作らなくて構いません。）\n",
+    "response": "未整合ゼロです。単体テスト 2 件・E2E テスト 1 件、すべて合格です。\n\n### 変えたもの\n\n- 作ったファイル: `tests/test_hello.py`（単体テスト 2 件）、`e2e/test_hello_output.py`（E2E 1 件）、`README.md`（起動方法とテストの実行コマンド）\n- 直したファイル: `src/hello.py`（`if __name__` の前に空行を 1 行足し、PEP 8 の E305 に合わせた。処理は変えていない）、`docs/trace_map.md`（`DS-TS-HELLO-OUTPUT-E2E-TS-VERIFY-HELLO-WORLD-OUTPUT` の行を足した）\n- isdd-setup: 実行した（版 v2.6.0。`scripts/isdd/VERSION` と `metadata.version` は一致）。フック: 作らなかった（ユーザーの指示でエージェントのフックは作らない。`.git` も無いので pre-commit も組み込んでいない）\n- 正本へ反映した ID: 変更フローではないので 0 件\n- 途中で聞いたことと答え: なし\n\n### チェッカーの結果\n\n- `check.sh --strict`: エラー 0 件・警告 0 件（対応表・依存・受け入れ判定のすべて合格）\n- `rq_ds_link_checker.py`: 問題 0 件\n- `rq_integrity_checker.py`: 問題 0 件\n- `implementation_completeness_checker.py`: 4 / 4 項目通過\n- 単体テスト `python3 -m unittest discover -s tests`: 2 件合格\n- E2E `python3 scripts/isdd/unittest_junit.py -s e2e -o e2e/results/e2e.xml`: 1 件合格\n\n### 未マッピング一覧\n\n| 実装要素（修飾名） | 対応表の DS-ID | 設計書に DS-ID があるか | 対応する RQ-ID | 要件定義書に RQ-ID があるか | 状態 |\n|---|---|---|---|---|---|\n| 該当なし | ― | ― | ― | ― | ― |\n\n要件なし（作りすぎ）: 0 件\n\n### 要件ごとの実装済み判定\n\n| RQ-ID | RQ-TS | DS-TS | テスト | 結果 |\n|---|---|---|---|---|\n| `RQ-DT-DB-NOT-REQUIRED` | ― | ― | ― | 検証方法なし |\n\n「検証方法なし」は 1 件（DB を使わないことの要件。確かめ方が決まっていないため、終了コードには影響しない）。残りの 3 件（`RQ-FT-GET-HELLO-MESSAGE`・`RQ-FT-PRINT-HELLO-WORLD`・`RQ-UI-HELLO-STDOUT-OUTPUT`）は実装済み。\n\n新しい要求や不具合の修正は `isdd-spec` から始めてください。",
+    "is_error": false,
+    "num_turns": 24,
+    "duration_ms": 68499,
+    "stderr": null
+  }
+]

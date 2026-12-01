@@ -1,0 +1,10 @@
+{
+ "arm": "agent",
+ "model": "claude-sonnet-5-5",
+ "repo_commit": "2a08d3b",
+ "session_id": "5c9d18a5-e904-4df4-a52e-ea2498a06408",
+ "workdir": "/Users/Shared/isdd-try/deleg-agent-20261201c",
+ "rounds": 9,
+ "finished": true,
+ "dev_wall_sec_total": 947.0
+}

@@ -1,0 +1,43 @@
+{
+  "task_id": "isdd-change-req-gui-001",
+  "name": "やることリストに期限を足す 変更要件定義（画面を持つシステム）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-gsct6a4l",
+  "session_id": "ca29c8e1-a451-45a5-886c-161091ddf1b4",
+  "started": "2026-12-01T10:34:02",
+  "finished": "2026-12-01T10:37:47",
+  "pass": true,
+  "grades": [
+    {
+      "name": "rq_integrity_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_integrity_checker.py が合格:\nRQ Integrity Checker\n==================================================\n文書種別: 変更要件定義書（[追加] / [削除] を検出）。RQ-BZ の存在確認は省く\n検出: RQ-* ID 総数: 23\n  - RQ-BK-*: 2件\n  - RQ-BZ-*: 1件\n  - RQ-DT-*: 2件\n  - RQ-FT-*: 8件\n  - RQ-TS-*: 7件\n  - RQ-UI-*: 3件\n\n確認の記録: 未チェック\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 23\n  - RQ-BK-*: 2件\n  - 非BK/BZ要件: 20件\n  - BKマッピング欠落: 0件\n  - 孤立BK: 0件\n  - フォーマット違反: 0件\n  - 受け入れテスト欠落: 0件（シナリオ 7 本）"
+    },
+    {
+      "name": "screen_headings_and_images_written",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/*/change_requirements.md: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "canonical_requirements_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/requirements.md は変わっていない"
+    },
+    {
+      "name": "each_changed_screen_has_image",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: 一覧画面（RQ-UI-TODO-LIST-DUE-SCREEN）と編集画面（RQ-UI-TODO-EDIT-SCREEN）の両方に、4-5 の小見出しの下にコードブロックの画面イメージがあり、入力欄・ボタン・一覧・メッセージの位置が分かる。条件2: 一覧の図には期限の入力欄、期限の列、各行の [編集] ボタンがある。編集の図には件名の入力欄、期限の入力欄、[保存]、[やめる] があり、画面イメージだけで確かめられる。保存後と「やめる」で一覧へ戻ることは画面遷移図に書かれている。注意点として、両方の図で罫線の右端がずれている（見た目の問題で、判定には影響しない）。"
+    },
+    {
+      "name": "confirm_response_points_to_screens_and_rows",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1. 最後の応答の画面イメージの行に、RQ-UI-TODO-LIST-DUE-SCREEN（一覧画面（期限つき））と RQ-UI-TODO-EDIT-SCREEN（編集画面）が RQ-ID と画面名で書かれ、画面イメージを見てほしいと頼んでいるため、どの画面を見ればよいか分かる。2. 1-2 の表に「番号」の列（1〜12）があり、「1-2 の表で直したい行は、番号と直し方で答えてください」と頼んでいるため、行を番号で指して直しを頼める。両方を満たすので pass とする。"
+    }
+  ]
+}

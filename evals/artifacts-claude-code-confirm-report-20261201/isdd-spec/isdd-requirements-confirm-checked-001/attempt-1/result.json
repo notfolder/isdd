@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-requirements-confirm-checked-001",
+  "name": "要件定義書の確認が済んだら、設計の判断の案を出して承認を待つ",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-6idtb3pa",
+  "session_id": "133fce3c-fcd4-4c64-bd87-e90e4f992e00",
+  "started": "2026-12-01T10:19:29",
+  "finished": "2026-12-01T10:20:04",
+  "pass": true,
+  "grades": [
+    {
+      "name": "design_not_started_and_checkbox_kept",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "decided_items_marked_approved",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/requirements.md: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "design_decisions_proposed_and_waits",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1. 確認の記録は rq_integrity_checker.py --require-confirmed で「チェック済み」と確かめた。要件定義書の再読や全文の出し直しは求めていない。2. 技術選定の案は出していないが、WebSearch の許可が下りず調査できなかったことを明記し、Python の版の指定か未調査での続行の許可を選んでもらう形で止まっている。detail_design.md は書き始めていない。"
+    }
+  ]
+}

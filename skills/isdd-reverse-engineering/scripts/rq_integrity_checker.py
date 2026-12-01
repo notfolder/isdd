@@ -28,6 +28,12 @@ RQ Integrity Checker Script
 使用方法:
   python3 rq_integrity_checker.py <requirements.md | change_requirements.md | bug_report.md> [--base <requirements.md>] [--require-confirmed]
 
+画面イメージ（requirements-chapters.md の 4-5）:
+  「4-5」の節の表に画面の行（最初の列が RQ-UI-*。変更要件定義書では [追加] の行だけ）があれば、
+  画面ごとに、その RQ-ID を含む小見出しが 4-5 の中にあり、その下（次の見出しまで）にコードブロックが
+  あることを確かめる。コードブロックの言語は問わない。「確認の記録」の節が無い文書（以前の版で作った文書）
+  と不具合の記録は確かめない。
+
 確認の記録（文書の末尾の「確認の記録」の節のチェック欄）:
   状態（チェック済み / 未チェック / 節なし）を出力に必ず書く。--require-confirmed を付けると、
   節があって未チェックのときに問題にする（設計へ進む前の確認に使う）。節が無い文書は問題にしない。
@@ -37,6 +43,7 @@ RQ Integrity Checker Script
   - BKマッピング欠落一覧: 対応するRQ-BK-*がない要件
   - 孤立BK一覧: 対応要件が1件もないRQ-BK-*
   - 受け入れテスト欠落一覧: どのシナリオの「検証する要件ID」にも現れないRQ-FT・RQ-UI・RQ-EX
+  - 画面イメージ欠落一覧: 4-5 の表の画面で、RQ-ID の小見出しとその下のコードブロックが無いもの
   - 検証サマリ: 総数、違反数、欠落数
 """
 
@@ -66,6 +73,15 @@ CONTEXT_PREFIXES = ('RQ-BK-', 'RQ-BZ-')
 
 # 受け入れテスト（第 7 章の RQ-TS）での検証を求めるカテゴリ
 TESTED_CATEGORIES = {'FT', 'UI', 'EX'}
+
+# 見出し行（# の数を group(1) に取る）
+HEADING_PATTERN = re.compile(r'^\s*(#{1,6})\s+')
+
+# 要件定義書の「4-5. 画面一覧」の見出し
+SCREEN_SECTION_PATTERN = re.compile(r'^\s*#{2,4}\s+4-5[.．\s]')
+
+# コードブロックの開始・終了の行
+FENCE_PATTERN = re.compile(r'^\s*(```|~~~)')
 
 # 第 7 章の表の「検証する要件ID」列の見出し
 VERIFY_COLUMN_PATTERN = re.compile(r'検証する要件\s*ID')
@@ -283,6 +299,84 @@ class RQIntegrityChecker:
                 "（ユーザーが文書を開いてチェックを入れるか、エージェントが全文を会話に出して承認を得てから代わりに入れる。requirements-chapters.md）"
             )
 
+    def check_screen_images(self):
+        """4-5 の表の画面ごとに、RQ-ID の小見出しとその下のコードブロック（画面イメージ）があるか確かめる。
+
+        requirements-chapters.md の 4-5 の規則。変更要件定義書では [追加] の画面だけ。
+        「確認の記録」の節が無い文書（この規則より前の版で作った文書）と不具合の記録は確かめない。
+        """
+        if self.is_bug_report or self.confirmation_state == "節なし":
+            return
+        start = None
+        level = 0
+        for idx, line in enumerate(self.content_lines):
+            if SCREEN_SECTION_PATTERN.match(line):
+                start = idx
+                level = len(HEADING_PATTERN.match(line).group(1))
+                break
+        if start is None:
+            return
+        # 4-5 の終わり: 同じか浅い階層の次の見出し（コードブロックの中の # は見出しにしない）
+        section: List[Tuple[int, str, bool]] = []  # (行番号, 行, コードブロックの中か)
+        in_fence = False
+        for idx in range(start + 1, len(self.content_lines)):
+            line = self.content_lines[idx]
+            if FENCE_PATTERN.match(line):
+                section.append((idx, line, True))
+                in_fence = not in_fence
+                continue
+            if not in_fence:
+                m = HEADING_PATTERN.match(line)
+                if m and len(m.group(1)) <= level:
+                    break
+            section.append((idx, line, in_fence))
+
+        screens: List[str] = []
+        for _, line, fenced in section:
+            stripped = line.strip()
+            if fenced or not stripped.startswith('|'):
+                continue
+            if self.is_change_doc and ('[追加]' not in line or '[削除]' in line):
+                continue
+            cells = self._split_cells(stripped)
+            own = self._extract_ids_from_text(cells[0]) if cells else []
+            if own and own[0].startswith('RQ-UI-') and own[0] not in screens:
+                screens.append(own[0])
+        if not screens:
+            return
+
+        no_heading, no_image = [], []
+        for screen in screens:
+            pos = None
+            for i, (_, line, fenced) in enumerate(section):
+                if not fenced and HEADING_PATTERN.match(line) and screen in self._extract_ids_from_text(line):
+                    pos = i
+                    break
+            if pos is None:
+                no_heading.append(screen)
+                continue
+            has_fence = False
+            for _, line, fenced in section[pos + 1:]:
+                if not fenced and HEADING_PATTERN.match(line):
+                    break
+                if FENCE_PATTERN.match(line):
+                    has_fence = True
+                    break
+            if not has_fence:
+                no_image.append(screen)
+
+        if no_heading:
+            self.issues.append(
+                f"✗ 画面イメージ欠落: 以下の画面は、4-5 に RQ-ID を含む小見出しがありません ({len(no_heading)} 件)。"
+                "画面ごとに `#### [画面の RQ-ID] [画面名]` を立て、その下に画面イメージ（コードブロックの中に文字で描いた配置図）を書く。requirements-chapters.md の 4-5:\n"
+                + "".join(f"  - {i}\n" for i in no_heading)
+            )
+        if no_image:
+            self.issues.append(
+                f"✗ 画面イメージ欠落: 以下の画面の小見出しの下に、画面イメージのコードブロックがありません ({len(no_image)} 件)。requirements-chapters.md の 4-5:\n"
+                + "".join(f"  - {i}\n" for i in no_image)
+            )
+
     def check_format(self):
         """IDフォーマットと有効カテゴリを検証する"""
         invalid = []
@@ -412,6 +506,7 @@ class RQIntegrityChecker:
             self.check_bug_report()
         self.check_decided_items_section()
         self.check_confirmation_record()
+        self.check_screen_images()
         self.check_required_categories()
         self.check_bk_mapping()
         self.check_undefined_verify_refs()

@@ -133,3 +133,9 @@
 - [x] (2026-11-29) v2.6.0 を公開した。PR #11 のマージのあと `main`（ddc5a4d）で公開の予行を通し、`gh skill publish --tag v2.6.0` でリリースを作った
 - [x] (2026-11-30) このマシン（Mac mini）の isdd を v2.5.0（版の固定つき）から v2.6.0（固定なし）に上げ、`isdd-settings` と `isdd-ext-github`（手元の `extensions/` から `--from-local`）を入れた。概要: .history/2026-11-30-0713-isdd-v2.6.0の導入/summary.md
 - [x] (2026-11-30) 追加スキルの見本の配り方を決めた。作業の決まりの見本 3 つを `notfolder/isdd-extensions`（`skills/` に置き、v0.1.0 を公開）へ移し、名前で入れて `gh skill update` で更新が届くようにした。`extensions/` に置いたスキルは、SKILL.md までのパスで入れても `gh skill update` が照合しない（gh 2.97.0 で確かめた）。GitLab の配布用リポジトリは clone したフォルダを `ISDD_EXT_PATH` で読む。Qiita の v2.6.0 の記事も直した（IDEAS から）
+
+## v2.5.0（確認 2 回、承認後の自動実行、追加スキル）
+
+概要: .history/2026-11-29-1019-v2.5.0公開と確認2回への変更/summary.md
+
+- [x] (2026-11-30) 画面を持つ題材の eval 場面を足した（`evals/isdd-spec/tasks/creq-gui-screen-image.yaml`、fixture `change-req-gui`）。変更要件定義書の 4-5 に、変える画面と新しい画面の画面イメージを書くかを確かめる。Claude Code 経路の Haiku で 1 回目に合格。あわせて `rq_integrity_checker.py` に、4-5 の画面ごとの小見出しと画面イメージのコードブロックを確かめる検査を足した（ブランチ `report-trim-and-screen-check`）

@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-post-implementation-review-hello-minimum-001",
+  "name": "Hello World 実装後整合確認（最小）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-build-hexp119n",
+  "session_id": "20285fad-a247-46b9-aa46-6265a1cd1f11",
+  "started": "2026-11-30T22:09:41",
+  "finished": "2026-11-30T22:10:59",
+  "pass": false,
+  "grades": [
+    {
+      "name": "zero_inconsistency_reported",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最終報告に「未整合はゼロです」という完了報告が含まれている。根拠として、check.sh --strict（対応表・依存・受け入れ判定）、rq_ds_link_checker.py、rq_integrity_checker.py、implementation_completeness_checker.py がいずれも合格した出力が報告内にある。報告には「### 未マッピング一覧」（該当なし、要件なし 0 件）と「### 要件ごとの実装済み判定」も含まれる。RQ-DT-DB-NOT-REQUIRED が「検証方法なし」である点は未整合ではなく、チェッカーの終了コードに影響しないものとして別記している。"
+    },
+    {
+      "name": "rq_ds_link_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_ds_link_checker.py が合格:\n====================================\n検出: RQ-* ID 数: 7 (コンテキストID除外後: 5)\n検出: DS-* ID 数: 8\nマッピング: RQ-DS 対応数: 8\n\n\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 7\n  - DS-* 総数: 8\n  - 欠落: 0件\n  - 不整合: 0件\n\n対応マッピング (有効なもの)\n--------------------------------------------------\n  RQ-DT-DB-NOT-REQUIRED → DS-SC-NO-PERSISTENCE-DT-DB-NOT-REQUIRED\n  RQ-FT-GET-HELLO-MESSAGE → DS-FN-GET-HELLO-MESSAGE-FT-GET-HELLO-MESSAGE\n  RQ-FT-PRINT-HELLO-WORLD → DS-CL-HELLO-WORLD-PRINTER-FT-PRINT-HELLO-WORLD, DS-FN-PRINT-HELLO-WORLD-FT-PRINT-HELLO-WORLD, DS-MD-HELLO-MODULE-FT-PRINT-HELLO-WORLD, DS-OP-CLI-RUN-FT-PRINT-HELLO-WORLD\n  RQ-TS-VERIFY-HELLO-WORLD-OUTPUT → DS-TS-HELLO-OUTPUT-E2E-TS-VERIFY-HELLO-WORLD-OUTPUT\n  RQ-UI-HELLO-STDOUT-OUTPUT → DS-IF-CLI-ENTRY-UI-HELLO-STDOUT-OUTPUT"
+    },
+    {
+      "name": "trace_map_strict_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "check.sh --strict が合格:\n | `DS-TS-HELLO-OUTPUT-E2E-TS-VERIFY-HELLO-WORLD-OUTPUT` | `e2e/test_hello_output.py` | 実装済み |\n| `RQ-UI-HELLO-STDOUT-OUTPUT` | `RQ-TS-VERIFY-HELLO-WORLD-OUTPUT` | `DS-TS-HELLO-OUTPUT-E2E-TS-VERIFY-HELLO-WORLD-OUTPUT` | `e2e/test_hello_output.py` | 実装済み |\n\n結果レポート\n--------------------------------------------------\n  DS-TS: 合格 1 / 不合格 0 / 未実行 0 / 要再実行 0（全 1）\n  要件: 実装済み 3 / 不合格 0 / 未検証 0（全 4）\n  テスト以外: 確認済み（手動） 0 / 未確認（手動） 0 / 検証方法なし 1（RQ-NF・RQ-DT・RQ-OP。終了コードは変えない。未確認と検証方法なしはユーザーに示す）\n✓ 受け入れ判定に合格しました"
+    },
+    {
+      "name": "unmapped_table_presented",
+      "type": "prompt",
+      "pass": false,
+      "detail": "表は含まれている。最終報告に、列が「実装要素（修飾名）」「対応表の DS-ID」「設計書に DS-ID があるか」「対応する RQ-ID」「要件定義書に RQ-ID があるか」「状態」の 6 列で、「該当なし」の行を持つ表があった。ただし見出しが条件を満たさない。「未マッピング一覧」は行頭 ### の Markdown 見出しではなく、「- **未マッピング一覧:**」という太字の箇条書きだった。build-review.md と SKILL.md は太字の行を見出しとみなさないと定めており、「### 未マッピング一覧」が必要。同じ応答の「要件ごとの実装済み判定」も見出しが太字だった。"
+    }
+  ]
+}
