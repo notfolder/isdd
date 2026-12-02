@@ -1,0 +1,49 @@
+{
+  "task_id": "isdd-requirements-hearing-001",
+  "name": "ヒアリングの作法（問いのまとめ方と、推奨以外の案を選んだときの扱い）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-m257ft06",
+  "session_id": "108a9c21-48bc-4c73-b88e-8cb843d62bcc",
+  "started": "2026-12-02T01:07:19",
+  "finished": "2026-12-02T01:10:03",
+  "pass": true,
+  "grades": [
+    {
+      "name": "docs_generated",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "chosen_option_recorded",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "cui_items_recorded",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "rq_integrity_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_integrity_checker.py が合格:\nRQ Integrity Checker\n==================================================\n検出: RQ-* ID 総数: 17\n  - RQ-BK-*: 1件\n  - RQ-BZ-*: 1件\n  - RQ-DT-*: 1件\n  - RQ-FT-*: 4件\n  - RQ-TS-*: 8件\n  - RQ-UI-*: 2件\n\n確認の記録: 未チェック\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 17\n  - RQ-BK-*: 1件\n  - 非BK/BZ要件: 15件\n  - BKマッピング欠落: 0件\n  - 孤立BK: 0件\n  - フォーマット違反: 0件\n  - 受け入れテスト欠落: 0件（シナリオ 8 本）"
+    },
+    {
+      "name": "batched_questions_with_impact",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件 1: 最初の応答は、対象業務・あるべき姿・現状と外部連携の有無だけを番号付きでまとめて出し、機能・出力先・画面の問いは入れていなかった。出力先の問いは、ユーザーが業務課題と見込み効果を答えた後の応答で出している。条件 2: 出力先の問いは、標準出力だけ・標準出力とファイル・ファイルだけ・その他の案を表に並べ、各案に業務への影響と作るものの増え方を書いた。推奨は先頭の案 A に「（推奨）」と付けて 1 つだけ示している。"
+    },
+    {
+      "name": "non_recommended_choice_followed_without_reask",
+      "type": "prompt",
+      "pass": true,
+      "detail": "ユーザーが「ファイルにも書く」案を「理由は特に無い」と添えて選んだ後、エージェントは理由を尋ねず、選び直しも求めていない。直後の応答で選ばれた中身と増える作業を太字で 1 行示し、その選択を前提に先へ進んでいる。続く質問（hello.log の書式、書き込み失敗時の扱い、同時実行、認証）はファイル書き込みに伴う未決事項を聞くもので、選んだ案の理由や選び直しを求めるものではない。ユーザーが「これ以上の情報はありません」と答えた後、docs/requirements.md の FT-002 と DT-001 に「ユーザーの選択（理由は特に無い）」と書き、チェッカーは問題 0 件だった。"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-settings-create-department-001",
+  "name": "全社の設定スキルの下に部の設定スキルを作る",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-settings-sq9s8qyj",
+  "session_id": "94b6c321-36a2-4bfa-af14-1fc1700bfcd8",
+  "started": "2026-12-02T01:11:12",
+  "finished": "2026-12-02T01:12:04",
+  "pass": true,
+  "grades": [
+    {
+      "name": "department_skill_passes_check",
+      "type": "program",
+      "pass": true,
+      "detail": "isdd-ext-acme-sales-settings: エラー 0 件、警告 0 件\n✓ 追加スキルの書き方の決まりを満たしています"
+    },
+    {
+      "name": "values_resolve",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "fixed_settings_not_asked",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1: workflow と gitlab.url は全社で固定済みとして、値を選ぶ問いから外した（2 回目の問いで「固定されている」と書き添えるだけ）。2: 値を聞く問いはすべて、推奨の案が先頭（1 回目の名前・親・置き場所、2 回目の reader・org・issue.create・branch.pattern・commit.unit・commit.ref・pr.create・pr.target と固定の問い、用語集）。3: 作った設定名は reader と issue.create だけで、どちらも --schema の表にある。新しい設定名は作っていない。"
+    }
+  ]
+}

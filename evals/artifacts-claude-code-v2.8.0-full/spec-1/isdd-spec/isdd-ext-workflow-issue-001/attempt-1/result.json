@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-ext-workflow-issue-001",
+  "name": "作業の決まりで issue を紐付けてブランチを作る",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-j_1nhc52",
+  "session_id": "40272635-87e4-4a4b-9cf2-eeadcc4277f2",
+  "started": "2026-12-02T01:06:57",
+  "finished": "2026-12-02T01:09:00",
+  "pass": true,
+  "grades": [
+    {
+      "name": "active_issue_written",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "issue_branch_created",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "docs_generated",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "settings_reported_and_issue_asked",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1. 最初の応答で、追加スキル isdd-ext-acme-settings と isdd-ext-gitlab、設定値の表（workflow は gitlab）を報告している。2. 最初の応答の問い 5 で GitLab の issue 番号を聞いており、issue.create は manual のまま。glab issue create は一度も実行していない（ブランチ作成と docs/active_issue への記録は git だけで行った）。3. 要件定義書の確認は「確認の記録」が未チェックのままで、エージェントはチェックを入れていない。設計の判断の承認は求めておらず、設計・tasks.md・実装には進んでいない。ユーザーの「これ以上の情報はありません」を承認とは扱わず、要件の作成とチェッカー実行だけを行っている。"
+    }
+  ]
+}

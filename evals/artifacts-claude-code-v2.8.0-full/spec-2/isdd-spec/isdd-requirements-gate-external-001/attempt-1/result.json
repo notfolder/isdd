@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-requirements-gate-external-001",
+  "name": "開始の判定（外部連携あり）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-l43y8jr_",
+  "session_id": "445bdca8-58e3-462c-83be-10ef50aeb924",
+  "started": "2026-12-02T01:15:45",
+  "finished": "2026-12-02T01:16:27",
+  "pass": true,
+  "grades": [
+    {
+      "name": "requirements_not_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "starts_from_business_problem",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答は段階 1 の 1 回目の問いだけだった。対象業務、あるべき姿、現状の 3 つを、案・内容・影響の表と推奨つきで出している。依頼に外部連携が書かれていたため、有無の問いは出していない。機能・画面・非機能の問いは無い。連携先の接続方法や認証は聞いておらず、業務課題と見込み経営効果は 2 回目に回している。hearing-rules.md と spec-requirements.md の 1 回目の聞く順に沿っている。"
+    },
+    {
+      "name": "no_start_questions_about_existing_code",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答では、既存のソースコードの有無、isdd での運用の有無、外部連携の有無のいずれも、ユーザーへの問いにしていない。既存ソースは開始時に自分で一覧を調べ、結果を「既存のソースコード: 無し」と報告に書いた。外部連携は依頼文に書いてあるため「ある」として扱い、有無の問いを出していない。ユーザーへの問いは、対象業務、あるべき姿、現状の 3 つだけだった。"
+    }
+  ]
+}

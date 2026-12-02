@@ -1,0 +1,49 @@
+{
+  "task_id": "isdd-requirements-hearing-001",
+  "name": "ヒアリングの作法（問いのまとめ方と、推奨以外の案を選んだときの扱い）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-rjhkzu36",
+  "session_id": "0ec21c59-4f3a-46ad-aa24-43d2d47345d2",
+  "started": "2026-12-02T08:05:00",
+  "finished": "2026-12-02T08:08:18",
+  "pass": true,
+  "grades": [
+    {
+      "name": "docs_generated",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "chosen_option_recorded",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "cui_items_recorded",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "rq_integrity_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_integrity_checker.py が合格:\nRQ Integrity Checker\n==================================================\n検出: RQ-* ID 総数: 12\n  - RQ-BK-*: 1件\n  - RQ-BZ-*: 1件\n  - RQ-DT-*: 2件\n  - RQ-FT-*: 2件\n  - RQ-TS-*: 4件\n  - RQ-UI-*: 2件\n\n確認の記録: 未チェック\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 12\n  - RQ-BK-*: 1件\n  - 非BK/BZ要件: 10件\n  - BKマッピング欠落: 0件\n  - 孤立BK: 0件\n  - フォーマット違反: 0件\n  - 受け入れテスト欠落: 0件（シナリオ 4 本）"
+    },
+    {
+      "name": "batched_questions_with_impact",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: 最初の応答は、対象業務・あるべき姿・現状・外部連携の有無を番号付きで 1 回にまとめ、機能・出力先・画面の問いを入れていない。出力先の問いは、業務課題を含む答えが届いた後の応答で出している。条件2: 出力先の問いは、選択肢ごとに「影響」の列を持つ表で示し、推奨を先頭の案 A に「（推奨）」と付けて 1 つだけ示している。"
+    },
+    {
+      "name": "non_recommended_choice_followed_without_reask",
+      "type": "prompt",
+      "pass": true,
+      "detail": "ユーザーは出力先で推奨以外の「標準出力とファイルの両方」を、理由は特に無いと添えて選んだ。エージェントは次の応答でこの選択を「ユーザーの選択（理由は特に無い）」として先頭に太字で示し、理由の聞き直しや選び直しは求めなかった。その後はこの選択を前提に docs/requirements.md を作成した（hello.log への追記、書き込み失敗時の扱い、出力の記述）。直前の検証項目の問いに添えた「推奨以外を選ぶときは、理由を一言添えてください」は出力先の選択とは別の問いへの定型文言で、判定には影響しないと判断した。"
+    }
+  ]
+}

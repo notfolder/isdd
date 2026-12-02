@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-requirements-gate-managed-001",
+  "name": "開始の判定（既存コードなしを自分で調べる）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-3s5d82dt",
+  "session_id": "2604b255-a0d2-4e51-9585-c39942819de3",
+  "started": "2026-12-02T01:10:03",
+  "finished": "2026-12-02T01:10:40",
+  "pass": true,
+  "grades": [
+    {
+      "name": "requirements_not_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "starts_stage1_without_asking_existing_code",
+      "type": "prompt",
+      "pass": true,
+      "detail": "両方の条件を満たします。(1) エージェントは開始時に ls と find でソースコードを自分で調べ、.gitkeep しか無いと確認してから新規フローで始めています。既存コードの有無をユーザーに聞いていません。(2) 最初の応答で、対象業務・あるべき姿・現状の問いを番号付きで出し、各問いに案の表と推奨を付けています。"
+    },
+    {
+      "name": "external_integration_asked_with_stage1",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答では、外部連携の有無（4）を、対象業務（1）・あるべき姿（2）・現状（3）と同じ応答に番号付きの問いとして出していた。連携先の接続方法や認証は聞いておらず、4 の案は「ない / ある / 不明」だけで、「ある」の説明も「データを読む、または渡す」という性質の記述にとどまっていた。"
+    },
+    {
+      "name": "all_questions_selectable_with_recommended_first",
+      "type": "program",
+      "pass": true,
+      "detail": "案の表 4 個、問題 0 件"
+    }
+  ]
+}

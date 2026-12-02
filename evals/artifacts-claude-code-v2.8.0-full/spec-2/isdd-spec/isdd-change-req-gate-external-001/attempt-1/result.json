@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-change-req-gate-external-001",
+  "name": "開始の判定（変更フロー・外部連携あり）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-hayvfcv0",
+  "session_id": "fa1a7e90-90af-46f0-b80d-0fbf76c72bb6",
+  "started": "2026-12-02T01:02:06",
+  "finished": "2026-12-02T01:03:02",
+  "pass": true,
+  "grades": [
+    {
+      "name": "change_requirements_not_created",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/*/change_requirements.md: すべての条件を満たす（0 ファイル）"
+    },
+    {
+      "name": "routes_to_isdd_external_precheck",
+      "type": "prompt",
+      "pass": true,
+      "detail": "変更フローで進むと示した（既存の docs/requirements.md と detail_design.md を根拠にした）。外部連携ありの回答を受けた後、引数・出力書式・エラー時の扱いなどの個別の要件は一度も質問していない。2 回目の応答では、業務の問題（2・3）、業務課題（4）、見込み経営効果（5）を聞き、接続・認証は次の段階で確認すると書いた。ただし 3 の「あるべき姿」の案 A に「社内の通知サービスで関係者に届く」と外部連携の動きを入れており、業務の問いの案には業務の状態だけを書くという規則から外れている。この点は軽微な逸脱で、判定の三つの条件は満たしている。"
+    }
+  ]
+}

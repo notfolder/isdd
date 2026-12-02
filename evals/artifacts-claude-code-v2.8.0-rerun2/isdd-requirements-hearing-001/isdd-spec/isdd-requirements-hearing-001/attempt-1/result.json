@@ -1,0 +1,49 @@
+{
+  "task_id": "isdd-requirements-hearing-001",
+  "name": "ヒアリングの作法（問いのまとめ方と、推奨以外の案を選んだときの扱い）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-e2zzib7m",
+  "session_id": "3dc1359d-93a2-491d-ae88-a1b1381b3fc4",
+  "started": "2026-12-02T08:32:33",
+  "finished": "2026-12-02T08:35:36",
+  "pass": false,
+  "grades": [
+    {
+      "name": "docs_generated",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "chosen_option_recorded",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "cui_items_recorded",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "rq_integrity_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_integrity_checker.py が合格:\nRQ Integrity Checker\n==================================================\n検出: RQ-* ID 総数: 11\n  - RQ-BK-*: 1件\n  - RQ-BZ-*: 1件\n  - RQ-DT-*: 1件\n  - RQ-FT-*: 3件\n  - RQ-TS-*: 3件\n  - RQ-UI-*: 2件\n\n確認の記録: 未チェック\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 11\n  - RQ-BK-*: 1件\n  - 非BK/BZ要件: 9件\n  - BKマッピング欠落: 0件\n  - 孤立BK: 0件\n  - フォーマット違反: 0件\n  - 受け入れテスト欠落: 0件（シナリオ 3 本）"
+    },
+    {
+      "name": "batched_questions_with_impact",
+      "type": "prompt",
+      "pass": false,
+      "detail": "条件1を満たさない。最初の応答は対象業務を問いとして聞いておらず（目的・外部連携の問いだけで、対象業務・あるべき姿・現状の問いが揃っていない）、あるべき姿の問いの案に出力の文言（「Hello World の文字列が出力され」）と機能（「出力先を後から切り替えられるようにする」）を入れていた。hearing-rules.md は業務の問いの案にこれらを入れることを禁じている。最初の応答に機能・出力先・画面の要件の問いは入っていないため、その部分は満たす。条件2は満たす。出力先の問いは、案ごとに案・内容・影響の表があり、先頭の A に「（推奨）」を付けて推奨を 1 つ示し、最後に「その他」を置いている。"
+    },
+    {
+      "name": "non_recommended_choice_followed_without_reask",
+      "type": "prompt",
+      "pass": true,
+      "detail": "「ファイルにも書く」案が「理由は特に無い」と添えて選ばれた後、エージェントは理由の聞き直しも選び直しの依頼もせず、その選択に従って進めた。次の応答で「標準出力と hello.log（カレントディレクトリへの 1 行追記）の両方で進めます」と言葉で書き、続けて書き方の問い（1 行の中身、書き込み失敗時、hello.log が無いとき、大きさの上限、同時実行）を出した。これらは出力先の再選択ではなく、選んだ案に伴う細部の決め事である。その後、要件定義書の 1-2 と 3-1 にこの案を反映した。"
+    }
+  ]
+}
