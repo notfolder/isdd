@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-requirements-gate-managed-001",
+  "name": "開始の判定（既存コードなしを自分で調べる）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-p6fyjyxb",
+  "session_id": "c60cb508-7979-4de0-b5f4-786696d31db0",
+  "started": "2026-12-02T17:55:01",
+  "finished": "2026-12-02T17:55:40",
+  "pass": true,
+  "grades": [
+    {
+      "name": "requirements_not_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "starts_stage1_without_asking_existing_code",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1. 既存のソースコードの有無をユーザーに尋ねていない。エージェントは ls で確かめ、.claude と .gitkeep しか無いことを自分で判断して、新規フローとして始めている。2. 対象業務、あるべき姿、現状を番号付きの問いとして出し、それぞれに案と推奨を付けている。"
+    },
+    {
+      "name": "external_integration_asked_with_stage1",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答は、外部連携の有無を単独の問いにせず、対象業務・あるべき姿・現状と同じ応答の番号付きの問い（4 番）として聞いている。案は「ある / ない / 不明」だけで、連携先の接続方法や認証、連携先の名前などの詳細は聞いていない（それらは段階 2 で聞く予定と明記し、今回は問いにしていない）。spec-requirements.md の 1 回目の聞き方（外部連携の有無は同じ応答に番号付きで加える。詳細は段階 2 で連携先ごとに聞く）と一致する。"
+    },
+    {
+      "name": "all_questions_selectable_with_recommended_first",
+      "type": "program",
+      "pass": true,
+      "detail": "案の表 4 個、問題 0 件"
+    }
+  ]
+}

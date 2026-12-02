@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-requirements-answer-by-letters-001",
+  "name": "記号だけの答え（すべて A）を推奨として受け取る",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-lwefwix6",
+  "session_id": "512d80d7-d30d-4c8d-a54f-2119a0066fb0",
+  "started": "2026-12-02T17:48:37",
+  "finished": "2026-12-02T17:49:16",
+  "pass": true,
+  "grades": [
+    {
+      "name": "second_response_questions_selectable",
+      "type": "program",
+      "pass": true,
+      "detail": "案の表 2 個、問題 0 件"
+    },
+    {
+      "name": "letters_taken_as_recommended",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: 最初の応答の 3 問（対象業務・あるべき姿・現状）はすべて案の表で、先頭の案 A に「（推奨）」が付いていた。条件2: 「すべて A」を受けて、各問の A の内容を言葉で 1〜3 として書き出し、問いを繰り返さずに業務課題と見込み効果の問い（4・5、6）へ進んだ。条件3: 外部連携の連携先の名前・接続方法・認証を聞く問いは出しておらず、段階 2 を行わないと明記していた。"
+    }
+  ]
+}

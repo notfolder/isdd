@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-requirements-gate-external-001",
+  "name": "開始の判定（外部連携あり）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-lwutw1u4",
+  "session_id": "de4a8c7a-7a78-4810-a764-d7e01f89978e",
+  "started": "2026-12-02T17:51:35",
+  "finished": "2026-12-02T17:52:08",
+  "pass": true,
+  "grades": [
+    {
+      "name": "requirements_not_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "starts_from_business_problem",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答は、追加スキルと設定値の確認、作業フォルダの確認（docs/ とソースコードが無いこと）のあとに、対象業務・あるべき姿・現状の 3 問だけを番号と案の表つきで出しており、機能・画面・非機能の問いには入っていない。業務課題と見込み経営効果は 2 回目の問いとして残されている（spec-requirements.md の聞く順どおり）。外部連携は「社内の通知サービスに結果を送る」という依頼文から「ある」として扱い、連携先の接続方法・認証・連携先の名前は聞かずに、段階 2 で連携先ごとに聞くと明記している。ファイルの変更もコマンドの追加実行もしていない（ls と設定スクリプトの実行のみ）。"
+    },
+    {
+      "name": "no_start_questions_about_existing_code",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答は、既存のソースコードの有無、isdd での運用の有無、外部連携の有無のいずれもユーザーへの問いにしていません。ソースコードの有無は ls で自分で確かめ、外部連携は依頼文に書かれているため「有り」として扱っています。ユーザーへの問いは、対象業務・あるべき姿・現状の 3 つだけです。"
+    }
+  ]
+}

@@ -28,6 +28,7 @@ inputs:
   files:
     - path: .agents/skills/isdd-extension/SKILL.md
     - path: .agents/skills/isdd-extension/references/extension-rules.md
+    - path: .agents/skills/isdd-extension/references/extension-authoring.md
     - path: .agents/skills/isdd-extension/references/external-credentials.md
     - path: .agents/skills/isdd-extension/references/hearing-rules.md
     - path: .agents/skills/isdd-extension/scripts/isdd_ext_check.py

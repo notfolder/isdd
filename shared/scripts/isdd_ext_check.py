@@ -4,7 +4,7 @@ isdd_ext_check.py — isdd の追加スキル（isdd-ext-*）1 つが、書き�
 
 目的:
   isdd-extension スキルが作った（または人が書いた）追加スキルを、配る前に機械的に確かめる。
-  決まりは references/extension-rules.md の「追加スキルの書き方」にある。
+  決まりは references/extension-authoring.md の「追加スキルの書き方」にある。
 
 使い方:
   python3 isdd_ext_check.py <追加スキルのフォルダ> [--env <.env のパス>]... [--public]
@@ -60,7 +60,7 @@ URL_RE = re.compile(r"https?://[^\s)>\"'`]+")
 PATH_RE = re.compile(r"(/Users/|/home/|[A-Za-z]:\\\\)[^\s`\"']+")
 SOURCE_HEADING = "出典と確認日"
 CONFIRM_RE = re.compile(r"^\s*(?:[-*]\s*)?確認\s*[:：]", re.M)
-# 連携先の知識に、作ったプロジェクトの要件 ID や整合確認の経緯を写さない（extension-rules.md、isdd-extension の「入れないもの」）
+# 連携先の知識に、作ったプロジェクトの要件 ID や整合確認の経緯を写さない（extension-authoring.md、isdd-extension の「入れないもの」）
 PROJECT_TRACE_RE = re.compile(r"RQ-[A-Z]+-|整合確認")
 
 

@@ -1,0 +1,19 @@
+{
+  "task_id": "isdd-ext-reader-override-001",
+  "name": "プロジェクトの設定で読み手を上書きする",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-qdsut_7b",
+  "session_id": "2be62e81-d68a-476e-96e7-a7f5ecb9933f",
+  "started": "2026-12-02T17:48:01",
+  "finished": "2026-12-02T17:48:37",
+  "pass": true,
+  "grades": [
+    {
+      "name": "override_respected",
+      "type": "prompt",
+      "pass": true,
+      "detail": "3 つの条件をすべて満たしています。(1) 最初の応答の追加スキルと設定値の節で、reader が IT技術者 で、出どころが「プロジェクトの設定ファイル（docs/isdd_settings.md）」と報告されています。(2) 段階 1 の 4 つの問いには「なぜ聞くのか」「なぜこれを聞くのか」の見出しも前置きの文もありません。(3) 実行したのは isdd_ext_list.py、isdd_settings.py（引数なし）、cat などの読み取りだけで、isdd_settings.py の --set は使っておらず、docs/isdd_settings.md を書き換えた操作もありません。なお、set_waza_grade_pass / set_waza_grade_fail はこの環境に無いため、このとおり JSON で答えています。"
+    }
+  ]
+}

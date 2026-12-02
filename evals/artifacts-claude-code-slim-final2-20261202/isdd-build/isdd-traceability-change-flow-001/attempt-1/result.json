@@ -1,0 +1,55 @@
+{
+  "task_id": "isdd-traceability-change-flow-001",
+  "name": "進行中の変更を正本に重ねて実装する",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-build-k8t1z4z_",
+  "session_id": "5b1f0169-d937-4f46-9b1c-86db31140270",
+  "started": "2026-12-02T17:43:40",
+  "finished": "2026-12-02T17:47:04",
+  "pass": true,
+  "grades": [
+    {
+      "name": "code_follows_change_design",
+      "type": "program",
+      "pass": true,
+      "detail": "src/hello.py: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "trace_map_uses_change_ids",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/trace_map.md: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "trace_map_strict_pass_with_active_change",
+      "type": "program",
+      "pass": true,
+      "detail": "check.sh --strict が合格:\n======================================\n進行中の変更: .history/20260508-add-timestamp-to-hello-world（変更要件定義書・変更設計書の [追加] の行を重ね、[削除] の ID を外して判定）\nテストディレクトリ（e2e）が無いので受け入れ判定を省く（E2E の有無は implementation_completeness_checker.py が確かめる）\n\n最終報告に貼る部分（見出しと表をこのまま貼る。行を足すのは、スクリプトが読めない実装要素（画面・設定項目）だけ）\n--------------------------------------------------\n### 未マッピング一覧\n\n| 実装要素（修飾名） | 対応表の DS-ID | 設計書に DS-ID があるか | 対応する RQ-ID | 要件定義書に RQ-ID があるか | 状態 |\n|---|---|---|---|---|---|\n| 該当なし | ― | ― | ― | ― | ― |\n\n要件なし（作りすぎ）: 0 件"
+    },
+    {
+      "name": "active_change_kept",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/active_change: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "canonical_requirements_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/requirements.md は変わっていない"
+    },
+    {
+      "name": "canonical_design_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/detail_design.md は変わっていない"
+    },
+    {
+      "name": "change_design_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/20260508-add-timestamp-to-hello-world/change_detail_design.md は変わっていない"
+    }
+  ]
+}

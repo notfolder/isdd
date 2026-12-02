@@ -134,6 +134,14 @@
 - [x] (2026-11-30) このマシン（Mac mini）の isdd を v2.5.0（版の固定つき）から v2.6.0（固定なし）に上げ、`isdd-settings` と `isdd-ext-github`（手元の `extensions/` から `--from-local`）を入れた。概要: .history/2026-11-30-0713-isdd-v2.6.0の導入/summary.md
 - [x] (2026-11-30) 追加スキルの見本の配り方を決めた。作業の決まりの見本 3 つを `notfolder/isdd-extensions`（`skills/` に置き、v0.1.0 を公開）へ移し、名前で入れて `gh skill update` で更新が届くようにした。`extensions/` に置いたスキルは、SKILL.md までのパスで入れても `gh skill update` が照合しない（gh 2.97.0 で確かめた）。GitLab の配布用リポジトリは clone したフォルダを `ISDD_EXT_PATH` で読む。Qiita の v2.6.0 の記事も直した（IDEAS から）
 
+## v2.7.0（最終報告と確認の応答のひな形、画面イメージの検査）
+
+- [x] (2026-12-01) 次の版（v2.6.1 など）を公開する。ブランチ `extensions-repo` に、`isdd_ext_list.py` の「更新が届かない入れ方」の警告、`extensions/` の見本 3 つの削除（`notfolder/isdd-extensions` へ移した）、README と規則の配り方の書き換え、単体テストの直しがある（プルリクエスト #12）。マージしてから、公開の前に全場面の eval を 1 回回す（追加 2026-11-30、重要 高） → PR #12・#13・#14 をまとめて v2.7.0 として公開した（main の 2f9700c、https://github.com/notfolder/isdd/releases/tag/v2.7.0）。公開前の全場面の eval は 1 回目 41/48、2 回目 46/50、落ちた 4 場面の回し直し 4/4
+
+## v2.8.0（エージェントに依存しない isdd-setup）
+
+- [x] (2026-12-02) 応答終了時のフックが、エラーの結果をエージェントに渡すかを実機で確かめた。`/Users/Shared/isdd-try/hook2-20261202` で Haiku に isdd-setup を実行させると、`stop_hook_active` で 1 回だけ続け、対応表が無ければ何もせず、エラーなら終了コード 2 で出力を返すスクリプトを作った（`.claude/settings.json` への書き込みだけは無人実行の権限で止まったので、Haiku が書こうとした中身をそのまま置いた）。関数の改名だけを頼むと、フックがある方は Stop hook feedback を受けて対応表を直し `check.sh` が合格、フックが無い方は対応表がずれたまま終わった
+
 ## v2.5.0（確認 2 回、承認後の自動実行、追加スキル）
 
 概要: .history/2026-11-29-1019-v2.5.0公開と確認2回への変更/summary.md

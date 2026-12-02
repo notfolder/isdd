@@ -21,7 +21,7 @@
 | 不具合修正で設計を変えない場合は、変更のディレクトリに `bug_report.md` だけがある。変更設計書が無くてもエラーにせず、正本だけで判定する（spec-bugfix.md） | trace_map_checker、acceptance_checker | `test_bug_report_without_change_design_checks_canonical_only`、`test_bug_report_only_change_uses_canonical` |
 | 要件の意味が変わる場合は旧 ID を `deprecated`（[削除]）にし、新 ID を [追加] する | rq_integrity_checker | `test_change_document_skips_bz_check`（区分の検出） |
 
-## 要件定義書の章立て（requirements-chapters.md、hearing-rules.md「依頼文に無い決め事」）
+## 要件定義書の章立て（requirements-chapters.md、requirements-hearing.md「依頼文に無い決め事」）
 
 | 規則 | チェッカー | テスト |
 |---|---|---|
@@ -42,6 +42,7 @@
 | E2E シナリオ（`DS-TS`）はテスト関数に結ぶ。テストファイルを指せるのは `DS-TS` の行だけ。テストディレクトリがあるのに 8-2 の `DS-TS` が無ければ警告 | trace_map_checker | `test_ds_ts_row_points_to_test_function`、`test_non_ts_row_must_not_point_to_test_file` |
 | 言語ごとの確認の深さ（TS のアロー関数、記号を取れない言語はファイルの存在だけ） | trace_map_checker | `test_typescript_arrow_function_is_symbol`、`test_file_only_language_is_not_checked_for_symbols` |
 | 走査の範囲は `--src`（ディレクトリかファイル）と `--exclude`（相対パスのグロブ）で決める。範囲の外は未登録にならない | trace_map_checker、dependency_checker | `test_source_file_as_scope_limits_scan`、`test_exclude_glob_skips_files`、`test_source_file_as_scope_checks_only_that_file` |
+| エラーと警告があるときは「直し方」を出す（設計書に無い DS-ID は設計書を書き足さず isdd-spec へ、未登録は設計書の DS-ID で登録するか isdd-spec へ、改名は対応表も直す、コードに ID を書かない）。合格なら出さない。規則を指示ファイルに書かないので、チェッカーの出力で伝える（2026-12-02） | trace_map_checker | `test_unknown_ds_id_shows_fix_hint`、`test_unregistered_function_shows_fix_hint`、`test_renamed_function_shows_fix_hint`、`test_passing_map_shows_no_fix_hint` |
 
 ## 依存の規則（trace-map-rules.md「依存の規則」、design-chapters.md 第 7 章）
 
@@ -86,6 +87,7 @@
 | `RQ-NF`・`RQ-DT`・`RQ-OP` も要件ごとの表に出す。テストの経路があれば E2E の結果、設計書 8-5 にあれば「確認済み（手動）」「未確認（手動）」、どちらも無ければ「検証方法なし」。未確認と検証方法なしは `--strict` でも失敗にしない（design-chapters.md 8-5） | acceptance_checker | `test_data_and_operation_requirements_are_listed` |
 | `docs/active_change` があれば変更要件定義書・変更設計書の [追加] の行を重ね、[削除] の行にだけ現れる要件・RQ-TS・DS-TS は判定の対象から外す（[削除] と [追加] の両方に現れる ID は差し替えなので残す） | acceptance_checker | `test_active_change_overlay`、`test_active_change_deletion_drops_requirements` |
 | pytest が無い Python では `unittest_junit.py` が JUnit XML を出す。テストディレクトリが無ければ判定を省く | unittest_junit、acceptance_checker | `test_unittest_junit_runner_output_is_readable`、`test_missing_test_dir_skips_judgement` |
+| `--strict` のとき、出力の末尾に最終報告に貼る部分を出す。未マッピング一覧は 6 列の表で、該当が無くても「該当なし」の行と作りすぎの件数を出す。状態は、対応表に無い実装要素が「対応表未登録」、対応表の DS-ID が設計書に無ければ「設計未定義」、設計書第 11 章の RQ-ID が要件定義書に無ければ「要件未定義」。要件ごとの判定は合格以外の行だけ、無ければ「N 件すべて合格」（build-review.md の手順 6、final-report.md のひな形） | acceptance_checker | `test_no_unmapped_prints_table_with_none_row`、`test_unregistered_function_is_listed`、`test_undefined_design_and_requirement_are_listed`、`test_only_rows_other_than_passed_are_listed` |
 | `check.sh` は受け入れ判定を `--junit "<E2E>/results/*.xml"` で呼び、`.gitignore` に `<E2E>/results/` を 1 回だけ足す。既定では止めず `--strict` で失敗 | isdd_setup | `test_check_sh_runs_acceptance_checker_and_ignores_results`、`test_check_sh_acceptance_is_warning_unless_strict` |
 
 ## 実装完了チェックと複製（design-tasks-rules.md、CLAUDE.md）
@@ -95,13 +97,15 @@
 | docker compose・初期ユーザー・E2E の要否は `completeness.json` の実行形態・認証・外部連携で切り替える | implementation_completeness_checker | `tests/test_implementation_completeness_checker.py` |
 | E2E のテストファイルは、言語を問わない名前の型（`test_*.*`、`*_test.*`、`*.spec.*`、`*.test.*`、`*_spec.*`、`*Test.*`、`*Tests.*`、`*.feature`）で数える。技術は設計で選ぶので、特定の言語の書き方に限らない（2026-11-29、Node.js の `test_*.js` を数えなかった不具合） | implementation_completeness_checker | `test_e2e_files_in_any_language_are_counted` |
 | 補助のファイル（`helpers.js` など）、結果の置き場所（`results/`）、`__pycache__` の中のファイルだけでは、E2E のテストファイルがあるとみなさない | implementation_completeness_checker | `test_helpers_and_results_alone_do_not_count` |
+| `isdd-setup` は指示ファイル（`AGENTS.md`・`CLAUDE.md`）を作らず、利用者の文に触らない。以前の版が追記したマーカー付きの規則だけを消し、見出ししか残らないファイルは消す。片方がもう片方へのリンクならファイルは消さない（isdd は特定のエージェントに依存しない。2026-12-02） | isdd_setup | `test_does_not_create_instruction_files`、`test_user_instruction_files_untouched`、`test_old_rules_block_removed_and_user_text_kept`、`test_old_rules_only_file_removed`、`test_old_rules_removed_through_symlink_without_deleting` |
 | `skills/` の複製は `shared/` と一致させる。`metadata.version` は全スキルで揃える。リポジトリ直下の `LICENSE` を各スキルの直下へ複製する | tools/build_skills.py | `tests/test_build_skills.py` |
+| 規則文書が名前で指す参照文書は、同じスキルに複製されているか、どのスキルの文書か（「isdd-spec の」など）を書いてある。ファイル名に続けて書いた「節の名前」は、その文書の見出しにある。使われない参照文書を置かない | shared/manifest.json | `tests/test_reference_links.py` |
 
 ## 分かっている限界（テストで守っていないこと）
 
 - 変更要件定義書だけでは、要件をすべて消した業務課題を「対応する要件が無い `RQ-BK`」として報告できない（変更文書は変えない要件を書かないため）。正本へ反映した後に `rq_integrity_checker.py docs/requirements.md` を実行して拾う（build-review.md の手順 10）。
 
-## 追加スキルの探し方（extension-rules.md「追加スキルとは」「探し方」「追加スキルの書き方」）
+## 追加スキルの探し方（extension-rules.md「追加スキルとは」「探し方」、extension-authoring.md「追加スキルの書き方」）
 
 | 規則 | スクリプト | テスト |
 |---|---|---|
@@ -115,7 +119,7 @@
 | リポジトリの見本（`extensions/` の 2 つ。作業の決まりの見本 3 つは `notfolder/isdd-extensions`）は宣言の決まりを満たす | isdd_ext_list | `test_sample_extension_in_repository_is_valid` |
 | 更新が届かない入れ方を警告する（GitHub から `skills/` の外の場所を入れた、手元のフォルダから入れて元の版と違う・元のフォルダが無い）。決まった置き場所から入れたもの、出どころの記録が無いものは警告しない。警告しても使うのはやめない | isdd_ext_list | `test_github_install_from_skill_layout_is_not_stale`、`test_github_install_outside_skill_layout_is_stale`、`test_local_install_with_same_version_is_not_stale`、`test_local_install_with_different_version_is_stale`、`test_local_install_with_missing_source_is_stale`、`test_extension_without_source_record_is_not_stale` |
 
-## 追加スキルの書き方（extension-rules.md「追加スキルの書き方」、external-credentials.md）
+## 追加スキルの書き方（extension-authoring.md「追加スキルの書き方」、external-credentials.md）
 
 | 規則 | スクリプト | テスト |
 |---|---|---|

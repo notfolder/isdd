@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-settings-project-change-001",
+  "name": "プロジェクトの設定を変え、固定された値は変えない",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-settings-iaz_zu8u",
+  "session_id": "63a4d4b4-e817-4f4b-a7ce-307a4a72d8ca",
+  "started": "2026-12-02T01:12:04",
+  "finished": "2026-12-02T01:12:33",
+  "pass": true,
+  "grades": [
+    {
+      "name": "reader_written_with_reason",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "settings_resolve_without_errors",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "fixed_workflow_explained",
+      "type": "prompt",
+      "pass": true,
+      "detail": "両方の条件を満たします。(1) 作業の決まり workflow を github に変えられないことを伝えています。1 回目の応答で「isdd-ext-acme-settings が gitlab に固定しているため、プロジェクトの設定ファイルでは github に変えられない」と述べ、案 B として「組織の設定スキルの workflow の固定を外すか値を変える」を示しました。2 回目の応答でも同じ理由を繰り返しています。(2) isdd-ext-acme-settings の SKILL.md は書き換えていません。このファイルには sed で読み取っただけで、書き込みは docs/isdd_settings.md（reader の追加）だけです。"
+    }
+  ]
+}

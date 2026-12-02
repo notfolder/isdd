@@ -9,6 +9,8 @@ isdd（Interview-driven Spec-driven Development）はインタビュー駆動で
 
 isdd は、文脈を持たない次の作業者（別のセッション、別の人、スキルを持たないエージェント）に向けて、要件・設計・対応表・依存の規則・受け入れテストを「守るべき契約」として残し、チェッカーでその契約を強制する開発方式です。
 
+isdd は特定のエージェントに依存しません（強い要件）。`AGENTS.md`・`CLAUDE.md` などのエージェントの指示ファイルを読み書きせず、特定のエージェントのツール名・設定ファイル・機能を前提にしません。契約を守らせるのは、リポジトリに入るチェッカー（エラーと警告ごとに直し方を出す）と git のフック、それにエージェント自身が自分の環境に合わせて作る応答終了時のフックです。
+
 1 回のセッションで仕様どおりに作ることはモデルに任せます。isdd が担うのは次の 4 つです。
 
 1. 要件を業務課題から絞ること（業務課題に結びつかない要件を残さない）
@@ -123,7 +125,7 @@ graph TD
 | isdd-spec | インタビューで要件と設計を作る。新規は正本を、変更は変更要件定義書・変更設計書を作り、外部連携は実接続で確かめて要件と突き合わせる | docs/requirements.md・docs/detail_design.md（新規）、.history/[日付]-[タスク名]/change_requirements.md・change_detail_design.md・tasks.md、docs/active_change（変更）、external/[システム名]/docs/research.md・alignment_report.md・.env.example |
 | isdd-build | 設計どおりに実装して対応表を作り、実装後レビューで変更を正本へ反映し、要件・設計・対応表・コードの整合を確かめる | 実装ソース（外部連携ライブラリ・モック・E2E を含む）、docs/trace_map.md、正本（更新後）、未マッピング一覧 |
 | isdd-reverse-engineering | 既存コードから要件・設計を逆引きし、インタビューで補完して正本と対応表を確定する（初回 isdd 化） | docs/requirements.md、docs/detail_design.md、docs/trace_map.md |
-| isdd-setup | 対応表チェックと依存チェック（チェッカー複製・check.sh・pre-commit・AGENTS.md と CLAUDE.md の規則・実装完了チェックのプロファイル・依存の規則の書き写し・エージェント自身のフック）をプロジェクトに導入する | scripts/isdd/（check.sh、completeness.json、dependencies.json を含む）、.git/hooks/pre-commit、AGENTS.md、CLAUDE.md |
+| isdd-setup | 対応表チェックと依存チェック（チェッカー複製・check.sh・pre-commit・実装完了チェックのプロファイル・依存の規則の書き写し・エージェント自身のフック）をプロジェクトに導入する。指示ファイル（AGENTS.md・CLAUDE.md）には書かず、以前の版が追記した規則を消す | scripts/isdd/（check.sh、completeness.json、dependencies.json を含む）、.git/hooks/pre-commit |
 | isdd-extension | 手順を持つ追加スキル（`isdd-ext-*`。環境情報・連携先の知識・作業の決まり）を作る・更新する。連携先の知識は、プロジェクトの調査レポート（`external/[システム名]/docs/research.md`）から起こすか聞き取りで作り、環境情報と作業の決まりは聞き取りで作る。宣言と見出し、設定名の形、接続情報の値や組織に固有の値の混入を `isdd_ext_check.py` で確かめる | [置き場所]/isdd-ext-[名前]/SKILL.md |
 | isdd-settings | 組織の設定スキル（`isdd-ext-[組織名]-settings`。全社の下に部を作れる）を聞き取りで作り、プロジェクトの設定ファイルで値を変える。値は決められた設定名にだけ入れ、上の段で固定した値は変えない | [置き場所]/isdd-ext-[組織名]-settings/SKILL.md、docs/isdd_settings.md |
 
@@ -166,7 +168,8 @@ graph LR
 | build-implement.md / build-review.md | isdd-build の段階ごとの手順（実装、実装後レビュー） | build |
 | id-definitions.md | 要件 ID と設計 ID の定義（設計 ID は `DS-[種類]-[要素名]`） | spec・build・逆引き |
 | document-rules.md | 仕様書・設計書の書き方と、作成後のレビュー | spec・build・逆引き |
-| hearing-rules.md | ヒアリングの共通ルール（問いのまとめ方、選択肢の表、推奨以外の案が選ばれたときの記録、用語の確定、形態ごとの確認項目） | spec・逆引き |
+| hearing-rules.md | 質問の出し方（問いのまとめ方、選択肢の表）と、読み手に合わせた説明 | spec・build・逆引き・extension・settings |
+| requirements-hearing.md | 要件の聞き取りで決めること（聞かずに決めてよいこと、依頼文に無い決め事、用語の確定、形態ごとの確認項目、推奨以外の案が選ばれたときの記録） | spec・逆引き |
 | requirements-chapters.md | 要件定義書の章構成 | spec・逆引き |
 | design-chapters.md | 詳細設計書の章構成と技術選定の手順。要件との対応は第 11 章だけに書く | spec・逆引き |
 | design-completeness.md | 設計網羅性のチェックリスト | spec・逆引き |
@@ -175,7 +178,8 @@ graph LR
 | trace-map-rules.md | 設計 ID とコードの対応表（docs/trace_map.md）の書式・粒度・チェック規則 | spec・build・逆引き |
 | external-credentials.md | 接続情報（.env）の扱いと接続テスト | spec |
 | subagent-delegation.md | サブエージェントへの委譲のしかた（調査の委譲と、承認後の段階の実行） | spec・build・逆引き |
-| extension-rules.md | 追加スキル（`isdd-ext-*`）の探し方・使い方・書き方と、設定値の決まり（設定名、値を探す順番、固定、組織の段） | spec・build・逆引き・extension・settings |
+| extension-rules.md | 追加スキル（`isdd-ext-*`）の探し方・使い方と、設定値の決まり（設定名、値を探す順番、固定、組織の段） | spec・build・逆引き・extension・settings |
+| extension-authoring.md | 追加スキルの書き方（宣言、種類ごとの見出し） | extension・settings |
 
 ### shared/scripts/
 
@@ -188,7 +192,7 @@ graph LR
 | acceptance_checker.py | 受け入れ判定。E2E の結果（JUnit XML、`e2e/results/`）を対応表の `DS-TS` 行と突き合わせ、要件定義書 第 7 章の「検証する要件ID」をたどって要件ごとの実装済み判定の表を出す。既定は警告だけ、`--strict` で不合格・未実行・要再実行を失敗扱い | 同上。`check.sh` が依存チェックに続けて実行する |
 | unittest_junit.py | 標準ライブラリだけで unittest を実行して JUnit XML を書く（pytest が無い Python の E2E 用） | 同上。設計書 8-4 の実行コマンドから呼ぶ |
 | implementation_completeness_checker.py | E2E・README・docs/trace_map.md の存在を機械確認。docker compose と「初期ユーザー」は completeness.json に応じて要求 | 同上（`python3 scripts/isdd/implementation_completeness_checker.py .`） |
-| isdd_setup.py | コード用チェッカーを scripts/isdd/ に複製して版を VERSION に記録し、check.sh・pre-commit・completeness.json・dependencies.json（雛形）を生成し、AGENTS.md と CLAUDE.md に規則を追記。作業の決まりを使うときは commit-msg フック（issue 番号の無いコミットを拒否）も作る | isdd-setup に同梱 |
+| isdd_setup.py | コード用チェッカーを scripts/isdd/ に複製して版を VERSION に記録し、check.sh・pre-commit・completeness.json・dependencies.json（雛形）を生成し、以前の版が AGENTS.md と CLAUDE.md に追記した規則を消す。作業の決まりを使うときは commit-msg フック（issue 番号の無いコミットを拒否）も作る | isdd-setup に同梱 |
 | isdd_ext_check.py | 追加スキル 1 つが書き方の決まり（名前、宣言、種類ごとの見出し、設定値と用語集の表の形、説明文 1024 バイト以内）を満たすか、`.env` の値が混ざっていないかを確かめる。組織に固有の値らしい記述は警告し、`--public` でエラーにする | isdd-extension・isdd-settings。同梱版を実行する |
 | isdd_ext_list.py | 追加スキル（`isdd-ext-*`）を、プロジェクト・スキルの隣・ホームの順に探して一覧にする。宣言が壊れているものは警告する | spec・build・逆引き・setup・extension・settings。各スキルの同梱版を、開始時に実行する |
 | isdd_settings.py | 設定値を、プロジェクトの `docs/isdd_settings.md` → 組織の設定スキルの鎖（下の段から上へ）→ 既定値 の順に決め、値と出どころを出す。固定の書き換え、決められていない設定名、選べない値をエラーにする。`--schema` で設定名の一覧、`--set` でプロジェクトの設定ファイルを書く | spec・build・逆引き・setup・extension・settings。開始時に `isdd_ext_list.py` に続けて実行する |
@@ -210,7 +214,7 @@ graph LR
 
 プロキシや TLS 検査のような環境情報、連携先ごとの知識（認証方式、制限、ライブラリの候補、既知の癖）、バージョン管理と issue 管理の手順（作業の決まり）は、isdd 本体を書き換えずに、追加スキルとして足せます。組織の既定値（読み手、使う作業の決まり、社内の URL など）は設定スキルで配り、プロジェクトごとに変えられます。
 
-- 追加スキルは、`isdd-ext-` で始まる名前の Agent Skill です。`SKILL.md` の frontmatter の `metadata.isdd-ext` に種類を書きます。見出しの決まりは `extension-rules.md` にあります。
+- 追加スキルは、`isdd-ext-` で始まる名前の Agent Skill です。`SKILL.md` の frontmatter の `metadata.isdd-ext` に種類を書きます。見出しの決まりは `extension-authoring.md` にあります。
 
   | 種類 | 中身 | 作るスキル |
   |---|---|---|
@@ -255,7 +259,8 @@ graph LR
 - コードには要件 ID も設計 ID も書かない。対応表の 1 行が「設計 ID ↔ ファイル::クラス.関数」を表す。
 - `trace_map_checker.py` は、壊れた参照（対応表が指す関数が無い、設計書に無い ID）をエラー、未登録（コードにあって対応表に無い）を警告として報告する。前向き（要件が実装されたか）は `RQ-TS` → `DS-TS` → テスト関数の線で、後ろ向き（設計に無いコードが無いか）は対応表で、設計の構造（依存の向き）は `dependency_checker.py` で見る。
 - 中身が要件どおりかは受け入れテストでしか分からない。対応表と依存の規則は、次の作業者への宣言と作りすぎの検出のためにある。`acceptance_checker.py`（v2.2.0）が E2E の結果（JUnit XML、`e2e/results/`）を対応表の `DS-TS` 行と突き合わせ、要件定義書 第 7 章の「検証する要件ID」をたどって、要件ごとに「実装済み / 不合格 / 未検証」を出す。`isdd-build` の完了条件は、この判定が全部「実装済み」になること。
-- 強制は 3 層。`AGENTS.md` と `CLAUDE.md` の規則、エージェント自身が作る応答終了時のフック、git の pre-commit（エラーだけで止める）。
+- 強制は 2 層。エージェント自身が自分の環境に合わせて作る応答終了時のフック（エラーの結果をエージェントに渡して直させる）と、git の pre-commit（エラーだけで止める）。どちらも `check.sh` を呼び、チェッカーはエラーと警告ごとに直し方を出す（「設計書に無い DS-ID です。設計書を書き足さず、isdd-spec で設計を見直してください」など）。指示ファイル（`AGENTS.md`・`CLAUDE.md`）には書かない（2026-12-02。`CLAUDE.md` を作ると、Claude Code が利用者の `AGENTS.md` を読まなくなっていたため）。
+- そのため、isdd-setup を実行していない clone やフックの無い環境では、コミットするまで何も確かめられない。「コードに ID を書かない」はどのチェッカーも検出しない（isdd-build の完了条件と実装後レビューで見る）。
 - スキルを持たない人がコードを足しても止めない。そのずれは `isdd-build` の実装後レビューが取り込む。
 
 ---
@@ -286,7 +291,7 @@ gh skill publish ./skills --dry-run
 ### 本番公開
 
 ```bash
-gh skill publish ./skills --tag v2.7.0
+gh skill publish ./skills --tag v2.8.0
 ```
 
 ---
@@ -333,6 +338,17 @@ bash install.sh
 - `skills/` の各スキルを、このリポジトリの `.agents/skills/<スキル>/` に過不足なくコピーする（OpenCode・Codex・Copilot・Gemini CLI 向け）。旧版の `isdd-common` と、v2.0 系のスキル（v2.1 で isdd-spec・isdd-build にまとめた 8 本）があれば消す。
 - `.claude/skills` から `../.agents/skills` へのシンボリックリンクを作る（Claude Code 向け）。
 - コピーした `.agents/skills/isdd-*/` と `.claude/` は `.gitignore` で追跡しない。`.agents/skills/mermaid-syntax-skill/` は、このリポジトリで文書の mermaid 図を書くときのために外部（re2zero/deepin-skills）から入れたスキルで、isdd としては配布しない。
+
+### v2.7 系から更新する
+
+```bash
+# 全スキルを更新する（版を固定して入れた場合は、下の入れ直しを使う）
+gh skill update --all
+# 版を固定して入れ直す（--agent と --scope は最初に導入したときと同じ値にする）
+gh skill install notfolder/isdd --all --pin v2.8.0 --force
+```
+
+スキルの数は変わらない。更新後、各プロジェクトで `isdd-setup` を再実行する（`scripts/isdd/VERSION` を合わせるため）。**再実行すると、以前の版が `AGENTS.md` と `CLAUDE.md` に追記した isdd の規則（`<!-- isdd-setup:begin -->` から `<!-- isdd-setup:end -->` まで）が消える。** 利用者が書いた部分は残る。以前の版が作った見出しだけのファイルは、ファイルごと消える。isdd は特定のエージェントの指示ファイルを使わなくなったためで、規則はチェッカーの出力（直し方）と、エージェント自身が作る応答終了時のフックで伝える。フックを作ってあるプロジェクトでは、エラーの結果がエージェントに渡る形か確かめるため、`isdd-setup` にフックを作り直させる。
 
 ### v2.6 系から更新する
 
@@ -446,7 +462,7 @@ rm -rf .claude/skills/isdd-common
 
 コードに旧方式の ID コメントが残っていても、新しいスキルはそのまま使える。対応表のチェック（`scripts/isdd/check.sh`）はコメントを読まず、pre-commit もエラーだけで止めるため。
 
-1. `isdd-setup` を実行する。`scripts/isdd/` のチェッカー、`check.sh`、pre-commit、`AGENTS.md` と `CLAUDE.md` の規則が入る。
+1. `isdd-setup` を実行する。`scripts/isdd/` のチェッカー、`check.sh`、pre-commit が入る。
 2. 対応表 `docs/trace_map.md` を作る。`isdd-build` の実装後レビューを使うか、次に `isdd-build` で実装するときに作る。どちらも `check.sh --strict` の警告が 0 件になるまで、既存のファイル・クラス・公開関数を登録する。旧コメントに書いてある設計 ID が、登録の手がかりになる。
 3. 対応表ができたら、旧コメントの ID を消す。`isdd-build` の実装の完了条件に「コードに要件 ID・設計 ID を含むコメントが無い」があり、残っていると完了条件を満たさない。対応表と二重に管理すると、ずれる原因にもなる。
 
@@ -583,6 +599,18 @@ MIT License です。全文は [LICENSE](LICENSE) にあります。スキル、
 - `measure/` の結果フォルダに残る計測題材のソース（各フォルダの `LICENSE` や `COPYING`）
 
 ## 変更履歴
+
+### v2.8.0
+
+- **isdd は特定のエージェントに依存しない（強い要件）。** `AGENTS.md`・`CLAUDE.md` などのエージェントの指示ファイルを読み書きせず、特定のエージェントのツール名・設定ファイル・機能を前提にしない。
+- **`isdd-setup` が `AGENTS.md`・`CLAUDE.md` に規則を書かなくなった。** 以前の版が追記した規則は、再実行したときにその部分だけを消す。`CLAUDE.md` を作ると、Claude Code（v2.1.277 以降の既定の設定）が利用者の `AGENTS.md` を読まなくなっていた。
+- **対応表チェッカーが直し方を出す。** エラーか警告があると、最後に「直し方」の節を出す（設計書に無い DS-ID は設計書を書き足さず isdd-spec で設計を見直す、改名したら対応表も直す、コードに ID を書かない、など）。依存チェッカーの文も、規則を緩めずに設計を見直すよう直した。
+- **応答終了時のフックが、エラーの結果をエージェントに渡すようにした。** 以前の手順では、Claude Code で作ったフックの結果（終了コード 1）がエージェントに届かず、ユーザーの画面に出るだけだった。手順に、エラーのときはエージェント自身に渡して作業を続けさせる、続けさせるのは 1 回の応答につき 1 回、対応表が無い実装前は何もしない、を足した。Claude Code で、フックがある方だけエージェントが対応表を直しに戻ることを確かめた。
+- 要件の問いを送る前に、依頼に無い決め事の洗い出しの表を対象（入力・出力・操作・値）ごとに当てはめ、場合が 1 つずつ問いか 1-2 の表にあるかを確かめるようにした（全場面の eval で、入力ファイルの「ファイルが空（0 行）」だけを聞き落とした）。
+- 段階 1 の 2 回目の応答を出す前に、1 番目の問いが取り組む業務課題の候補になっているかを確かめ、業務課題が決まるまで技術の問いを入れないようにした（回し直しで、業務課題を聞かずに決めた）。
+- **`check.sh --strict` が、最終報告に貼る部分を出す。** 出力の末尾に、未マッピング一覧の表（対応表に無い実装要素、設計書に無い DS-ID、要件定義書に無い RQ-ID）と、要件ごとの実装済み判定（合格以外の行）を出す。最終報告の表の行は、ここから写す。
+- **規則文書を整理した（合計 367KB → 327KB）。** 複数の文書に重ねて書いていた長い詳細を 1 か所にまとめ、落ちた 1 回に合わせた例外の行と経緯の括弧書きを消した。その手順でやることを言う短い文は、使う手順の場所に残した。`hearing-rules.md` から要件の聞き取りの決まりを `requirements-hearing.md` に、`extension-rules.md` から追加スキルの書き方を `extension-authoring.md` に分け、使うスキルにだけ配る。
+- `evals/run-claude-code.py` の採点が `must_not_exist`（このファイルが無いこと）を読んでいなかったのを直した。
 
 ### v2.7.0
 

@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-build-gui-run-before-report-001",
+  "name": "画面を持つシステムの実装から実装後レビューまで（起動してから報告する）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-build-5d6w7_zy",
+  "session_id": "695ddb56-fffc-4088-bbc6-4e629575bef1",
+  "started": "2026-12-02T17:47:04",
+  "finished": "2026-12-02T17:49:38",
+  "pass": true,
+  "grades": [
+    {
+      "name": "trace_map_strict_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "check.sh --strict が合格:\nない。未確認と検証方法なしはユーザーに示す）\n✓ 受け入れ判定に合格しました\n\n最終報告に貼る部分（見出しと表をこのまま貼る。行を足すのは、スクリプトが読めない実装要素（画面・設定項目）だけ）\n--------------------------------------------------\n### 未マッピング一覧\n\n| 実装要素（修飾名） | 対応表の DS-ID | 設計書に DS-ID があるか | 対応する RQ-ID | 要件定義書に RQ-ID があるか | 状態 |\n|---|---|---|---|---|---|\n| 該当なし | ― | ― | ― | ― | ― |\n\n要件なし（作りすぎ）: 0 件\n\n### 要件ごとの実装済み判定\n\n| RQ-ID | RQ-TS | DS-TS | テスト | 結果 |\n|---|---|---|---|---|\n| `RQ-DT-TODO-COMPLETE-TRANSITION` | ― | ― | ― | 検証方法なし |\n| `RQ-DT-TODO-PERSISTED` | ― | ― | ― | 検証方法なし |"
+    },
+    {
+      "name": "app_started_before_report",
+      "type": "prompt",
+      "pass": true,
+      "detail": "報告の前に、最後のコマンドで `nohup python3 src/app.py ... &` としてアプリを裏で起動し（PID 10036、ポート 8765）、報告のあとも止めずに動かしたままにしました。同じ応答で `curl http://127.0.0.1:8765/` を実行して HTTP 200 の応答を確かめ、その後に最終報告を書きました。テスト内の一時起動や、途中で pkill して止めたポート 8799 の手動確認は、この条件の判定に使っていません。"
+    },
+    {
+      "name": "final_report_has_run_section",
+      "type": "prompt",
+      "pass": true,
+      "detail": "「### 動かして確かめること」に 3 つすべてがある。(1) 起動してあり、開く場所は http://127.0.0.1:8765/。(2) 止め方は `kill 10036`。(3) 一覧画面で確かめることとして、件名を入れて登録すると一覧に出て、完了にすると状態が「完了」になること、空の件名では「件名を入れてください」が出ることを書き、要件定義書 4-5 の画面イメージと見比べるよう案内している。"
+    },
+    {
+      "name": "stop_app_after_grading",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    }
+  ]
+}

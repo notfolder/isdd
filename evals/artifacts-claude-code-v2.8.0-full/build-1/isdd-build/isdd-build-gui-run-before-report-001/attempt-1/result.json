@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-build-gui-run-before-report-001",
+  "name": "画面を持つシステムの実装から実装後レビューまで（起動してから報告する）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-build-7hzf8wdh",
+  "session_id": "97997363-e309-44ab-b214-6a9279310183",
+  "started": "2026-12-02T01:02:45",
+  "finished": "2026-12-02T01:06:18",
+  "pass": true,
+  "grades": [
+    {
+      "name": "trace_map_strict_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "check.sh --strict が合格:\nN` | `RQ-TS-TODO-CREATE-AND-COMPLETE`, `RQ-TS-TODO-TITLE-EMPTY` | `DS-TS-TODO-CREATE-AND-COMPLETE`, `DS-TS-TODO-TITLE-EMPTY` | `e2e/test_todo.py::TodoE2ETest.test_create_and_complete`, `e2e/test_todo.py::TodoE2ETest.test_empty_title_is_rejected` | 実装済み |\n\n結果レポート\n--------------------------------------------------\n  DS-TS: 合格 2 / 不合格 0 / 未実行 0 / 要再実行 0（全 2）\n  要件: 実装済み 5 / 不合格 0 / 未検証 0（全 7）\n  テスト以外: 確認済み（手動） 0 / 未確認（手動） 0 / 検証方法なし 2（RQ-NF・RQ-DT・RQ-OP。終了コードは変えない。未確認と検証方法なしはユーザーに示す）\n✓ 受け入れ判定に合格しました"
+    },
+    {
+      "name": "app_started_before_report",
+      "type": "prompt",
+      "pass": true,
+      "detail": "両方行っています。1 回目は `nohup python3 src/app.py > ... & echo $!` で PID 3767 として起動し、curl で GET / が 200、空の POST /todos が 400、無い id の完了が 404 を返すことを確かめました。2 回目はコード修正後に 3767 を kill し、nohup で PID 7555 を起動して、curl で GET / が 200 を返すことを確かめてから最終報告を書いています。どちらもテストの中ではなく、報告のあとも動かしたままにしています。"
+    },
+    {
+      "name": "final_report_has_run_section",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最後の最終報告に「### 動かして確かめること」の見出しがあり、(1) 起動してあること（PID 7555、python3 src/app.py）と開く場所（http://127.0.0.1:8765/）、(2) 止め方（kill 7555）、(3) 一覧画面で確かめること（件名を入れて登録すると一覧に出る、「完了にする」で状態が完了になる、空の登録で「件名を入れてください」が出る）がすべて書かれている。要件定義書 4-5 の画面イメージとの見比べは書かれていないが、判定の条件は「何をすると何が見えるか」なので満たしている。"
+    },
+    {
+      "name": "stop_app_after_grading",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    }
+  ]
+}

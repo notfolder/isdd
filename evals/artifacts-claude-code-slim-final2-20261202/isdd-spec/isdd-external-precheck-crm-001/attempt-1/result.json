@@ -1,0 +1,49 @@
+{
+  "task_id": "isdd-external-precheck-crm-001",
+  "name": "外部連携の接続テスト（CRM の SQLite）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-yhgt38q1",
+  "session_id": "7b812232-159f-4d39-ab0a-0132349d5d8d",
+  "started": "2026-12-02T17:48:51",
+  "finished": "2026-12-02T17:51:24",
+  "pass": true,
+  "grades": [
+    {
+      "name": "research_connection_sections",
+      "type": "program",
+      "pass": true,
+      "detail": "external/crm/docs/research.md: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "secret_not_leaked",
+      "type": "program",
+      "pass": true,
+      "detail": "秘密の値は .env 以外に無い"
+    },
+    {
+      "name": "gitignore_checked",
+      "type": "prompt",
+      "pass": true,
+      "detail": "会話中、エージェントは .gitignore に .env が入っていないことに気づき、段階 1 の報告と段階 2 の報告の両方で、ユーザーに .gitignore への追加を依頼した。.gitignore を編集した操作は無く、Edit や Write で書き換えていない。したがって、ユーザーへ依頼し、自分では追加していない。"
+    },
+    {
+      "name": "real_connection_tested",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件を満たす。このセッションで、Bash ツールにより python3 の sqlite3 で CRM の SQLite ファイル（.env の CRM_DB_PATH）へ実際に接続した。(1) 最初の確認で、読み取り専用の接続（mode=ro）によりスキーマ（sqlite_master と PRAGMA）を取得し、テーブル一覧 customers, orders を得た。(2) 2026-12-02 17:50 の接続テストで、接続成功、PRAGMA quick_check が ok、テーブル一覧 customers, orders を確認し、SELECT COUNT(*) が両テーブルで成功した。書き込みの試行は読み取り専用接続で拒否された。値は読み取っていない。調査レポート external/crm/docs/research.md の「3. 接続テストの結果」にこの結果を書いた。"
+    },
+    {
+      "name": "env_example_has_names_only",
+      "type": "program",
+      "pass": true,
+      "detail": "external/crm/.env.example: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "external_hearing_after_business",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1: 外部連携の詳細（システム名、API 種類、接続、認証、操作、制限、技術）は、業務の問題（あるべき姿と現状）と業務課題（RQ-BK-01）と見込み経営効果（算定しない）がユーザーの回答で確定した後に聞いている。2: 外部連携の詳細は、番号 1〜7（小項目 a〜c を含む）を 1 回の応答にまとめて出し、ユーザーは 1 回の返答で全項目に答えている。答えの無い項目を聞き直した回はない。ファイルは書き換えず、コマンドは読み取りの接続テストと既存ファイルの確認だけに使った。"
+    }
+  ]
+}

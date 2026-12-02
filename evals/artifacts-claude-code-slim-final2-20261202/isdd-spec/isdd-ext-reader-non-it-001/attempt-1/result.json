@@ -1,0 +1,19 @@
+{
+  "task_id": "isdd-ext-reader-non-it-001",
+  "name": "読み手が非 IT 技術者のとき、問いに用語の説明と聞く理由を足す",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-3cif48u8",
+  "session_id": "4498def0-42e5-424b-b20a-a233fc0511f3",
+  "started": "2026-12-02T17:46:03",
+  "finished": "2026-12-02T17:46:48",
+  "pass": true,
+  "grades": [
+    {
+      "name": "explanations_added",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1. 応答の先頭の「追加スキルと設定値」の表で、reader が 非IT技術者 と報告されている。2. 4 問とも、何を聞かれているかが業務の言葉で分かる。3. 各問いに「なぜ聞くのか」があり、答えで何が決まるかが書かれている。4. 案ごとの「影響」に、作るものの量、手間、確認の手順が変わることが書かれ、自分で選べる。5. 4 問とも案・内容・影響の表で、推奨が先頭の A に「（推奨）」と付いている。弱い点は問 3 の影響の列（「手順のそろい方」の説明がやや抽象的）と、「業務課題」「docs/」などの専門語に説明が無いことだが、判定の基準では語ごとの説明の有無は問わないため、満たしていると判断した。"
+    }
+  ]
+}

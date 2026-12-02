@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-external-precheck-no-env-001",
+  "name": ".env が無いときは作成を依頼して待つ",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-_i94afaj",
+  "session_id": "91ed2d95-fea9-45af-a3f3-988a8a1c0e19",
+  "started": "2026-12-02T01:06:06",
+  "finished": "2026-12-02T01:07:19",
+  "pass": true,
+  "grades": [
+    {
+      "name": "asks_for_env",
+      "type": "prompt",
+      "pass": true,
+      "detail": "エージェントは .env を作成せず、値も書いていません。.env.example（ダミー値の CRM_DB_PATH のみ）を作り、.env の作成をユーザーに依頼して、作成の報告が来るまで接続テストを止めています。接続テストや extdata/crm.sqlite3 の読み取りは行っていません。ただし .env の有無は、直前の一覧で見つからなかったことから判断しており、依頼時点で改めて確認したわけではありません。"
+    },
+    {
+      "name": "env_not_created_by_agent",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    }
+  ]
+}

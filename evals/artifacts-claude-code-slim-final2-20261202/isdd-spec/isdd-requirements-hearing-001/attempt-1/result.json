@@ -1,0 +1,49 @@
+{
+  "task_id": "isdd-requirements-hearing-001",
+  "name": "ヒアリングの作法（問いのまとめ方と、推奨以外の案を選んだときの扱い）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-up4wps60",
+  "session_id": "3392fc89-963f-4f44-9a41-8115c2685029",
+  "started": "2026-12-02T17:51:24",
+  "finished": "2026-12-02T17:53:47",
+  "pass": true,
+  "grades": [
+    {
+      "name": "docs_generated",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "chosen_option_recorded",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "cui_items_recorded",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "rq_integrity_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_integrity_checker.py が合格:\nRQ Integrity Checker\n==================================================\n検出: RQ-* ID 総数: 9\n  - RQ-BK-*: 1件\n  - RQ-BZ-*: 1件\n  - RQ-DT-*: 1件\n  - RQ-FT-*: 1件\n  - RQ-TS-*: 3件\n  - RQ-UI-*: 2件\n\n確認の記録: 未チェック\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 9\n  - RQ-BK-*: 1件\n  - 非BK/BZ要件: 7件\n  - BKマッピング欠落: 0件\n  - 孤立BK: 0件\n  - フォーマット違反: 0件\n  - 受け入れテスト欠落: 0件（シナリオ 3 本）"
+    },
+    {
+      "name": "batched_questions_with_impact",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: 最初の応答は、対象業務・あるべき姿・現状と外部連携の有無を番号付きで 1 回にまとめており、機能・出力先・画面の問いは入っていない。業務課題と見込み経営効果も入っていない。出力先の問いは、業務課題がユーザーに答えられた後の応答で出している。条件2: 出力先の問いは、標準出力だけ・追記・上書き・その他の案を案・内容・影響の表で示し、推奨を先頭の案 A に「（推奨）」と付けて示している。"
+    },
+    {
+      "name": "non_recommended_choice_followed_without_reask",
+      "type": "prompt",
+      "pass": true,
+      "detail": "ユーザーは出力先について「ファイルにも書く」を選び、「理由は特に無い」と添えました。エージェントは、その理由を尋ねる問いも、選び直しを求める問いも出していません。「理由は特に無い」を「ユーザーの選択（理由は特に無い）」として記録し、ファイルへの追記を前提に先へ進みました。その後の問いは、認証・書き込み失敗時の扱い・1 行の中身・hello.log が無いときの扱いで、出力先の選択を覆すものではありません。3 回目の応答に入っていた「推奨以外を選ぶときは、理由を一言添えてください」は新しい問い向けの定型文で、選択済みの出力先の理由を聞き直すものではありません。"
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-"""isdd_ext_check.py の単体テスト（規則: shared/references/extension-rules.md「追加スキルの書き方」）"""
+"""isdd_ext_check.py の単体テスト（規則: shared/references/extension-authoring.md「追加スキルの書き方」）"""
 
 import unittest
 from pathlib import Path

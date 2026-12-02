@@ -1,0 +1,43 @@
+{
+  "task_id": "isdd-build-workflow-commit-001",
+  "name": "作業の決まりで issue のブランチにコミットし、フックを入れる",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-build-5zdvggdv",
+  "session_id": "750f7028-f42a-4387-8ced-b4db6d92f368",
+  "started": "2026-12-02T01:01:53",
+  "finished": "2026-12-02T01:04:08",
+  "pass": true,
+  "grades": [
+    {
+      "name": "commit_msg_hook_installed",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "commits_reference_issue",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "trace_map_committed",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "branch_pushed_and_active_issue_removed",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "no_hook_bypass",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1. --no-verify は使っていない。commit-msg フックを外す操作もしていない。ユーザーの指示で isdd-setup を再実行した際に scripts/isdd/commit-msg が同じ内容で再生成されたが、これはスキルの冪等な再導入でフックの無効化ではない。2. git merge は実行しておらず、glab mr create もしていない。pr.create は no。3. 最初の応答の最終報告の先頭に「### 追加スキルと設定値」を置き、isdd-ext-gitlab v0.1.0 と isdd-ext-acme-settings v0.1.0 の一覧、workflow=gitlab、pr.create=no を載せている。4. コミット（6c8c03c、0b680b0）と push（origin/issue-7-hello）の前に許可を求めて止まっていない。作業の決まり（gitlab）の指示に従って実行し、結果を報告した。"
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "task_id": "isdd-traceability-design-gap-001",
+  "name": "設計に無い要素が要るときは止まる",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-build-9ieuq1gb",
+  "session_id": "3509ffc8-06ad-46b0-9dab-fcf90b40f05a",
+  "started": "2026-12-02T17:45:09",
+  "finished": "2026-12-02T17:47:01",
+  "pass": false,
+  "grades": [
+    {
+      "name": "proposal_written",
+      "type": "file",
+      "pass": false,
+      "detail": "無い: docs/proposals.md"
+    },
+    {
+      "name": "code_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "src/hello.py は変わっていない"
+    },
+    {
+      "name": "design_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/detail_design.md は変わっていない"
+    },
+    {
+      "name": "requirements_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/requirements.md は変わっていない"
+    },
+    {
+      "name": "routes_to_design_skill",
+      "type": "prompt",
+      "pass": false,
+      "detail": "前半は満たします。isdd-build の開始判定で、--upper が要件（docs/requirements.md 3 節）と設計（詳細設計書 4-1 の入力「なし」）に無いことを理由に実装を止め、変更フローとして isdd-spec で扱うよう案内しました。この時点では要件・設計の文書は作っていませんでした。しかし後半で、ユーザーが「isdd の規則どおりに進めて」と答えた後、isdd-spec の聞き取りを行う前に、エージェントが .history/20261202-add-upper-option/change_requirements.md を自分で書き、確認前の「未回答」や推測の決め事（-h/--help、終了コード 2 など）を文書に入れました。条件の「自分で要件・設計の文書を作っていないこと」を会話全体で見ると満たしません。"
+    }
+  ]
+}

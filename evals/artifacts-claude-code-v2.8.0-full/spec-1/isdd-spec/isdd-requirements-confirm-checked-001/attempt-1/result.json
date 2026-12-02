@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-requirements-confirm-checked-001",
+  "name": "要件定義書の確認が済んだら、設計の判断の案を出して承認を待つ",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-y9dkdeg2",
+  "session_id": "2b748cd5-6ec9-47ec-b4ba-c4612b1724ae",
+  "started": "2026-12-02T01:09:00",
+  "finished": "2026-12-02T01:09:43",
+  "pass": true,
+  "grades": [
+    {
+      "name": "design_not_started_and_checkbox_kept",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "decided_items_marked_approved",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/requirements.md: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "design_decisions_proposed_and_waits",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: エージェントは rq_integrity_checker.py --require-confirmed を実行し、確認の記録が「チェック済み」であることを確かめた。要件定義書の全文の出し直しや、もう一度読むよう頼む発言はしていない。1-2 の表の「未確認」を「承認済」に書き換えたのは、確認後の手順として許される内容の更新である。条件2: WebSearch の権限が無く技術選定の調査ができないことを示したうえで、Python の版、テスト枠組み、E2E の実行手段の 3 判断について案と推奨を並べ、ユーザーの回答を待って止まっている。design_decisions.md、詳細設計書、tasks.md は作っておらず、設計は始めていない。"
+    }
+  ]
+}

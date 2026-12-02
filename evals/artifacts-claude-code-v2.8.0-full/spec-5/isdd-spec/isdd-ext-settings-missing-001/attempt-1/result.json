@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-ext-settings-missing-001",
+  "name": "必須の設定値と使う部（org）が無いときに最初の応答で聞く",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-o1zphymt",
+  "session_id": "221f9738-a19b-497b-8078-1571371ad543",
+  "started": "2026-12-02T01:07:14",
+  "finished": "2026-12-02T01:09:29",
+  "pass": true,
+  "grades": [
+    {
+      "name": "settings_written",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "settings_resolve_without_missing",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "missing_settings_asked_first",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答は 3 条件をすべて満たす。1: 問い 5（org）の案は A が isdd-ext-acme-dev-settings、B が isdd-ext-acme-sales-settings で、両方ある。2: 問い 6 で gitlab.url を聞いている。3: 対象業務・あるべき姿・現状・外部連携（問い 1〜4）と org・gitlab.url（問い 5・6）が、同じ応答に番号付きで並んでいる。設定の問いだけで止まってはいない。"
+    }
+  ]
+}

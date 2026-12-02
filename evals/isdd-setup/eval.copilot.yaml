@@ -3,7 +3,7 @@ skill: isdd-setup
 version: "1.0"
 description: |
   isdd-setup 向けの最小評価。
-  対応表チェックの導入（scripts/isdd/ の生成、AGENTS.md と CLAUDE.md への規則追記、
+  対応表チェックの導入（scripts/isdd/ の生成、以前の版が AGENTS.md に追記した規則の削除、
   チェッカーの実行確認、エージェントのフックの可否報告）を検証する。
 
 config:
