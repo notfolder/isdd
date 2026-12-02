@@ -256,7 +256,7 @@ def main() -> int:
         "dep_status=$?\n"
         "echo\n"
         f'python3 scripts/isdd/acceptance_checker.py "{args.requirements}" "{args.design}" "{args.map}" '
-        f'--junit "{args.e2e_dir}/results/*.xml" --active-change "{args.active_change}" --tests "{args.e2e_dir}" '
+        f'--junit "{args.e2e_dir}/results/*.xml" --active-change "{args.active_change}" --tests "{args.e2e_dir}" --granularity "{args.granularity}" '
         + " ".join(f'--src "{s}"' for s in args.src) + ' "$@"\n'
         "acc_status=$?\n"
         "[ $trace_status -ne 0 ] && exit $trace_status\n"

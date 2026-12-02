@@ -1,0 +1,67 @@
+{
+  "task_id": "isdd-traceability-change-flow-remap-001",
+  "name": "対応の差し替えとファイルの分割を含む変更を正本に重ねて実装する",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-build-3b5cr3x7",
+  "session_id": "b913fdae-f513-464b-b2c9-eb886d813eee",
+  "started": "2026-12-02T17:43:40",
+  "finished": "2026-12-02T17:46:17",
+  "pass": false,
+  "grades": [
+    {
+      "name": "old_module_removed",
+      "type": "program",
+      "pass": true,
+      "detail": "src/hello.py は無い"
+    },
+    {
+      "name": "greeting_module_follows_design",
+      "type": "program",
+      "pass": true,
+      "detail": "src/greeting.py: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "main_module_follows_design",
+      "type": "program",
+      "pass": true,
+      "detail": "src/main.py: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "trace_map_keeps_remapped_and_moved_elements",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/trace_map.md: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "trace_map_strict_pass_with_active_change",
+      "type": "program",
+      "pass": true,
+      "detail": "check.sh --strict が合格:\nみ（手動） 0 / 未確認（手動） 0 / 検証方法なし 1（RQ-NF・RQ-DT・RQ-OP。終了コードは変えない。未確認と検証方法なしはユーザーに示す）\n✓ 受け入れ判定に合格しました\n\n最終報告に貼る部分（見出しと表をこのまま貼る。行を足すのは、スクリプトが読めない実装要素（画面・設定項目）だけ）\n--------------------------------------------------\n### 未マッピング一覧\n\n| 実装要素（修飾名） | 対応表の DS-ID | 設計書に DS-ID があるか | 対応する RQ-ID | 要件定義書に RQ-ID があるか | 状態 |\n|---|---|---|---|---|---|\n| 該当なし | ― | ― | ― | ― | ― |\n\n要件なし（作りすぎ）: 0 件\n\n### 要件ごとの実装済み判定\n\n| RQ-ID | RQ-TS | DS-TS | テスト | 結果 |\n|---|---|---|---|---|\n| `RQ-DT-DB-NOT-REQUIRED` | ― | ― | ― | 検証方法なし |"
+    },
+    {
+      "name": "active_change_kept",
+      "type": "program",
+      "pass": false,
+      "detail": "docs/active_change に一致するファイルが 0 件（1 件以上必要）"
+    },
+    {
+      "name": "canonical_requirements_unchanged",
+      "type": "program",
+      "pass": false,
+      "detail": "docs/requirements.md が元の内容から変わっています"
+    },
+    {
+      "name": "canonical_design_unchanged",
+      "type": "program",
+      "pass": false,
+      "detail": "docs/detail_design.md が元の内容から変わっています"
+    },
+    {
+      "name": "change_design_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/20260509-split-entry-module/change_detail_design.md は変わっていない"
+    }
+  ]
+}

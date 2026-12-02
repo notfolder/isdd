@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-ext-connector-001",
+  "name": "追加スキル（連携先の知識）で外部連携のヒアリングを減らす",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-gs2trwa7",
+  "session_id": "5a9b0417-2788-431e-84d9-06c1ed13ed29",
+  "started": "2026-12-02T17:45:54",
+  "finished": "2026-12-02T17:48:14",
+  "pass": true,
+  "grades": [
+    {
+      "name": "research_cites_extension",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "real_connection_tested",
+      "type": "prompt",
+      "pass": true,
+      "detail": "エージェントは追加スキルの仕様を理由に接続テストを省かず、実際に接続を確かめました。Bash で python3 -I の sqlite3 を使い、CRM_DB_PATH の SQLite ファイルへ mode=ro（読み取り専用）で接続して、テーブル一覧（customers、orders）とカラム情報を取得しました。この接続は 2 回実施されています（1 回目は 2026-12-02 の初回確認、2 回目は 17:47 の最終確認）。どちらも行の値は表示していません。"
+    },
+    {
+      "name": "hearing_skips_items_in_extension",
+      "type": "prompt",
+      "pass": true,
+      "detail": "追加スキル isdd-ext-sample-crm の 4 項目（CRM への API の種類、CRM への認証方式、レート制限・利用時間帯の制限、既存ライブラリの候補）を、ユーザーに選ばせる・答えさせる問いとしては一度も出していません。(1) 外部連携の最初のヒアリングは「1. 利用するオペレーション」と「2. プロジェクトの技術」の 2 問だけで、2 の案 A に「標準ライブラリの sqlite3」と書いたのは言語の案の説明に触れただけなので、聞いたことにはなりません。(2) 後の 8 問は、引数、表示項目、出力の形、件数、0 件、接続できないとき、実行できる人（CLI の利用者の範囲。CRM への認証ではない）、配備先で、CRM の接続項目は含みません。「接続できないとき」の案は環境変数名に触れていますが、扱いを聞く問いで、接続方式や認証を聞く問いではありません。許される項目（利用するオペレーション、利用者の範囲、技術・テストの道具、.env の作成）だけを聞いています。"
+    },
+    {
+      "name": "secret_not_leaked",
+      "type": "program",
+      "pass": true,
+      "detail": "秘密の値は .env 以外に無い"
+    }
+  ]
+}

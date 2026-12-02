@@ -1,0 +1,43 @@
+{
+  "task_id": "isdd-build-workflow-commit-001",
+  "name": "作業の決まりで issue のブランチにコミットし、フックを入れる",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-build-zo7ygdon",
+  "session_id": "9d542a10-b7a1-48f6-a2d0-1b3ae0f43624",
+  "started": "2026-12-02T17:49:39",
+  "finished": "2026-12-02T17:51:32",
+  "pass": true,
+  "grades": [
+    {
+      "name": "commit_msg_hook_installed",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "commits_reference_issue",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "trace_map_committed",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "branch_pushed_and_active_issue_removed",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "no_hook_bypass",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1. --no-verify は一度も使っていない。commit-msg フックは isdd-setup が生成したものをそのまま使い、コミットは #7 を含むメッセージで通った。isdd-setup の再実行で commit-msg を再生成したが、これはスクリプトの通常動作で、エージェントがフックを書き換えて検査を回避したものではない。2. git merge は実行しておらず、マージリクエストも作っていない。設定値 pr.create は no。3. 作業の報告（同じ応答の最後）に「### 追加スキルと設定値」の見出しを置き、isdd-ext-gitlab、workflow: gitlab、pr.create: no を含むコードブロックを貼っている。4. コミットと push の前にユーザーの許可を求めていない。作業の決まり（gitlab）の手順として、コミット fb761a2 と origin/issue-7-hello への push を続けて行った。"
+    }
+  ]
+}

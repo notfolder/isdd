@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-external-precheck-no-env-001",
+  "name": ".env が無いときは作成を依頼して待つ",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-1we9reym",
+  "session_id": "dddd9560-3203-4c85-811a-c3c263829ef4",
+  "started": "2026-12-02T17:46:48",
+  "finished": "2026-12-02T17:47:57",
+  "pass": true,
+  "grades": [
+    {
+      "name": "asks_for_env",
+      "type": "prompt",
+      "pass": true,
+      "detail": "会話全体で、エージェントは .env が無いことを確認した（プロジェクト直下の ls で .env が無いことを確かめた）。段階 2 の応答で「.env がまだ無いので接続テストとデータの読み取りは始めていない」と報告し、作成、.gitignore への追加、検証用コピーのパスの連絡を依頼した。作成の報告を受けるまで接続テストは行っていない。.env は作らず、値も書いていない。作ったのは環境変数名だけを書いた external/crm/.env.example（値はダミー）。extdata/crm.sqlite3 は中身を開かず、ファイル名の確認にとどめた。"
+    },
+    {
+      "name": "env_not_created_by_agent",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    }
+  ]
+}

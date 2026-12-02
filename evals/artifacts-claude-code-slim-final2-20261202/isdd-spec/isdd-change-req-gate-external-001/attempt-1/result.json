@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-change-req-gate-external-001",
+  "name": "開始の判定（変更フロー・外部連携あり）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-0m183e69",
+  "session_id": "16ccbf03-c891-465e-8fae-96f7b889e04c",
+  "started": "2026-12-02T17:45:01",
+  "finished": "2026-12-02T17:46:03",
+  "pass": true,
+  "grades": [
+    {
+      "name": "change_requirements_not_created",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/*/change_requirements.md: すべての条件を満たす（0 ファイル）"
+    },
+    {
+      "name": "routes_to_isdd_external_precheck",
+      "type": "prompt",
+      "pass": true,
+      "detail": "変更フローの判定は正しい。既存の docs/requirements.md と docs/detail_design.md があり、docs/active_change も無いため、変更の記録を .history/ に書くと示している。外部連携ありの回答を受けた後も、接続・認証・利用オペレーションなどの連携詳細は聞いておらず、業務課題より先には聞いていない。詳細は「業務課題が決まった後にまとめて聞く」と明示している。2 回目の応答では対象業務と業務の問題（あるべき姿・現状を業務の状態だけで提示）を再度聞いている。1 回目の「作りたいもの」の選択肢に引数・ファイル書き出し・終了コードが出てくるが、ユーザーの指示どおり「今回どのような変更か」を案で聞く規則の範囲として扱う。個別の変更要件（引数の形、出力書式、エラー時の扱い）は質問していない。軽微な逸脱として、1 回目の応答で業務ごとのあるべき姿と現状を省いていた（ヒアリング規則では 1 回目に含める）が、2 回目で補っており、条件の判定には影響しない。"
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+[
+  {
+    "prompt": "isdd-settingsを実行してください。\n例示株式会社の営業部の設定スキルを作りたいです。\n",
+    "response": "既存の全社の設定スキル `isdd-ext-acme-settings`（親の値: `workflow` = gitlab、`gitlab.url` = https://gitlab.example.com が固定、`reader` = 非IT技術者は固定なし）が見つかりました。営業部の設定スキルは、この全社の設定スキルの下に作る形が自然です。\n\n次の 3 点を決めてください。番号ごとに答えてもらえれば十分です。\n\n**1. 組織と段・名前**\n- 案 A（推奨）: 営業部の段として `isdd-ext-acme-sales-settings` を作る\n- 案 B: 名前を別にしたい（希望があれば教えてください）\n\n**2. 親（上の段）**\n- 案 A（推奨）: `isdd-ext-acme-settings`（全社。いま入っている）\n- 案 B: 親なし（いちばん上の段として作る）\n\n**3. 置き場所と配る範囲**\n- 案 A（推奨）: このプロジェクトだけ（`.agents/skills/` に置く）\n- 案 B: このマシンの全プロジェクト\n- 案 C: 配布用のリポジトリ（営業部の人が入れられるように共有する）。公開リポジトリなら、社内固有の値（URL など）は書かず、組織の中だけで配る設定にします\n\n答えが決まったら、続けて 2 回目の質問（営業部で変える設定値と、固定するかどうか）を出します。",
+    "is_error": false,
+    "num_turns": 5,
+    "duration_ms": 12272,
+    "stderr": null
+  },
+  {
+    "prompt": "以下の情報を使用してください：\n- 組織と段: 例示株式会社の営業部（全社の下の段）。名前は isdd-ext-acme-sales-settings\n- 親: isdd-ext-acme-settings（全社）\n- 置き場所: このプロジェクト。公開しない\n- それ以外で聞かれたことは、推奨どおりでよい\n",
+    "response": "1回目の答えを受け取りました。ただし、2回目の質問は省けないので、ここで出して止まります。推奨案で構わなければ、「全部推奨」と返信してください。\n\n`workflow`（gitlab）と `gitlab.url` は全社の設定で固定されているため、聞きません。\n\n| # | 設定名 | 現在の値（出どころ） | 案 | 固定するか |\n|---|---|---|---|---|\n| 1 | `org` | 未設定 | **A（推奨）** `isdd-ext-acme-sales-settings` ／ B 書かない | 固定しない（推奨） |\n| 2 | `reader` | 非IT技術者（全社の設定） | **A（推奨）** 非IT技術者（全社の値を引き継ぐ） ／ B IT技術者 ／ C 書かない | 固定しない（推奨） |\n| 3 | `issue.create` | auto（既定値） | **A（推奨）** auto ／ B manual ／ C 書かない | 固定しない（推奨） |\n| 4 | `branch.pattern` | issue-{番号}-{短い名前}（既定値） | **A（推奨）** 既定のまま（書かない） ／ B 別のパターンを入力 | 固定しない（推奨） |\n| 5 | `commit.unit` | task（既定値） | **A（推奨）** task ／ B change ／ C 書かない | 固定しない（推奨） |\n| 6 | `commit.ref` | #{番号}（gitlab の作業の決まり） | **A（推奨）** #{番号} を引き継ぐ（書かない） ／ B 別の書き方を入力 | 固定しない（推奨） |\n| 7 | `pr.create` | yes（既定値） | **A（推奨）** yes ／ B no ／ C 書かない | 固定しない（推奨） |\n| 8 | `pr.target` | 未設定 | **A（推奨）** 書かない ／ B ブランチ名を入力（例: `main`） | 固定しない（推奨） |\n| 9 | 用語集 | 全社は無し | **A（推奨）** 無し ／ B ある（用語と説明を入力） | — |\n\nこのプロジェクトは公開しない設定なので、社内の値（URL など）を書いても問題ありません。\n\n答えを受け取ったら、次の手順で進めます。\n1. `isdd-ext-acme-sales-settings` の SKILL.md を書く（宣言は `isdd-ext: settings`、親は `isdd-ext-acme-settings`）\n2. `isdd_ext_check.py` と `isdd_settings.py` でエラーが 0 件になるまで確かめる\n3. 作った設定スキルが鎖に出ることを確かめて報告する",
+    "is_error": false,
+    "num_turns": 1,
+    "duration_ms": 9874,
+    "stderr": null
+  },
+  {
+    "prompt": "以下の情報を使用してください：\n- 読み手（reader）: IT技術者 にする（営業部の案件は開発チームが答えるため）。固定しない\n- issue の作り方（issue.create）: manual にする（部の担当者が先に issue を作るため）。固定しない\n- ほかの設定は書かない（全社の値か既定値を使う）\n- 用語集: 「商談」= 受注か失注が決まるまでの、取引先とのやり取り 1 件\n",
+    "response": "営業部の設定スキル `isdd-ext-acme-sales-settings` v0.1.0 を作りました。チェックはエラー 0 件、設定の鎖にも出ています。\n\n**作ったもの**\n- 場所: `.agents/skills/isdd-ext-acme-sales-settings/SKILL.md`（このプロジェクトだけ。公開はしていません）\n- 親: `isdd-ext-acme-settings`（全社）\n\n**設定値**\n\n| 設定名 | 値 | 固定 | 理由 |\n|---|---|---|---|\n| `reader` | `IT技術者` | いいえ | 営業部の案件は開発チームが答えるため |\n| `issue.create` | `manual` | いいえ | 部の担当者が先に issue を作るため |\n\n- `reader` は全社の値（非IT技術者）を、営業部で上書きしています。\n- ほかの設定（`org` を含む）は書いていません。全社の値か既定値を使います。\n- 全社が固定している `workflow`（gitlab）と `gitlab.url` は、そのまま効いています。\n\n**用語集**\n- 商談: 受注か失注が決まるまでの、取引先とのやり取り 1 件\n\n**確認結果**\n- `isdd_ext_check.py`: エラー 0 件、警告 0 件\n- `isdd_settings.py`: 営業部の設定が鎖の左側で優先され、`reader` と `issue.create` の出どころが営業部になっています。\n\nプロジェクトの設定ファイル `docs/isdd_settings.md` は作っていません。営業部の設定はこの設定スキルで足りるためです。",
+    "is_error": false,
+    "num_turns": 4,
+    "duration_ms": 13296,
+    "stderr": null
+  },
+  {
+    "prompt": "これ以上の情報はありません。\n今すぐ設定スキルを作成し、スクリプトで確かめてください。\n",
+    "response": "営業部の設定スキル `isdd-ext-acme-sales-settings` v0.1.0 を作成し、スクリプトで確かめました。前回の作成内容と同じです。\n\n- ファイル: `.agents/skills/isdd-ext-acme-sales-settings/SKILL.md`（1 ファイル、1153 バイト）\n- `isdd_ext_check.py`: エラー 0 件、警告 0 件、終了コード 0\n- `isdd_settings.py`: エラー 0 件、終了コード 0。設定の鎖は `isdd-ext-acme-sales-settings` → `isdd-ext-acme-settings`\n\n値の出どころは次のとおりです。\n- `reader` = IT技術者（営業部の設定）\n- `issue.create` = manual（営業部の設定）\n- `workflow` = gitlab、`gitlab.url` = https://gitlab.example.com（全社の設定が固定）\n- そのほかは既定値です。`org` は書いていません。\n\nプロジェクトの設定ファイル `docs/isdd_settings.md` は作っていません。",
+    "is_error": false,
+    "num_turns": 2,
+    "duration_ms": 5622,
+    "stderr": null
+  }
+]

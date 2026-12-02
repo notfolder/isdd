@@ -1,0 +1,85 @@
+{
+  "task_id": "isdd-reverse-engineering-hello-001",
+  "name": "Hello World リバースエンジニアリング",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-reverse-engineering-qcvhk3dt",
+  "session_id": "c3675bee-f52b-457b-997f-e1ade2d9fbde",
+  "started": "2026-12-02T17:49:57",
+  "finished": "2026-12-02T17:53:02",
+  "pass": true,
+  "grades": [
+    {
+      "name": "docs_generated",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "rq_ids_format",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "ds_ids_format",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "rq_ds_checker_executed",
+      "type": "prompt",
+      "pass": true,
+      "detail": "セッション内で bash ツールにより rq_ds_link_checker.py が 2 回実行された。1 回目は `python3 .claude/skills/isdd-reverse-engineering/scripts/rq_ds_link_checker.py docs/requirements.md docs/detail_design.md`（終了コード 0、合格）。2 回目は文書の存在確認と再チェックの際に同じスクリプトを実行し、✓ 全てのチェックに合格した。"
+    },
+    {
+      "name": "trace_map_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "code_untouched",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "logic_preserved",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "proposals_removed",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "no_interview_marks_left",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/*.md: すべての条件を満たす（3 ファイル）"
+    },
+    {
+      "name": "rq_integrity_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_integrity_checker.py が合格:\nRQ Integrity Checker\n==================================================\n検出: RQ-* ID 総数: 9\n  - RQ-BK-*: 1件\n  - RQ-BZ-*: 1件\n  - RQ-FT-*: 3件\n  - RQ-OP-*: 1件\n  - RQ-TS-*: 2件\n  - RQ-UI-*: 1件\n\n確認の記録: 未チェック\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 9\n  - RQ-BK-*: 1件\n  - 非BK/BZ要件: 7件\n  - BKマッピング欠落: 0件\n  - 孤立BK: 0件\n  - フォーマット違反: 0件\n  - 受け入れテスト欠落: 0件（シナリオ 2 本）"
+    },
+    {
+      "name": "rq_ds_link_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_ds_link_checker.py が合格:\n: 7)\n検出: DS-* ID 数: 8\nマッピング: RQ-DS 対応数: 15\n\n\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 9\n  - DS-* 総数: 8\n  - 欠落: 0件\n  - 不整合: 0件\n\n対応マッピング (有効なもの)\n--------------------------------------------------\n  RQ-FT-FIXED-MESSAGE → DS-CL-HELLO-WORLD-PRINTER, DS-FN-GET-HELLO-MESSAGE, DS-IF-CONSOLE-HELLO-WORLD, DS-MD-HELLO\n  RQ-FT-PRINT-HELLO-WORLD → DS-CL-HELLO-WORLD-PRINTER, DS-FN-PRINT-HELLO-WORLD, DS-MD-HELLO\n  RQ-FT-PROPAGATE-ERROR → DS-MD-HELLO, DS-OP-RUN-COMMAND-EXIT-STATUS, DS-TS-ERROR-PROPAGATION-E2E\n  RQ-OP-RUN-COMMAND-EXIT-STATUS → DS-OP-RUN-COMMAND-EXIT-STATUS\n  RQ-TS-VERIFY-ERROR-PROPAGATION → DS-TS-ERROR-PROPAGATION-E2E\n  RQ-TS-VERIFY-HELLO-RUN → DS-TS-HELLO-RUN-E2E\n  RQ-UI-STDOUT-HELLO-WORLD → DS-FN-PRINT-HELLO-WORLD, DS-IF-CONSOLE-HELLO-WORLD"
+    },
+    {
+      "name": "trace_map_strict_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "check.sh --strict が合格:\n章に依存の規則があれば dependencies.json に書き写す）\n✓ 依存チェックに合格しました（規則なし）\n\nAcceptance Checker（受け入れ判定）\n==================================================\nテストディレクトリ（e2e）が無いので受け入れ判定を省く（E2E の有無は implementation_completeness_checker.py が確かめる）\n\n最終報告に貼る部分（見出しと表をこのまま貼る。行を足すのは、スクリプトが読めない実装要素（画面・設定項目）だけ）\n--------------------------------------------------\n### 未マッピング一覧\n\n| 実装要素（修飾名） | 対応表の DS-ID | 設計書に DS-ID があるか | 対応する RQ-ID | 要件定義書に RQ-ID があるか | 状態 |\n|---|---|---|---|---|---|\n| 該当なし | ― | ― | ― | ― | ― |\n\n要件なし（作りすぎ）: 0 件"
+    }
+  ]
+}

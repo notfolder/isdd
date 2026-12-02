@@ -389,5 +389,72 @@ class AcceptanceCheckerTest(TempDirMixin, unittest.TestCase):
         self.assertIn("受け入れ判定を省く", out)
 
 
+REPORT_DESIGN = DESIGN.replace("| `DS-TS-ORDER-E2E` | `RQ-TS-VERIFY-ORDER` |", """| `DS-MD-ORDER` | `RQ-FT-CREATE-ORDER` |
+| `DS-FN-CREATE` | `RQ-FT-CREATE-ORDER` |
+| `DS-FN-EXPORT` | `RQ-FT-EXPORT-ORDER` |
+| `DS-TS-ORDER-E2E` | `RQ-TS-VERIFY-ORDER` |""")
+
+REPORT_MAP = MAP + """| `DS-MD-ORDER` | `src/order.py` | |
+| `DS-FN-CREATE` | `src/order.py::create` | |
+"""
+
+
+class ReportPartTest(TempDirMixin, unittest.TestCase):
+    """最終報告に貼る部分（build-review.md の手順 6、final-report.md のひな形）"""
+
+    run_checker = AcceptanceCheckerTest.run_checker
+
+    def setUp(self):
+        super().setUp()
+        write(self.tmp, "docs/requirements.md", REQ)
+        write(self.tmp, "e2e/test_order.py", "def test_create_order():\n    pass\n")
+        write(self.tmp, "e2e/test_perf.py", "def test_response():\n    pass\n")
+        write(self.tmp, "docs/detail_design.md", REPORT_DESIGN)
+        write(self.tmp, "docs/trace_map.md", REPORT_MAP)
+        write(self.tmp, "src/order.py", "def create():\n    pass\n")
+        write(self.tmp, "e2e/results/e2e.xml", junit(ALL_PASS))
+
+    def report_part(self, *extra):
+        code, out = self.run_checker("--src", "src", *extra)
+        return code, out.split("最終報告に貼る部分", 1)[1] if "最終報告に貼る部分" in out else ""
+
+    # 未マッピングが無くても見出しと 6 列の表（「該当なし」の行）と件数を出し、判定は 1 行にまとめる。--strict のときだけ出す
+    def test_no_unmapped_prints_table_with_none_row(self):
+        code, part = self.report_part("--strict")
+        self.assertEqual(code, 0, part)
+        self.assertIn("### 未マッピング一覧", part)
+        self.assertIn("| 実装要素（修飾名） | 対応表の DS-ID | 設計書に DS-ID があるか | 対応する RQ-ID | 要件定義書に RQ-ID があるか | 状態 |", part)
+        self.assertIn("| 該当なし | ― | ― | ― | ― | ― |", part)
+        self.assertIn("要件なし（作りすぎ）: 0 件", part)
+        self.assertIn("4 件すべて合格", part)
+        self.assertEqual(self.report_part()[1], "")
+
+    # 対応表に無い公開関数は「対応表未登録」の行になり、作りすぎの件数は読み手が数える
+    def test_unregistered_function_is_listed(self):
+        write(self.tmp, "src/order.py", "def create():\n    pass\n\n\ndef extra():\n    pass\n")
+        _, part = self.report_part("--strict")
+        self.assertIn("| `src/order.py::extra` | なし | ― | ― | ― | 対応表未登録 |", part)
+        self.assertNotIn("該当なし", part)
+        self.assertIn("「対応表未登録」の 1 行のうち", part)
+
+    # 対応表の DS-ID が設計書に無ければ「設計未定義」、設計書の対応する RQ-ID が要件定義書に無ければ「要件未定義」
+    def test_undefined_design_and_requirement_are_listed(self):
+        write(self.tmp, "src/order.py", "def create():\n    pass\n\n\ndef export():\n    pass\n\n\ndef ghost():\n    pass\n")
+        write(self.tmp, "docs/trace_map.md", REPORT_MAP + "| `DS-FN-EXPORT` | `src/order.py::export` | |\n| `DS-FN-GHOST` | `src/order.py::ghost` | |\n")
+        _, part = self.report_part("--strict")
+        self.assertIn("| `src/order.py::export` | `DS-FN-EXPORT` | あり | `RQ-FT-EXPORT-ORDER` | なし | 要件未定義 |", part)
+        self.assertIn("| `src/order.py::ghost` | `DS-FN-GHOST` | なし | ― | ― | 設計未定義 |", part)
+        self.assertNotIn("src/order.py::create", part)
+
+    # 合格以外の行（検証方法なしなど）だけを、列を変えずに載せる
+    def test_only_rows_other_than_passed_are_listed(self):
+        write(self.tmp, "docs/requirements.md", REQ.replace("| `RQ-NF-RESPONSE-1S` | 応答 | `RQ-BK-X` |",
+                                                           "| `RQ-NF-RESPONSE-1S` | 応答 | `RQ-BK-X` |\n| `RQ-OP-BACKUP` | 退避 | `RQ-BK-X` |"))
+        _, part = self.report_part("--strict")
+        self.assertRegex(part, r"\| `RQ-OP-BACKUP` \|.*\| 検証方法なし \|")
+        self.assertNotIn("RQ-FT-CREATE-ORDER", part)
+        self.assertNotIn("すべて合格", part)
+
+
 if __name__ == "__main__":
     unittest.main()

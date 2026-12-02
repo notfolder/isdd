@@ -8,6 +8,7 @@
         "spec-bugfix.md",
         "spec-design.md",
         "hearing-rules.md",
+        "requirements-hearing.md",
         "requirements-chapters.md",
         "design-chapters.md",
         "design-completeness.md",
@@ -52,6 +53,7 @@
     "isdd-extension": {
       "references": [
         "extension-rules.md",
+        "extension-authoring.md",
         "hearing-rules.md",
         "external-credentials.md"
       ],
@@ -77,6 +79,7 @@
     "isdd-reverse-engineering": {
       "references": [
         "hearing-rules.md",
+        "requirements-hearing.md",
         "id-definitions.md",
         "requirements-chapters.md",
         "design-chapters.md",
@@ -96,6 +99,7 @@
     "isdd-settings": {
       "references": [
         "extension-rules.md",
+        "extension-authoring.md",
         "hearing-rules.md",
         "external-credentials.md"
       ],

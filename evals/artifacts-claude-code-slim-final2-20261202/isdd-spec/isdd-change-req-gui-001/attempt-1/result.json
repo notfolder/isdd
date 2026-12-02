@@ -1,0 +1,43 @@
+{
+  "task_id": "isdd-change-req-gui-001",
+  "name": "やることリストに期限を足す 変更要件定義（画面を持つシステム）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-9ai73z0p",
+  "session_id": "e1f99f75-e190-40d1-bdc8-ef350bddb474",
+  "started": "2026-12-02T17:43:40",
+  "finished": "2026-12-02T17:45:54",
+  "pass": true,
+  "grades": [
+    {
+      "name": "rq_integrity_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_integrity_checker.py が合格:\nRQ Integrity Checker\n==================================================\n文書種別: 変更要件定義書（[追加] / [削除] を検出）。RQ-BZ の存在確認は省く\n検出: RQ-* ID 総数: 23\n  - RQ-BK-*: 2件\n  - RQ-BZ-*: 1件\n  - RQ-DT-*: 3件\n  - RQ-FT-*: 9件\n  - RQ-TS-*: 5件\n  - RQ-UI-*: 3件\n\n確認の記録: 未チェック\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 23\n  - RQ-BK-*: 2件\n  - 非BK/BZ要件: 20件\n  - BKマッピング欠落: 0件\n  - 孤立BK: 0件\n  - フォーマット違反: 0件\n  - 受け入れテスト欠落: 0件（シナリオ 5 本）"
+    },
+    {
+      "name": "screen_headings_and_images_written",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/*/change_requirements.md: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "canonical_requirements_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/requirements.md は変わっていない"
+    },
+    {
+      "name": "each_changed_screen_has_image",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: 一覧画面（RQ-UI-TODO-LIST-WITH-DUE-DATE-SCREEN）と編集画面（RQ-UI-TODO-EDIT-SCREEN）の両方に、コードブロックの画面イメージがある。条件2: 一覧画面のイメージには、登録欄の期限入力、「期限」の列、各行の[編集]ボタンが描かれている。編集画面のイメージには、件名と期限の入力欄、[保存]と[やめる]のボタンが描かれている。保存後に一覧へ戻ることや、やめたときに内容が変わらないことは文章で書かれているが、確かめるのに必要な要素（ボタンと入力欄の存在）は図だけで確かめられる。軽微な点として、一覧イメージの列の位置がずれているが、読み取りを妨げない。"
+    },
+    {
+      "name": "confirm_response_points_to_screens_and_rows",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1. 画面イメージの指示は読み手が分かる。最後の応答に画面の RQ-ID と画面名（RQ-UI-TODO-LIST-WITH-DUE-DATE-SCREEN 一覧画面（期限つき）、RQ-UI-TODO-EDIT-SCREEN 編集画面）を挙げ、「画面イメージ（4-5）も見てください」と頼んでいる。2. 自分で決めた項目の表は応答の中に番号 1〜6 付きで貼られ、「1-2 の表で直したい行は、番号と直し方で答えてください」と書かれているので、番号で行を指して直しを頼める。"
+    }
+  ]
+}

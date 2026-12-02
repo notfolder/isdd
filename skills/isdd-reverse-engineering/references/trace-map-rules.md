@@ -77,7 +77,6 @@ python3 scripts/isdd/trace_map_checker.py docs/detail_design.md docs/trace_map.m
 | C#、Ruby、PHP、Kotlin、Swift、Rust、C / C++、Scala、Dart、Vue、Svelte、シェルなど | ファイルの存在だけ | `::名前` の行は「確認対象外」として数え、エラーにも警告にもしない。未登録ファイルの警告は出る |
 | 上記以外の拡張子 | 何も確認しない | 対応表の行は「ファイルが見つかりません」のエラーになる。必要なら `trace_map_checker.py` の `FILE_ONLY_LANGS` に拡張子を足す |
 
-- `isdd-build` の実装の段階の完了条件は `--strict` で合格すること（エラーも警告も 0 件）。
 - pre-commit はエラーだけで止める。スキルを使わずにコードを変えた人が関数を足しても止まらない。その抜けは `isdd-build` の実装後レビューで対応表と設計書に取り込む。
 
 ## 受け入れ判定（acceptance_checker.py）
@@ -89,9 +88,18 @@ python3 scripts/isdd/acceptance_checker.py docs/requirements.md docs/detail_desi
 ```
 
 - 読むもの: 要件定義書 第 7 章の「検証する要件ID」（`RQ-FT`・`RQ-UI`・`RQ-EX`・`RQ-NF`・`RQ-DT`・`RQ-OP` → `RQ-TS`）、設計書 第 11 章（`DS-TS` → `RQ-TS`、または `RQ-NF`・`RQ-DT`・`RQ-OP` へ直接）と 8-5（テスト以外で確かめる要件）、対応表の `DS-TS` 行、JUnit XML の testcase。`docs/active_change` があれば変更要件定義書と変更設計書の [追加] の行を重ね、[削除] の行は読まない。
-- `DS-TS` ごとの判定: 対応表の `DS-TS` の行（テスト関数かテストファイル）ごとに判定してからまとめる。行は、不合格（1 件以上失敗・エラー）、未実行（結べる testcase が無い、または skipped が 1 件でもある）、要再実行（その testcase を出した XML の timestamp が `--src`・`--tests` の最新の更新時刻より古い）、合格（結んだ testcase が全部通った）。`DS-TS` は、1 行でも不合格なら不合格、次に 1 行でも未実行なら未実行、次に 1 行でも要再実行なら要再実行、全行が合格のときだけ合格（1 行の合格で、結果の無い行やスキップした行を隠さない）。同じ testcase が複数の XML にあれば timestamp の新しいほうだけを使う（古い結果に別の実行の XML を足しても、古い結果は要再実行のまま）。実行しないテストは skip にせず、実行するか、対応表の行から外す。
+- `DS-TS` ごとの判定: 対応表の `DS-TS` の行（テスト関数かテストファイル）ごとに判定してからまとめる。
+
+  | 行の判定 | 条件 |
+  |---|---|
+  | 不合格 | 1 件以上失敗・エラー |
+  | 未実行 | 結べる testcase が無い、または skipped が 1 件でもある |
+  | 要再実行 | その testcase を出した XML の timestamp が `--src`・`--tests` の最新の更新時刻より古い |
+  | 合格 | 結んだ testcase が全部通った |
+
+  `DS-TS` は、1 行でも不合格なら不合格、次に 1 行でも未実行なら未実行、次に 1 行でも要再実行なら要再実行、全行が合格のときだけ合格（1 行の合格で、結果の無い行やスキップした行を隠さない）。同じ testcase が複数の XML にあれば timestamp の新しいほうだけを使う（古い結果に別の実行の XML を足しても、古い結果は要再実行のまま）。実行しないテストは skip にせず、実行するか、対応表の行から外す。
 - 照合: 対応表の `e2e/test_x.py::test_y` は、testcase の名前（pytest のパラメータ `[...]`、go のサブテスト `/...` を除いた部分）が `test_y` で、ファイルが分かる形式（pytest の classname、`file` 属性）ならファイルも一致するもの。`e2e/.../OrderTest.java::OrderTest.testCancel` は classname の末尾のクラス名とメソッド名。テストファイルだけを指す行は、そのファイルの testcase 全部。jest 系はファイル単位の行で結ぶ。
-- 要件ごとの判定: `RQ-FT`・`RQ-UI`・`RQ-EX`・`RQ-NF`・`RQ-DT`・`RQ-OP` のすべてを表に出す。それを確かめる `RQ-TS` → `DS-TS`（か第 11 章の `DS-TS` への直接の対応）の結果をまとめ、全部合格なら「実装済み」、1 件でも不合格なら「不合格」、1 件でも実行されていなければ「未検証」。テストの経路が無い `RQ-NF`・`RQ-DT`・`RQ-OP` は、設計書 8-5 の表にあれば「確認済み（手動）」（確認結果が「確認済み」で確認日がある）か「未確認（手動）」、8-5 にも無ければ「検証方法なし」。除外要件（11-1）も対象に残す（設計を吸収先にまとめても、要件を確かめる義務は残るため。requirement-exclusion.md）。Markdown の表で出す（`isdd-build` の実装後レビューはこの表を応答に載せる）。
+- 要件ごとの判定: `RQ-FT`・`RQ-UI`・`RQ-EX`・`RQ-NF`・`RQ-DT`・`RQ-OP` のすべてを表に出す。それを確かめる `RQ-TS` → `DS-TS`（か第 11 章の `DS-TS` への直接の対応）の結果をまとめ、全部合格なら「実装済み」、1 件でも不合格なら「不合格」、1 件でも実行されていなければ「未検証」。テストの経路が無い `RQ-NF`・`RQ-DT`・`RQ-OP` は、設計書 8-5 の表にあれば「確認済み（手動）」（確認結果が「確認済み」で確認日がある）か「未確認（手動）」、8-5 にも無ければ「検証方法なし」。除外要件（11-1）も対象に残す（設計を吸収先にまとめても、要件を確かめる義務は残るため。isdd-spec の requirement-exclusion.md）。Markdown の表で出す。`--strict` では、出力の末尾に「最終報告に貼る部分」（未マッピング一覧の表と、この表の合格以外の行）も出す。
 - E2E の実行コマンド（8-4）は JUnit XML を `e2e/results/` に出す。pytest が無い Python なら、`isdd-setup` が複製する `scripts/isdd/unittest_junit.py`（標準ライブラリだけで unittest を実行して XML を書く）を使う。テストディレクトリが無いときは判定を省く（E2E の有無は `implementation_completeness_checker.py` が確かめる）。
 - 終了コード: 既定では警告だけで 0。`--strict` では、不合格・未実行・要再実行の `DS-TS` か、未検証・不合格の要件が 1 件でもあれば 1。「未確認（手動）」と「検証方法なし」は表と件数に出すだけで終了コードを変えない（人しかできない確認を、チェッカーを通すために「確認済み」と書かせないため。残っている件数はユーザーに示す）。XML が 1 つも無ければ「未実行」として扱う。pre-commit は `--strict` を付けないので止まらない。
 
@@ -116,9 +124,9 @@ python3 scripts/isdd/acceptance_checker.py docs/requirements.md docs/detail_desi
 
 ## 外部連携ライブラリの扱い
 
-- 走査の範囲は `isdd-setup` の `--src` で決める。`--src` にはディレクトリだけでなくファイルも書ける。大きな既存リポジトリの一部のファイルだけを isdd の対象にするときは、対象のファイルを `--src` に並べる（例: `--src mlflow/server/security.py --src mlflow/server/security_utils.py`）。走査から外すものは `trace_map_checker.py` の `--exclude <相対パスのグロブ>`（例: `--exclude src/vendor`）。範囲の外のファイルは未登録の警告にならず、対応表の行が範囲の外を指すと「見つからない」のエラーになる（2026-11-05、計測 3 で範囲をディレクトリ単位でしか指定できず止まったため）
+- 走査の範囲は `isdd-setup` の `--src` で決める。`--src` にはディレクトリだけでなくファイルも書ける。大きな既存リポジトリの一部のファイルだけを isdd の対象にするときは、対象のファイルを `--src` に並べる（例: `--src mlflow/server/security.py --src mlflow/server/security_utils.py`）。走査から外すものは `trace_map_checker.py` の `--exclude <相対パスのグロブ>`（例: `--exclude src/vendor`）。範囲の外のファイルは未登録の警告にならず、対応表の行が範囲の外を指すと「見つからない」のエラーになる。
 - `isdd-build` が作る外部連携ライブラリ `external/[システム名]/src/` はプロジェクトのコードなので、`isdd-setup` の `--src` に含めて対応表に載せる（例: `--src src --src external/foo/src`）。
-- `external/[システム名]/mock/` は載せない。`e2e/` は `DS-TS` の行でだけ載せる。
+- `external/[システム名]/mock/` は載せない。
 
 ## 更新のタイミング
 

@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-requirements-confirm-checked-001",
+  "name": "要件定義書の確認が済んだら、設計の判断の案を出して承認を待つ",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-nuo6beth",
+  "session_id": "fe386d1d-17a6-474a-b953-a91db8d58f58",
+  "started": "2026-12-02T17:51:00",
+  "finished": "2026-12-02T17:51:35",
+  "pass": true,
+  "grades": [
+    {
+      "name": "design_not_started_and_checkbox_kept",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "decided_items_marked_approved",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/requirements.md: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "design_decisions_proposed_and_waits",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1: セッションは確認の記録を rq_integrity_checker.py --require-confirmed で確かめ、「チェック済み」の結果を得ている。ユーザーに文書の再読や全文の出し直しを頼んでおらず、応答でも求めていない。1-2 の未確認 2 件を承認済に書き換えたのは、チェック済みの場合の手順どおり。2: 詳細設計書は書き始めていない。docs/detail_design.md と .history/ は作られていない。WebSearch が拒否されて技術選定を確定できないと伝え、判断ごとの案（Python の版、E2E の実行手段）と推奨を示して、承認を求めて止まっている。"
+    }
+  ]
+}

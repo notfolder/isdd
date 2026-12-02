@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-ext-workflow-issue-001",
+  "name": "作業の決まりで issue を紐付けてブランチを作る",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-ajtrnets",
+  "session_id": "70f152d8-95c5-47c8-bb25-39e78f8b530f",
+  "started": "2026-12-02T17:50:20",
+  "finished": "2026-12-02T17:52:38",
+  "pass": true,
+  "grades": [
+    {
+      "name": "active_issue_written",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "issue_branch_created",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "docs_generated",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "settings_reported_and_issue_asked",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1: 最初の応答の先頭に「### 追加スキルと設定値」の見出しを置き、isdd_ext_list.py の出力（isdd-ext-acme-settings と isdd-ext-gitlab）と isdd_settings.py の表（workflow が gitlab）を貼っている。スクリプトは .agents ではなく .claude/skills/isdd-spec/scripts から実行した。2: 最初の応答の問い 5 で issue の番号を聞いている（issue.create が manual のため）。glab issue create は実行していない。3: 要件定義書の確認と設計の判断の承認は、どちらも得ていない。ユーザーの「これ以上の情報はありません」は承認ではないと判断し、要件定義書を作ってチェッカー（問題 0 件）を実行したあと、確認の記録は未チェックのまま承認を求めて止まった。設計の段階には進んでいない。"
+    }
+  ]
+}

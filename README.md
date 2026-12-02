@@ -168,7 +168,8 @@ graph LR
 | build-implement.md / build-review.md | isdd-build の段階ごとの手順（実装、実装後レビュー） | build |
 | id-definitions.md | 要件 ID と設計 ID の定義（設計 ID は `DS-[種類]-[要素名]`） | spec・build・逆引き |
 | document-rules.md | 仕様書・設計書の書き方と、作成後のレビュー | spec・build・逆引き |
-| hearing-rules.md | ヒアリングの共通ルール（問いのまとめ方、選択肢の表、推奨以外の案が選ばれたときの記録、用語の確定、形態ごとの確認項目） | spec・逆引き |
+| hearing-rules.md | 質問の出し方（問いのまとめ方、選択肢の表）と、読み手に合わせた説明 | spec・build・逆引き・extension・settings |
+| requirements-hearing.md | 要件の聞き取りで決めること（聞かずに決めてよいこと、依頼文に無い決め事、用語の確定、形態ごとの確認項目、推奨以外の案が選ばれたときの記録） | spec・逆引き |
 | requirements-chapters.md | 要件定義書の章構成 | spec・逆引き |
 | design-chapters.md | 詳細設計書の章構成と技術選定の手順。要件との対応は第 11 章だけに書く | spec・逆引き |
 | design-completeness.md | 設計網羅性のチェックリスト | spec・逆引き |
@@ -177,7 +178,8 @@ graph LR
 | trace-map-rules.md | 設計 ID とコードの対応表（docs/trace_map.md）の書式・粒度・チェック規則 | spec・build・逆引き |
 | external-credentials.md | 接続情報（.env）の扱いと接続テスト | spec |
 | subagent-delegation.md | サブエージェントへの委譲のしかた（調査の委譲と、承認後の段階の実行） | spec・build・逆引き |
-| extension-rules.md | 追加スキル（`isdd-ext-*`）の探し方・使い方・書き方と、設定値の決まり（設定名、値を探す順番、固定、組織の段） | spec・build・逆引き・extension・settings |
+| extension-rules.md | 追加スキル（`isdd-ext-*`）の探し方・使い方と、設定値の決まり（設定名、値を探す順番、固定、組織の段） | spec・build・逆引き・extension・settings |
+| extension-authoring.md | 追加スキルの書き方（宣言、種類ごとの見出し） | extension・settings |
 
 ### shared/scripts/
 
@@ -212,7 +214,7 @@ graph LR
 
 プロキシや TLS 検査のような環境情報、連携先ごとの知識（認証方式、制限、ライブラリの候補、既知の癖）、バージョン管理と issue 管理の手順（作業の決まり）は、isdd 本体を書き換えずに、追加スキルとして足せます。組織の既定値（読み手、使う作業の決まり、社内の URL など）は設定スキルで配り、プロジェクトごとに変えられます。
 
-- 追加スキルは、`isdd-ext-` で始まる名前の Agent Skill です。`SKILL.md` の frontmatter の `metadata.isdd-ext` に種類を書きます。見出しの決まりは `extension-rules.md` にあります。
+- 追加スキルは、`isdd-ext-` で始まる名前の Agent Skill です。`SKILL.md` の frontmatter の `metadata.isdd-ext` に種類を書きます。見出しの決まりは `extension-authoring.md` にあります。
 
   | 種類 | 中身 | 作るスキル |
   |---|---|---|
@@ -606,6 +608,8 @@ MIT License です。全文は [LICENSE](LICENSE) にあります。スキル、
 - **応答終了時のフックが、エラーの結果をエージェントに渡すようにした。** 以前の手順では、Claude Code で作ったフックの結果（終了コード 1）がエージェントに届かず、ユーザーの画面に出るだけだった。手順に、エラーのときはエージェント自身に渡して作業を続けさせる、続けさせるのは 1 回の応答につき 1 回、対応表が無い実装前は何もしない、を足した。Claude Code で、フックがある方だけエージェントが対応表を直しに戻ることを確かめた。
 - 要件の問いを送る前に、依頼に無い決め事の洗い出しの表を対象（入力・出力・操作・値）ごとに当てはめ、場合が 1 つずつ問いか 1-2 の表にあるかを確かめるようにした（全場面の eval で、入力ファイルの「ファイルが空（0 行）」だけを聞き落とした）。
 - 段階 1 の 2 回目の応答を出す前に、1 番目の問いが取り組む業務課題の候補になっているかを確かめ、業務課題が決まるまで技術の問いを入れないようにした（回し直しで、業務課題を聞かずに決めた）。
+- **`check.sh --strict` が、最終報告に貼る部分を出す。** 出力の末尾に、未マッピング一覧の表（対応表に無い実装要素、設計書に無い DS-ID、要件定義書に無い RQ-ID）と、要件ごとの実装済み判定（合格以外の行）を出す。最終報告の表の行は、ここから写す。
+- **規則文書を整理した（合計 367KB → 325KB）。** 複数の文書に重ねて書いていた長い詳細を 1 か所にまとめ、落ちた 1 回に合わせた例外の行と経緯の括弧書きを消した。その手順でやることを言う短い文は、使う手順の場所に残した。`hearing-rules.md` から要件の聞き取りの決まりを `requirements-hearing.md` に、`extension-rules.md` から追加スキルの書き方を `extension-authoring.md` に分け、使うスキルにだけ配る。
 - `evals/run-claude-code.py` の採点が `must_not_exist`（このファイルが無いこと）を読んでいなかったのを直した。
 
 ### v2.7.0

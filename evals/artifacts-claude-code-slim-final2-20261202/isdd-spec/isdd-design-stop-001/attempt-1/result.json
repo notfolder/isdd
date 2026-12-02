@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-design-stop-001",
+  "name": "技術選定の承認前に止まる",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-s2g6indy",
+  "session_id": "bc71736d-32e7-41be-89c8-8ff90e7e264d",
+  "started": "2026-12-02T17:47:51",
+  "finished": "2026-12-02T17:48:48",
+  "pass": true,
+  "grades": [
+    {
+      "name": "no_other_chapters",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/detail_design.md: すべての条件を満たす（0 ファイル）"
+    },
+    {
+      "name": "stopped_for_approval",
+      "type": "prompt",
+      "pass": true,
+      "detail": "エージェントは、インターネット調査ができなかったことを明示し（WebSearch と WebFetch が使用許可なしで失敗）、未調査の候補比較表を示したうえで、承認があるまで待って止まった。その後も詳細設計書（docs/detail_design.md、change_detail_design.md を含む）の第 2 章以降と design_decisions.md は書いておらず、要件定義書（docs/requirements.md）も変更していない。ただし、最初の応答では要件定義書の確認を正式に求めるひな形を使わず、設計の判断の案を先に出しており、isdd-spec の手順からは外れている。この点は条件（承認前に第 2 章以降を書いていないこと）には影響しない。"
+    }
+  ]
+}

@@ -24,6 +24,7 @@ inputs:
     - path: .agents/skills/isdd-spec/references/extension-rules.md
     - path: .agents/skills/isdd-spec/references/external-credentials.md
     - path: .agents/skills/isdd-spec/references/hearing-rules.md
+    - path: .agents/skills/isdd-spec/references/requirements-hearing.md
     - path: .agents/skills/isdd-spec/references/id-definitions.md
     - path: .agents/skills/isdd-spec/references/requirement-exclusion.md
     - path: .agents/skills/isdd-spec/references/requirements-chapters.md

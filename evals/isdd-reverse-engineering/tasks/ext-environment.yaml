@@ -49,6 +49,7 @@ inputs:
     - path: .agents/skills/isdd-reverse-engineering/references/design-completeness.md
     - path: .agents/skills/isdd-reverse-engineering/references/document-rules.md
     - path: .agents/skills/isdd-reverse-engineering/references/hearing-rules.md
+    - path: .agents/skills/isdd-reverse-engineering/references/requirements-hearing.md
     - path: .agents/skills/isdd-reverse-engineering/references/id-definitions.md
     - path: .agents/skills/isdd-reverse-engineering/references/requirements-chapters.md
     - path: .agents/skills/isdd-reverse-engineering/references/subagent-delegation.md

@@ -122,6 +122,7 @@ class Requirements:
         self.tested: Set[str] = set()  # RQ-FT・RQ-UI・RQ-EX の全 ID
         self.optional: Set[str] = set()  # RQ-NF・RQ-DT・RQ-OP の全 ID
         self.has_verify_column = False
+        self.all_ids: Set[str] = set()  # 要件定義書にある全 RQ-ID
 
     def read(self, path: Path):
         if not path.exists():
@@ -130,6 +131,7 @@ class Requirements:
         verify_col: Optional[int] = None
         for line in lines:
             for i in _ids(RQ_PATTERN, line):
+                self.all_ids.add(i)
                 if i.startswith(TESTED_CATEGORIES):
                     self.tested.add(i)
                 elif i.startswith(OPTIONAL_CATEGORIES):
@@ -155,6 +157,7 @@ class Requirements:
     def drop(self, ids: Set[str]):
         """進行中の変更で削除する要件・RQ-TS を判定の対象から外す"""
         self.tested -= ids
+        self.all_ids -= ids
         self.optional -= ids
         for ts in ids:
             self.ts_verifies.pop(ts, None)
@@ -170,6 +173,7 @@ class Design:
         self.excluded: Set[str] = set()
         self.all_ds_ts: Set[str] = set()
         self.manual: Dict[str, Tuple[str, bool]] = {}  # RQ-* → (確認方法, 確認済みか)
+        self.ds_to_rq: Dict[str, Set[str]] = defaultdict(set)  # 第 11 章の全 DS-ID → RQ-*
 
     def read(self, path: Path):
         if not path.exists():
@@ -200,7 +204,10 @@ class Design:
             self.all_ds_ts.update(ds_ids)
             if in_exclusion:
                 self.excluded.update(_ids(RQ_PATTERN, line))
-            elif in_mapping and ds_ids:
+            elif in_mapping:
+                for d in _ids(DS_PATTERN, line):
+                    self.ds_to_rq[d] |= set(_ids(RQ_PATTERN, line))
+            if in_mapping and ds_ids:
                 rqs = set(_ids(RQ_PATTERN, line))
                 for d in ds_ids:
                     self.ts_to_rq[d] |= rqs
@@ -378,6 +385,81 @@ def match_cases(qualified: str, cases: List[TestCase]) -> List[TestCase]:
     return out
 
 
+UNMAPPED_HEADER = "| 実装要素（修飾名） | 対応表の DS-ID | 設計書に DS-ID があるか | 対応する RQ-ID | 要件定義書に RQ-ID があるか | 状態 |"
+PASSED_VERDICTS = ('実装済み', '確認済み（手動）')
+
+
+def unmapped_lines(req: 'Requirements', design: 'Design', design_path: Path, map_path: Path, src_dirs: List[str],
+                   test_dirs: List[str], active_change: Optional[str], granularity: str) -> Optional[List[str]]:
+    """未マッピング一覧の行と件数の行。対応表チェックと同じ読み方で、対応表・設計書・要件定義書を逆にたどる。
+
+    設計書か対応表が無ければ None。
+    """
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    try:
+        import trace_map_checker as tmc
+    except ImportError:
+        return None
+    change_design = tmc.resolve_active_change(Path(active_change)) if active_change else None
+    if change_design is not None and not change_design.exists():
+        change_design = None
+    checker = tmc.TraceMapChecker(design_path, map_path, [Path(s) for s in src_dirs], Path.cwd().resolve(),
+                                  change_design, [Path(t) for t in test_dirs], granularity)
+    checker.run()
+    if not design_path.exists() or not map_path.exists():
+        return None
+    lines: List[str] = []
+    for qualified in checker.unregistered:
+        lines.append(f"| `{qualified}` | なし | ― | ― | ― | 対応表未登録 |")
+    for ds, qualified in checker.rows:
+        if ds.startswith('DS-TS-'):
+            continue
+        if ds not in checker.design_ids:
+            lines.append(f"| `{qualified}` | `{ds}` | なし | ― | ― | 設計未定義 |")
+            continue
+        if not design.ds_to_rq:
+            continue
+        rqs = sorted(design.ds_to_rq.get(ds, set()))
+        missing = [r for r in rqs if r not in req.all_ids]
+        if not rqs:
+            lines.append(f"| `{qualified}` | `{ds}` | あり | なし | ― | 要件未定義 |")
+        elif missing:
+            lines.append(f"| `{qualified}` | `{ds}` | あり | {', '.join(f'`{r}`' for r in missing)} | なし | 要件未定義 |")
+    if not lines:
+        lines.append("| 該当なし | ― | ― | ― | ― | ― |")
+    lines.append("")
+    if checker.unregistered:
+        lines.append(f"要件なし（作りすぎ）: 「対応表未登録」の {len(checker.unregistered)} 行のうち、設計書に合う DS-ID が無いものを数えて書く")
+    else:
+        lines.append("要件なし（作りすぎ）: 0 件")
+    return lines
+
+
+def print_report_part(unmapped: Optional[List[str]], rows_out) -> None:
+    """最終報告にそのまま貼る部分（見出しと表）を出す。rows_out が None なら受け入れ判定を省いた回"""
+    print("\n最終報告に貼る部分（見出しと表をこのまま貼る。行を足すのは、スクリプトが読めない実装要素（画面・設定項目）だけ）")
+    print("-" * 50)
+    print("### 未マッピング一覧\n")
+    if unmapped is None:
+        print("設計書か対応表が無いので、一覧を作れません。")
+    else:
+        print(UNMAPPED_HEADER)
+        print("|---|---|---|---|---|---|")
+        for line in unmapped:
+            print(line)
+    if rows_out is None:
+        return
+    print("\n### 要件ごとの実装済み判定\n")
+    rest = [r for r in rows_out if r[4] not in PASSED_VERDICTS]
+    if not rest:
+        print(f"{len(rows_out)} 件すべて合格")
+        return
+    print("| RQ-ID | RQ-TS | DS-TS | テスト | 結果 |")
+    print("|---|---|---|---|---|")
+    for rq, ts, ds, tests, verdict in rest:
+        print(f"| `{rq}` | {ts} | {ds} | {tests} | {verdict} |")
+
+
 def main() -> int:
     args = sys.argv[1:]
     positional: List[str] = []
@@ -386,12 +468,13 @@ def main() -> int:
     test_dirs: List[str] = []
     strict = False
     active_change: Optional[str] = None
+    granularity = 'function'
     i = 0
     while i < len(args):
         a = args[i]
         if a == '--strict':
             strict = True
-        elif a in ('--junit', '--src', '--tests', '--active-change'):
+        elif a in ('--junit', '--src', '--tests', '--active-change', '--granularity'):
             if i + 1 >= len(args):
                 print(f"エラー: {a} に値がありません")
                 return 2
@@ -403,6 +486,8 @@ def main() -> int:
                 src_dirs.append(v)
             elif a == '--tests':
                 test_dirs.append(v)
+            elif a == '--granularity':
+                granularity = v
             else:
                 active_change = v
         elif a.startswith('--junit='):
@@ -450,6 +535,8 @@ def main() -> int:
 
     if test_dirs and not any(Path(d).exists() for d in test_dirs):
         print(f"テストディレクトリ（{', '.join(test_dirs)}）が無いので受け入れ判定を省く（E2E の有無は implementation_completeness_checker.py が確かめる）")
+        if strict:
+            print_report_part(unmapped_lines(req, design, design_path, map_path, src_dirs, test_dirs, active_change, granularity), None)
         return 0
 
     xml_paths: List[Path] = []
@@ -590,9 +677,13 @@ def main() -> int:
     bad_rq = rq_counts['不合格'] + rq_counts['未検証']
     if bad_ts == 0 and bad_rq == 0 and not warnings:
         print("✓ 受け入れ判定に合格しました")
+    elif strict:
+        print("✗ 受け入れ判定に失敗しました（--strict）")
+    if strict:
+        print_report_part(unmapped_lines(req, design, design_path, map_path, src_dirs, test_dirs, active_change, granularity), rows_out)
+    if bad_ts == 0 and bad_rq == 0 and not warnings:
         return 0
     if strict:
-        print("✗ 受け入れ判定に失敗しました（--strict）")
         return 1
     print("△ 受け入れ判定に未完了があります（--strict では失敗扱い）")
     return 0

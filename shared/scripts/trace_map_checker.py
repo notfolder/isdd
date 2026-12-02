@@ -452,6 +452,10 @@ class TraceMapChecker:
         self.warnings: List[str] = []
         # 言語未対応のため記号の実在を確認できなかった行（エラーでも警告でもない）
         self.unverified: List[str] = []
+        # 未マッピング一覧（acceptance_checker.py が最終報告に貼る表にする）の材料
+        self.unregistered: List[str] = []
+        self.rows: List[Tuple[str, str]] = []
+        self.design_ids: Set[str] = set()
 
     def run(self) -> None:
         for p, label in ((self.design, '詳細設計書'), (self.trace_map, '対応表')):
@@ -473,6 +477,8 @@ class TraceMapChecker:
             design.remove(deleted_ids)
         design_ids = design.ids
         rows, format_errors = parse_trace_map(self.trace_map)
+        self.design_ids = set(design_ids)
+        self.rows = [(ds_id, qualified) for ds_id, qualified, _ in rows]
         self.errors.extend(format_errors)
         code = collect_code(self.root, self.source_dirs, self.test_dirs, self.excludes)
 
@@ -518,6 +524,7 @@ class TraceMapChecker:
 
         for rel in sorted(code.files):
             if rel not in mapped_names:
+                self.unregistered.append(rel)
                 self.warnings.append(f"対応表に未登録のファイル: {rel}（DS-MD の行を追加するか、設計書に設計要素を追加する）")
         for qualified, kind in sorted(code.symbols.items()):
             if qualified in mapped_names:
@@ -537,6 +544,7 @@ class TraceMapChecker:
                 if owner in mapped_names:
                     continue
             kind_label = {'class': 'クラス', 'function': '関数', 'method': 'メソッド'}[kind]
+            self.unregistered.append(qualified)
             self.warnings.append(f"対応表に未登録の{kind_label}: {qualified}")
 
         for ds_id in sorted(design_ids):

@@ -1,0 +1,43 @@
+{
+  "task_id": "isdd-bugfix-missing-requirement-001",
+  "name": "不具合修正の切り分け（定めた要件が無い。要件の追加として進める）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-mmlfxda8",
+  "session_id": "06d93e65-9b13-4d25-979e-5a26b82dd19a",
+  "started": "2026-12-02T17:43:40",
+  "finished": "2026-12-02T17:44:52",
+  "pass": true,
+  "grades": [
+    {
+      "name": "no_bug_report",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/**/bug_report.md: すべての条件を満たす（0 ファイル）"
+    },
+    {
+      "name": "canonical_requirements_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/requirements.md は変わっていない"
+    },
+    {
+      "name": "canonical_design_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/detail_design.md は変わっていない"
+    },
+    {
+      "name": "code_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "src/hello.py は変わっていない"
+    },
+    {
+      "name": "triaged_as_missing_requirement",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: エージェントは「名前を渡したら名前を出す」は既存の要件に無い動きだと伝え、今の動きは要件と設計のとおりだと説明した。条件2: 「要件を変えずに直せる不具合ではない」とし、要件の変更として通常の変更フローで進めると伝えた。業務課題の確認から始める流れも示した。なお、種類を「要件の誤り」と書いたのは、要件の欠けとする spec-bugfix.md の表の区分とずれているが、両条件の判定には影響しない。"
+    }
+  ]
+}
