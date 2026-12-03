@@ -157,3 +157,16 @@
 | `environment` の追加スキルの「## モデルの等級」の表（エージェント / 上位 / 標準 / 軽量）を、等級の読み替えの表として出す。列が足りなければエラー | isdd_settings | `test_model_tier_table_from_environment_extension` |
 | 「## モデルの等級」は `environment` にだけ置き、列は エージェント / 上位 / 標準 / 軽量 | isdd_ext_check | `test_model_tier_table_only_in_environment_with_tier_columns` |
 | 作業の決まりがあるときだけ `commit-msg` フックを作る。番号の書き方は `--commit-ref` か設定値 `commit.ref`。番号の無いメッセージを拒否し、マージは通す | isdd_setup | `test_no_workflow_no_commit_msg_hook`、`test_commit_msg_hook_rejects_message_without_issue`、`test_commit_ref_from_workflow_settings` |
+
+## 利用マニュアル（docs/manual.md、README「マニュアルの更新」）
+
+マニュアルは規則文書ではないが、スキルと規則文書の内容を利用者向けに書き直したものなので、遅れを形で確かめる。
+
+| 規則 | 確かめる対象 | テスト |
+|---|---|---|
+| マニュアルの先頭の版の行は、スキルの `metadata.version` と同じ | docs/manual.md | `test_version_matches_the_skills` |
+| `skills/` のスキルは、すべてマニュアルに名前が出る | docs/manual.md | `test_every_skill_is_explained` |
+| isdd 本体が決める設定（`isdd_settings.py` の `BODY_SETTINGS`）の名前・選べる値・既定値は、すべてマニュアルに出る | docs/manual.md | `test_every_setting_and_choice_is_explained` |
+| マニュアルが引用する応答の見出し・決まった返事の文・ファイル名（`QUOTED` の表）は、出どころの文書に今もある | docs/manual.md と出どころの文書 | `test_quoted_phrases_still_exist_in_their_sources` |
+| マニュアルのリンク先と、リポジトリの中のパスは実在する | docs/manual.md | `test_links_and_paths_exist` |
+| 図は mermaid の `flowchart` か `sequenceDiagram` で書き、箱の中の改行に `\n` を使わない | docs/manual.md | `test_diagrams_are_mermaid_of_known_kinds` |
