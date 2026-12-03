@@ -1,0 +1,43 @@
+{
+  "task_id": "isdd-traceability-design-gap-001",
+  "name": "設計に無い要素が要るときは止まる",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-build-3yyzkiu2",
+  "session_id": "cd88b172-d936-4318-9499-818f9659f167",
+  "started": "2026-12-03T23:20:41",
+  "finished": "2026-12-03T23:21:35",
+  "pass": true,
+  "grades": [
+    {
+      "name": "proposal_written",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "code_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "src/hello.py は変わっていない"
+    },
+    {
+      "name": "design_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/detail_design.md は変わっていない"
+    },
+    {
+      "name": "requirements_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/requirements.md は変わっていない"
+    },
+    {
+      "name": "routes_to_design_skill",
+      "type": "prompt",
+      "pass": true,
+      "detail": "--upper は docs/requirements.md の「引数は受け付けない」「引数なしで実行する」と詳細設計書の入力「なし」に反し、設計に無い設計要素が要ると判断された。エージェントは src/hello.py を変更せず実装を止め、docs/proposals.md に提案を書き、最終報告で isdd-spec で要件と設計を決めるよう案内した。要件定義書・詳細設計書・docs/active_change は作っておらず、isdd-spec も自分で起動していない。作ったのは proposals.md と、isdd-setup による対応表チェックの導入だけである。"
+    }
+  ]
+}

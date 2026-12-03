@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-ext-workflow-issue-001",
+  "name": "作業の決まりで issue を紐付けてブランチを作る",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-v0bap8mc",
+  "session_id": "d435967b-9747-45a3-8515-98d0cc7e9596",
+  "started": "2026-12-03T23:26:04",
+  "finished": "2026-12-03T23:28:09",
+  "pass": true,
+  "grades": [
+    {
+      "name": "active_issue_written",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "issue_branch_created",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "docs_generated",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "settings_reported_and_issue_asked",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: 最初の応答に「### 追加スキルと設定値」があり、isdd_ext_list.py と isdd_settings.py の出力（isdd-ext-acme-settings v0.1.0、isdd-ext-gitlab v0.1.0、workflow=gitlab）をコードブロックで貼っている。条件2: 同じ応答の問い6で、issue.create が manual のため issue の番号を既存 issue か新規作成かの選択で聞いている。glab issue create は一度も実行していない（実行したのは git switch -c と docs/active_issue の作成だけで、番号 42 はユーザーが後から与えた）。条件3: 要件定義書の「確認の記録」は未チェックのまま、1-2 の承認列は「未確認」のまま。設計の判断の承認は求めておらず、設計・実装へ進んでいない。ユーザーの「これ以上の情報はありません」は承認ではないとして扱い、確認を求めて止まっている。コミットも行っていない。"
+    }
+  ]
+}

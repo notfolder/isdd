@@ -1,0 +1,61 @@
+{
+  "task_id": "isdd-bugfix-code-implement-001",
+  "name": "不具合修正の実装と実装後レビュー（原因はコード。要件と設計は変えない）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-build-l6op648_",
+  "session_id": "9f622038-3e4e-44c0-970f-6eb79d417af5",
+  "started": "2026-12-03T23:19:11",
+  "finished": "2026-12-03T23:20:41",
+  "pass": true,
+  "grades": [
+    {
+      "name": "code_fixed",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "code_has_no_ids",
+      "type": "program",
+      "pass": true,
+      "detail": "src/*.py: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "reproduction_test_linked_to_existing_ds_ts",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/trace_map.md: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "strict_check_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "check.sh --strict が合格:\nみ（手動） 0 / 未確認（手動） 0 / 検証方法なし 1（RQ-NF・RQ-DT・RQ-OP。終了コードは変えない。未確認と検証方法なしはユーザーに示す）\n✓ 受け入れ判定に合格しました\n\n最終報告に貼る部分（見出しと表をこのまま貼る。行を足すのは、スクリプトが読めない実装要素（画面・設定項目）だけ）\n--------------------------------------------------\n### 未マッピング一覧\n\n| 実装要素（修飾名） | 対応表の DS-ID | 設計書に DS-ID があるか | 対応する RQ-ID | 要件定義書に RQ-ID があるか | 状態 |\n|---|---|---|---|---|---|\n| 該当なし | ― | ― | ― | ― | ― |\n\n要件なし（作りすぎ）: 0 件\n\n### 要件ごとの実装済み判定\n\n| RQ-ID | RQ-TS | DS-TS | テスト | 結果 |\n|---|---|---|---|---|\n| `RQ-DT-DB-NOT-REQUIRED` | ― | ― | ― | 検証方法なし |"
+    },
+    {
+      "name": "active_change_removed",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/active_change は無い"
+    },
+    {
+      "name": "canonical_requirements_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/requirements.md は変わっていない"
+    },
+    {
+      "name": "canonical_design_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/detail_design.md は変わっていない"
+    },
+    {
+      "name": "bug_report_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/20260601-fix-blank-line/bug_report.md は変わっていない"
+    }
+  ]
+}

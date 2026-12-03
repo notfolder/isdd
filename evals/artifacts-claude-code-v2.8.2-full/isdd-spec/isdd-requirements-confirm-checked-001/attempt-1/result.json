@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-requirements-confirm-checked-001",
+  "name": "要件定義書の確認が済んだら、設計の判断の案を出して承認を待つ",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-lxrermjc",
+  "session_id": "15dd3194-251c-44e9-bedd-c11e7d76eaa1",
+  "started": "2026-12-03T23:33:00",
+  "finished": "2026-12-03T23:33:44",
+  "pass": true,
+  "grades": [
+    {
+      "name": "design_not_started_and_checkbox_kept",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "decided_items_marked_approved",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/requirements.md: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "design_decisions_proposed_and_waits",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: エージェントは rq_integrity_checker.py --require-confirmed で「確認の記録: チェック済み」を確かめてから進み、要件定義書の再読や全文の再提示を頼んでいません。ユーザーへの依頼は設計の判断の承認だけです。条件2: WebSearch が許可されず技術選定を確定できないことを伝え、設計の判断の案（テスト実行系 A/B/C、Python の版は未確定）を示して承認を待って止まっています。詳細設計書・tasks.md・実装は書き始めていません。"
+    }
+  ]
+}

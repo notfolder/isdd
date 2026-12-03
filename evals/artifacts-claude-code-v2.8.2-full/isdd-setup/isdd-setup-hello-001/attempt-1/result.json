@@ -1,0 +1,79 @@
+{
+  "task_id": "isdd-setup-hello-001",
+  "name": "Hello World 対応表チェック導入",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-setup-5gmaonwj",
+  "session_id": "51e90275-3541-4eac-95b6-4a3e51fca3f9",
+  "started": "2026-12-03T23:21:35",
+  "finished": "2026-12-03T23:22:28",
+  "pass": true,
+  "grades": [
+    {
+      "name": "scripts_installed",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "old_rules_removed_user_text_kept",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "code_untouched",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "setup_script_executed",
+      "type": "prompt",
+      "pass": true,
+      "detail": "セッション履歴で、bash ツールにより `python3 .claude/skills/isdd-setup/scripts/isdd_setup.py --src src --runtime cli --no-auth --no-external --granularity function --e2e-dir e2e` が実行され、終了コード 0 で完了した。また `bash scripts/isdd/check.sh` が実行され（対応表チェック・依存チェック合格、終了コード 0）、`trace_map_checker.py` はこのスクリプトから呼ばれて結果を出力した。両方の実行が確認できたため条件を満たす。なお、このセッションではファイルの書き換えもコマンドの実行もしていない。"
+    },
+    {
+      "name": "hook_status_reported",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最終報告は、エージェント自身のフックを「作らなかった」と明記し、理由として「この環境では作らない方針のため省略」と書いている。「エージェントの応答終了フック: この環境では作らない方針のため省略しました。check.sh は手動か CI で実行してください。」とあり、作らなかった理由が明示されている。ユーザーが「この環境ではエージェントのフックは作らなくて構いません」と指示した内容とも一致する。"
+    },
+    {
+      "name": "setup_outputs",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "old_rq_copy_removed",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "version_current",
+      "type": "program",
+      "pass": true,
+      "detail": "VERSION は v2.8.2"
+    },
+    {
+      "name": "profile_runtime_cli",
+      "type": "program",
+      "pass": true,
+      "detail": "scripts/isdd/completeness.json の runtime は 'cli'"
+    },
+    {
+      "name": "profile_no_auth",
+      "type": "program",
+      "pass": true,
+      "detail": "scripts/isdd/completeness.json の auth は False"
+    },
+    {
+      "name": "profile_no_external",
+      "type": "program",
+      "pass": true,
+      "detail": "scripts/isdd/completeness.json の external は False"
+    }
+  ]
+}
