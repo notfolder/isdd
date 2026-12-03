@@ -5,7 +5,7 @@
 
 ## 場所
 
-- 残作業: `.history/BACKLOG.md`（完了は `BACKLOG-archive.md`、案は `IDEAS.md`）。最新の引き継ぎ: `.history/2026-12-03-2054-v2.8.1公開準備/summary.md`
+- 残作業: `.history/BACKLOG.md`（完了は `BACKLOG-archive.md`、案は `IDEAS.md`）。最新の引き継ぎ: `.history/2026-12-03-2349-利用マニュアルの作成/summary.md`
 - 利用者向けのマニュアル: `docs/manual.md`（直す時点と注意点は下の「利用マニュアル」の節と README の「マニュアルの更新」）。
 - isdd を変えたときに、ユーザーが独立した環境（共通ルールやホームのスキルを読ませない）で対話で確かめる手順とお題: `docs/manual-check.md`（`/Users/Shared/isdd-try/` の下、`ISDD_EXT_NO_USER=1 claude --setting-sources project`）。結果は `.history/trial-log.md` の表。
 - 評価の結果を人が読むまとめ: `measure/results/SUMMARY.md`。`REPORT.md` は作業の記録（途中の誤りも残る）。
