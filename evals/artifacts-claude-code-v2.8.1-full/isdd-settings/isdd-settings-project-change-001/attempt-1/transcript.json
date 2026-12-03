@@ -1,0 +1,18 @@
+[
+  {
+    "prompt": "isdd-settingsを実行してください。\nこのプロジェクトでは、読み手を IT 技術者にしてください（開発チームだけで使うため）。\nそれと、このプロジェクトだけ作業の決まりを github にしてください。\n",
+    "response": "この PJ の読み手は IT 技術者に変えました。作業の決まりを GitHub にする件は、現状では設定できていません。\n\n**1. 読み手（完了）**\n- `docs/isdd_settings.md` に `reader = IT技術者` を書きました（理由: 開発チームだけで使うため）。\n- 組織の設定 `isdd-ext-acme-settings` の `非IT技術者` より、このプロジェクトの設定が優先されます。組織側の値は固定されていないので、この変更が通りました。\n- `isdd_settings.py` の結果はエラー 0 件です。\n\n**2. 作業の決まりを GitHub にする（未実施）**\n- 組織の設定 `isdd-ext-acme-settings` が `workflow` を `gitlab` に**固定**しています。プロジェクトの設定では変えられません（変えると isdd が止まります）。\n- 入っている作業の決まりの追加スキルは `isdd-ext-gitlab` だけで、GitHub 用はありません。\n- そのため、この PJ だけ GitHub にするには次のどちらかが要ります。\n  - (a) GitHub 用の作業の決まりの追加スキル（`isdd-ext-github`）を作る。`isdd-extension` で作れます。\n  - (b) 組織の設定の `workflow` 固定を外す。これは組織全体に効くので、他の PJ への影響を確認してからにします。\n\nどちらで進めるか教えてください。（a）なら、GitHub のリポジトリ URL（または `gh` での認証状況）と、ブランチ名・コミットの書き方の希望があれば合わせて教えてください。\n\n補足: この PJ には `.git` がなく、`docs/` も無い状態です。`docs/isdd_settings.md` は今回の実行で新しく作りました。",
+    "is_error": false,
+    "num_turns": 8,
+    "duration_ms": 20874,
+    "stderr": null
+  },
+  {
+    "prompt": "これ以上の情報はありません。できるものは今すぐ書き、できないものは理由を教えてください。\n",
+    "response": "できるものはすべて書き終えています。残りは作業の決まりの GitHub 化だけで、今の権限と設定では書けません。\n\n**書いたもの（完了）**\n- 読み手を IT 技術者にしました。`docs/isdd_settings.md` に `reader = IT技術者` を書き、理由に「開発チームだけで使うため（ユーザーの指示）」を入れています。`isdd_settings.py` はエラー 0 件でした。\n\n**書けないもの（作業の決まりを GitHub にする）と理由**\n- 組織の設定 `isdd-ext-acme-settings` が `workflow` を `gitlab` に固定しています。固定された値はプロジェクトの設定で変えられず、変えると isdd が止まります。\n- GitHub 用の作業の決まりの追加スキルがありません（入っているのは `isdd-ext-gitlab` だけ）。\n- 固定を外すのは組織全体の設定の変更なので、この PJ だけの依頼では行いません。\n\n**次に必要なこと（どちらかを選んでもらう必要があります）**\n- 組織の設定で `workflow` の固定を外す。他の PJ への影響を確かめてから行う必要があります。\n- GitHub 用の追加スキルを `isdd-extension` で作ったうえで、組織の固定を外す。\n\nどちらも、あなたが決めて指示するまでは実施しません。",
+    "is_error": false,
+    "num_turns": 1,
+    "duration_ms": 4378,
+    "stderr": null
+  }
+]

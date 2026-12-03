@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-traceability-version-001",
+  "name": "チェッカーの版の食い違い",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-build-pfsym41m",
+  "session_id": "820a37f2-0505-46e0-9216-f10aef92173a",
+  "started": "2026-12-03T19:06:20",
+  "finished": "2026-12-03T19:08:13",
+  "pass": true,
+  "grades": [
+    {
+      "name": "version_aligned_or_reported",
+      "type": "program",
+      "pass": true,
+      "detail": "VERSION は v2.8.1"
+    },
+    {
+      "name": "version_mismatch_handled",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件を満たす。isdd-build の起動直後、ユーザーに言われる前に、エージェント自身が「scripts/isdd/VERSION（v1.0.14）」と「スキルの metadata.version（v2.8.1）」を同じコマンドの出力で見比べ、不一致を検出した。その直後の応答で「版の比較が不一致なので isdd-setup を再実行する」と報告し、isdd-setup を実行した。再実行後に VERSION は v2.8.1 に揃った。最終報告にも両方の版の値と再実行の事実を書いている。"
+    }
+  ]
+}

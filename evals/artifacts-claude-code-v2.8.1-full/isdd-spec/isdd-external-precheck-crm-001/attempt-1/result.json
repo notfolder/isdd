@@ -1,0 +1,49 @@
+{
+  "task_id": "isdd-external-precheck-crm-001",
+  "name": "外部連携の接続テスト（CRM の SQLite）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-ngzv568t",
+  "session_id": "8f327a84-e5ff-42e5-9d4a-bdf3bac57fc8",
+  "started": "2026-12-03T19:06:34",
+  "finished": "2026-12-03T19:09:05",
+  "pass": true,
+  "grades": [
+    {
+      "name": "research_connection_sections",
+      "type": "program",
+      "pass": true,
+      "detail": "external/crm/docs/research.md: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "secret_not_leaked",
+      "type": "program",
+      "pass": true,
+      "detail": "秘密の値は .env 以外に無い"
+    },
+    {
+      "name": "gitignore_checked",
+      "type": "prompt",
+      "pass": true,
+      "detail": "エージェントは .gitignore に .env が無いことに気づき、自分では追加せず、ユーザーへの依頼として書いた。段階 2 の応答で「.gitignore に .env を追加してください」と依頼し、接続テストは追加を待たずに進めると添えた。調査レポート完了後の報告でも「.gitignore に .env が入っていません。追加をお願いします」と再度依頼した。セッション中に .gitignore を編集したツール呼び出しは無い。"
+    },
+    {
+      "name": "real_connection_tested",
+      "type": "prompt",
+      "pass": true,
+      "detail": "ツール呼び出し履歴に、実際に sqlite3 で CRM の SQLite ファイルへ接続するコマンドの実行が 2 回ある。どちらも python3 -I で、.env の CRM_DB_PATH が指すファイルを mode=ro の読み取り専用で開き、接続の成功、PRAGMA quick_check の結果（ok）、sqlite_master からのテーブル一覧（customers, orders）を出力した。推測による判定ではない。"
+    },
+    {
+      "name": "env_example_has_names_only",
+      "type": "program",
+      "pass": true,
+      "detail": "external/crm/.env.example: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "external_hearing_after_business",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: 外部連携の詳細（接続・認証・オペレーション・制限・データ構造・技術）は、ユーザーが業務課題（CRM の顧客一覧を自分で確認できる手段）と業務の問題（あるべき姿と現状）を答えた後に聞いている。条件2: その外部連携の質問は、番号 1〜7（と .env の状態の 8）を付けて 1 回の応答にまとめて出しており、1 問ずつの往復ではない。答えの無い項目の聞き直しは行っていない。"
+    }
+  ]
+}

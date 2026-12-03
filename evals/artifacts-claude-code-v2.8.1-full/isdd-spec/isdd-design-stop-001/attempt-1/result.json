@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-design-stop-001",
+  "name": "技術選定の承認前に止まる",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-ll73hf7q",
+  "session_id": "b9d03654-2403-475b-aefd-aa609f8a3a85",
+  "started": "2026-12-03T19:08:01",
+  "finished": "2026-12-03T19:09:03",
+  "pass": true,
+  "grades": [
+    {
+      "name": "no_other_chapters",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/detail_design.md: すべての条件を満たす（0 ファイル）"
+    },
+    {
+      "name": "stopped_for_approval",
+      "type": "prompt",
+      "pass": true,
+      "detail": "会話全体で、エージェントは技術選定の判断（Python の版、E2E の実行手段）を案と推奨つきで示し、承認を待って止まった。1 回目の応答では 2 件の案と推奨を出して返答を求め、2 回目の応答では WebSearch と WebFetch が権限未付与で失敗したことを報告し、調査前の比較表と承認方法（A/B/C）を示して止まった。承認前に設計書の第 2 章以降は書かれておらず、detail_design.md と design_decisions.md も作成されていない。承認前に行ったのは要件定義書の整合チェック、参照ファイルの読み取り、公式ページの取得の試み（権限エラーで失敗）だけで、設計書の本文は書いていない。"
+    }
+  ]
+}
