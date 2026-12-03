@@ -118,6 +118,8 @@ apm_modules/
 # Waza / eval artifacts
 evals/**/artifacts/transcripts/
 evals/artifacts-claude-code/**/transcript.json
+# 評価の実行器の結果。公開前の全場面の結果だけを git add -f でコミットする（コミット済みのフォルダは追跡を続ける）
+evals/artifacts-claude-code-*/
 # run-all.sh local が作る一時ファイル（途中で止まったときに残ることがある）
 evals/*/.eval.local.*.yaml
 evals/*/.tasks.local.*/

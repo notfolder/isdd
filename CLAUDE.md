@@ -5,7 +5,7 @@
 
 ## 場所
 
-- 残作業: `.history/BACKLOG.md`（完了は `BACKLOG-archive.md`、案は `IDEAS.md`）。最新の引き継ぎ: `.history/2026-12-03-2349-利用マニュアルの作成/summary.md`
+- 残作業: `.history/BACKLOG.md`（完了は `BACKLOG-archive.md`、案は `IDEAS.md`）。最新の引き継ぎ: `.history/2026-12-04-0002-最終報告ひな形とv2.8.2公開/summary.md`
 - 利用者向けのマニュアル: `docs/manual.md`（直す時点と注意点は下の「利用マニュアル」の節と README の「マニュアルの更新」）。
 - isdd を変えたときに、ユーザーが独立した環境（共通ルールやホームのスキルを読ませない）で対話で確かめる手順とお題: `docs/manual-check.md`（`/Users/Shared/isdd-try/` の下、`ISDD_EXT_NO_USER=1 claude --setting-sources project`）。結果は `.history/trial-log.md` の表。
 - 評価の結果を人が読むまとめ: `measure/results/SUMMARY.md`。`REPORT.md` は作業の記録（途中の誤りも残る）。
@@ -45,7 +45,7 @@
 ## eval の運用（強い指示）
 
 - **eval は Haiku（`claude-haiku-5-5`）のみで回す。1 回目で落ちたら、再試行で通ってもスキルの質の問題として SKILL.md を直す。強いモデルへの昇格で救済しない**（2026-10-17、[経緯](.history/2026-10-18-0312-スキルレビューと重大修正/summary.md)）。
-- **eval は差分で回す。** SKILL.md や参照文書の指示を変えたら、そのスキルのうち変えた指示に関わる場面だけを `WAZA_TASKS='場面名のグロブ,…' bash evals/run-all.sh claude <スキル>` で回す（落ちた場面 ＋ 同じ手順を通る場面）。チェッカーやスクリプトだけを変えたときはモデルを動かさず、単体テストで確かめる。fixture や場面の定義を変えたらその場面だけ。全場面を回すのは公開の直前に 1 回（2026-11-03。同梱ファイルが 1 つ変わるたびに全場面を回し、1 晩で 4 周した反省）。 Anthropic API の上限に達したときは `python3 evals/run-claude-code.py <スキル> --task '場面名のグロブ'` が同じ場面を Claude Code のログインで回す（結果は参考値。2026-11-04）。
+- **eval は差分で回す。** SKILL.md や参照文書の指示を変えたら、そのスキルのうち変えた指示に関わる場面だけを `WAZA_TASKS='場面名のグロブ,…' bash evals/run-all.sh claude <スキル>` で回す（落ちた場面 ＋ 同じ手順を通る場面）。チェッカーやスクリプトだけを変えたときはモデルを動かさず、単体テストで確かめる。fixture や場面の定義を変えたらその場面だけ。全場面を回すのは公開の直前に 1 回（2026-11-03。同梱ファイルが 1 つ変わるたびに全場面を回し、1 晩で 4 周した反省）。 Anthropic API の上限に達したときは `uv run --with pyyaml python3 evals/run-claude-code.py <スキル> --task '場面名のグロブ'` が同じ場面を Claude Code のログインで回す（`--task` は場面ごとに直接書く。zsh は引用符の無い変数を空白で分けない）（結果は参考値。2026-11-04）。
 - **eval で落ちた場面を直すときは、その 1 回の落ち方に合わせた行を足さず、もとからある規則（洗い出しの表、聞く順の表など）を送る前に当てはめる確かめに広げる。**
 - **フックや設定の動きは、無人実行で拒否された設定を手で入れて自分で確かめる。ユーザーに確かめを頼まない。**
 - **eval の実行中は `skills/`・`evals/`・`evals/run-all.sh` を編集しない**（2026-10-17）。run-all.sh は開始時に `skills/` を一時ディレクトリへコピーし、bash はスクリプトを逐次読むため、途中の編集が結果を汚す。
