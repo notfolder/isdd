@@ -76,6 +76,7 @@ python3 .agents/skills/isdd-reverse-engineering/scripts/isdd_settings.py
 - 作業の決まり（workflow）を使うときは、ステップ 1 の前に「作業を始めるときにすること」（issue とブランチ）を行い、ステップ 6 で正本を確定して両方のチェッカーが合格したあとと、ステップ 7 の対応表チェックが合格したあとに、「確認を受けたときにすること」に従って文書をコミットする。既存コードは変えないので、コードのコミットは無い。
 - `isdd_settings.py` がエラーを出したら、エラーの文を報告して止まる。「未設定（必須）」の行があれば、ステップ 1 の結果を示す応答で聞き、答えを `isdd_settings.py --set` で書く（`references/extension-rules.md` の「未設定の必須の設定値」）。
 - 設定値 `reader` が `非IT技術者` なら、ステップ 4 のインタビューと報告に `references/hearing-rules.md` の「読み手に合わせた説明」を当てる。
+- 設定値 `model.analysis` が `本体と同じ` 以外なら、同じ応答の貼った出力の下に、サブエージェントを起動できるか、起動するときにモデルを渡せるか、その等級で渡すモデルを書く（`references/subagent-delegation.md` の「モデルの指定」）。コードが小さく任せないときも書く（以後の作業で任せるときの見通しをユーザーが確かめるため）。
 
 ## ステップ 1: コード解析
 
@@ -88,7 +89,7 @@ python3 .agents/skills/isdd-reverse-engineering/scripts/isdd_settings.py
 - 外部システム連携の有無と内容
 - バッチ・ジョブ・イベント処理の有無
 
-コードベースが大きい場合は `references/subagent-delegation.md` に従って委譲する。指示文の例:
+コードベースが大きい場合は `references/subagent-delegation.md` に従って委譲し、`model.analysis` の等級のモデルで起動する。指示文の例:
 
 > 対象ディレクトリ [パス] のコードを読み、ディレクトリ構成とファイルの役割、使用言語・フレームワーク・ライブラリ、クラス・関数・モジュールの一覧と依存関係、データモデル、外部システム連携、バッチ・ジョブ・イベント処理を Markdown でまとめて返す。コードは変更しない。
 

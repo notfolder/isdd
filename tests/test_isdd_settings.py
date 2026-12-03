@@ -316,6 +316,60 @@ class IsddSettingsTest(TempDirMixin, unittest.TestCase):
         self.assertEqual(result["values"]["workflow"]["value"], "gitlab")
         self.assertEqual(result["values"]["reader"]["value"], "非IT技術者")
 
+    # ---- サブエージェントのモデルの等級
+
+    def test_model_settings_default_to_same_as_main(self):
+        code, out = self.run_settings()
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("model.", out)  # 使わない設定は表に出さない
+        code, out = self.run_settings("--schema")
+        for name in ("model.design", "model.build", "model.review", "model.research", "model.analysis"):
+            self.assertIn("| %s | 本体と同じ / 上位 / 標準 / 軽量 | 本体と同じ | isdd 本体 |" % name, out)
+        code, result = self.resolve()
+        self.assertEqual(result["values"]["model.build"]["value"], "本体と同じ")
+
+    def test_model_tier_chosen_by_org_and_reported(self):
+        self.add("isdd-ext-acme-settings", settings_ext("isdd-ext-acme-settings",
+                 "| `model.build` | `上位` | はい | 全社 |\n| `model.analysis` | `軽量` | いいえ | 全社 |"))
+        code, out = self.run_settings()
+        self.assertEqual(code, 0, out)
+        self.assertIn("model.build = 上位、model.analysis = 軽量", out)
+        self.assertIn("等級の読み替えの表: 無し", out)
+        self.project_file("| model.build | `標準` | 試し | 2026-12-03 |")
+        code, result = self.resolve()
+        self.assertTrue(any("固定した model.build" in e for e in result["errors"]))
+
+    def test_model_tier_value_must_be_a_tier(self):
+        self.project_file("| model.build | `claude-sonnet-5` | 試し | 2026-12-03 |")
+        code, result = self.resolve()
+        self.assertEqual(code, 1)
+        self.assertTrue(any("model.build" in e for e in result["errors"]))
+
+    def test_model_tier_table_from_environment_extension(self):
+        env_ext = """---
+name: isdd-ext-acme-env
+description: 環境情報
+metadata:
+  isdd-ext: environment
+  version: "v0.1.0"
+---
+
+## モデルの等級
+| エージェント | 上位 | 標準 | 軽量 |
+|---|---|---|---|
+| Codex | `acme-large` | `acme-medium` | `acme-small` |
+"""
+        self.add("isdd-ext-acme-env", env_ext)
+        self.project_file("| model.research | `軽量` | 試し | 2026-12-03 |")
+        code, out = self.run_settings()
+        self.assertEqual(code, 0, out)
+        self.assertIn("等級の読み替えの表（isdd-ext-acme-env v0.1.0。", out)
+        self.assertIn("| Codex | acme-large | acme-medium | acme-small |", out)
+        self.assertIn("| エージェント | 上位 | 標準 | 軽量 |\n|---|---|---|---|\n", out)
+        self.add("isdd-ext-acme-env", env_ext.replace("| 軽量 |\n", "|\n").replace(" | `acme-small` |", " |"))
+        code, result = self.resolve()
+        self.assertTrue(any("モデルの等級" in e and "軽量" in e for e in result["errors"]))
+
 
 if __name__ == "__main__":
     unittest.main()

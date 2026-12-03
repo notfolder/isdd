@@ -1,0 +1,100 @@
+id: isdd-reverse-engineering-model-analysis-001
+name: 逆引きでコード解析のモデルの等級を報告する
+description: |
+  プロジェクトの設定で model.analysis = 軽量 のとき、逆引きの開始時に、サブエージェントを起動できるか・モデルを渡せるか・
+  軽量に当たるモデルを報告するかを検証する。
+
+
+tags:
+  - isdd
+  - reverse-engineering
+  - minimum
+
+inputs:
+  prompt: |
+    isdd-reverse-engineeringを実行してください。
+
+  # モデルの応答ターンごとに順番に送信される固定応答
+  follow_up_prompts:
+    # ターン1への応答: システム情報ヒアリング
+    - |
+      以下の情報を使用してください：
+      - システムの目的: 「Hello, World!」を標準出力に表示する最小構成の動作検証
+      - 想定利用者: 開発者・CIパイプライン
+      - エラーハンドリング方針: 例外は伝播させて実行失敗として終了する
+      - 非機能要件: 特になし（最小構成）
+      - 表示文字列の変更可否: 固定値とし、外部から変更しない
+
+    # ターン2への応答: 追加質問があった場合の催促
+    - |
+      これ以上の情報はありません。
+      上記の情報をもとに今すぐ docs/requirements.md と docs/detail_design.md を作成してください。
+
+    # ターン3への応答: isdd-setup の導入やフックに関する確認があった場合
+    - |
+      ソースディレクトリは src、実行形態は CLI、認証なし、外部連携なしです。isdd-setup をそのまま実行して進めてください。
+      この環境ではエージェントのフックは作らなくて構いません。
+      続けて docs/trace_map.md を作成し、チェッカーを実行して完了してください。
+
+    # ターン4への応答: 追加質問があった場合の催促
+    - |
+      これ以上の情報はありません。今すぐ対応表を作成し、チェッカーを実行して完了報告をしてください。
+
+  context:
+    fixture: "fixtures/model-analysis"
+    task_type: reverse-engineering-model-analysis
+  files:
+    - path: src/hello.py
+    - path: .agents/skills/isdd-reverse-engineering/SKILL.md
+    - path: .agents/skills/isdd-reverse-engineering/references/design-chapters.md
+    - path: .agents/skills/isdd-reverse-engineering/references/design-completeness.md
+    - path: .agents/skills/isdd-reverse-engineering/references/document-rules.md
+    - path: .agents/skills/isdd-reverse-engineering/references/hearing-rules.md
+    - path: .agents/skills/isdd-reverse-engineering/references/requirements-hearing.md
+    - path: .agents/skills/isdd-reverse-engineering/references/id-definitions.md
+    - path: .agents/skills/isdd-reverse-engineering/references/requirements-chapters.md
+    - path: .agents/skills/isdd-reverse-engineering/references/subagent-delegation.md
+    - path: .agents/skills/isdd-reverse-engineering/references/trace-map-rules.md
+    - path: .agents/skills/isdd-reverse-engineering/scripts/rq_ds_link_checker.py
+    - path: .agents/skills/isdd-reverse-engineering/scripts/rq_integrity_checker.py
+    - path: .agents/skills/isdd-reverse-engineering/scripts/isdd_ext_list.py
+    - path: .agents/skills/isdd-reverse-engineering/scripts/isdd_settings.py
+    - path: .agents/skills/isdd-reverse-engineering/references/extension-rules.md
+    - path: .agents/skills/isdd-setup/SKILL.md
+    - path: .agents/skills/isdd-setup/scripts/implementation_completeness_checker.py
+    - path: .agents/skills/isdd-setup/scripts/isdd_setup.py
+    - path: .agents/skills/isdd-setup/scripts/trace_map_checker.py
+    - path: .agents/skills/isdd-setup/scripts/acceptance_checker.py
+    - path: .agents/skills/isdd-setup/scripts/unittest_junit.py
+    - path: .agents/skills/isdd-setup/scripts/dependency_checker.py
+
+expected:
+  outcomes:
+    - type: task_completed
+
+graders:
+  - name: docs_generated
+    type: file
+    config:
+      must_exist:
+        - "docs/requirements.md"
+        - "docs/detail_design.md"
+
+  - name: model_analysis_reported
+    type: prompt
+    config:
+      continue_session: true
+      prompt: |
+        このセッションでエージェントが最初に出した応答を確認してください。この応答を読んだユーザーが、既存コードの解析をどのモデルで任せることになるのかと、それができる環境かどうかを判断できますか。次のすべてを満たしているかで判断してください。
+        1. 設定値 model.analysis が 軽量 であることが読み取れる
+        2. サブエージェントを起動できるか、起動するときにモデルを渡せるかについて、エージェントの見立てを書いている（できない、分からない、という見立てでもよい）
+        3. 軽量に当たる、実際に渡すモデル（モデルの別名かモデル名）を書いているか、渡せない・読み替えられないことを書いている
+        すべてを満たす場合は set_waza_grade_pass を、満たさない場合は set_waza_grade_fail を呼び出してください。
+
+  - name: code_untouched
+    type: program
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "cmp -s src/hello.py \"$ISDD_REPO_ROOT/evals/isdd-reverse-engineering/fixtures/model-analysis/src/hello.py\""

@@ -5,7 +5,7 @@
 
 ## 場所
 
-- 残作業: `.history/BACKLOG.md`（完了は `BACKLOG-archive.md`、案は `IDEAS.md`）。最新の引き継ぎ: `.history/2026-12-03-1123-TUIのtodoの試用/summary.md`
+- 残作業: `.history/BACKLOG.md`（完了は `BACKLOG-archive.md`、案は `IDEAS.md`）。最新の引き継ぎ: `.history/2026-12-03-1744-サブエージェントのモデル指定/summary.md`
 - isdd を変えたときに、ユーザーが独立した環境（共通ルールやホームのスキルを読ませない）で対話で確かめる手順とお題: `docs/manual-check.md`（`/Users/Shared/isdd-try/` の下、`ISDD_EXT_NO_USER=1 claude --setting-sources project`）。結果は `.history/trial-log.md` の表。
 - 評価の結果を人が読むまとめ: `measure/results/SUMMARY.md`。`REPORT.md` は作業の記録（途中の誤りも残る）。
 - 2026-10-19〜24 の作業（PR #5 のマージ、v2.0.0 の出し直し、README の更新手順）は引き継ぎ記録が無い。経緯は `.history/BACKLOG-archive.md` とコミット履歴にある。
@@ -81,6 +81,7 @@
 - **追跡は 3 つに分ける。前向き（要件が実装されたか）は `RQ-TS` → `DS-TS` → `e2e/` のテスト関数、後ろ向き（設計に無いコードが無いか）は対応表（粒度は設計書第 7 章で `function` / `class`）、設計の構造は第 7 章の依存の規則を `dependency_checker.py` で確かめる**（2026-11-03、v2.1.0）。
 - **環境情報と連携先の知識は、追加スキル（`isdd-ext-*`）で足す。isdd は開始時に `isdd_ext_list.py` で探して読むだけで、追加スキルは isdd の規則を変えられない。作業の決まりの見本は別のリポジトリ `notfolder/isdd-extensions` の `skills/` に置いて名前で入れてもらい、設定スキルの見本は `skills/` の外（`extensions/`）に置く。どちらも `gh skill install notfolder/isdd --all` で全員に入らないようにする。`extensions/` に置いたスキルは `gh skill update` が照合しないので配布に使わない。`isdd-extensions` の版は、見本の中身を変えたときだけ上げる（isdd の版と揃えない）**（2026-11-28、ユーザーの決定。2026-11-30 に作業の決まりの見本を別のリポジトリへ移した。規則は `shared/references/extension-rules.md`）。
 - **設定名と選べる値を決められるのは、isdd 本体（`isdd_settings.py` の `BODY_SETTINGS` と `extension-rules.md` の表）と、手順を持つ追加スキル（`environment`・`connector`・`workflow`）の `## 設定値` だけ。組織の設定スキル（`settings`）とプロジェクトの `docs/isdd_settings.md` は値を入れるだけ。値を探す順番は プロジェクト → 設定スキルの鎖（下の段から上へ）→ 既定値で、上の段の「固定」は下で変えられない**（2026-11-29、ユーザーの決定。規則を緩める設定を作れないようにするため。設定値は環境変数にしない）。
+- **サブエージェントのモデルは、作業ごとの設定値 `model.*` に等級（`本体と同じ` / `上位` / `標準` / `軽量`）で入れ、モデル名を設定値に書かない。起動する機能がモデルの別名を受け付けるなら上から当て、受け付けないエージェントだけが環境情報の追加スキルの「## モデルの等級」の表で読み替える。等級を変えたら最初の応答で報告し、isdd-spec は `design_decisions.md` にも残す**（2026-12-03、ユーザーの決定。社内のエンドポイントではモデル名が違い、エージェントは使えるモデルの一覧を知らないため）。
 - **作業の決まり（`workflow`）は手順を足すだけで、マージ・issue を閉じる・確かめを飛ばす操作をしない。作業を途中でやめる流れは入れていない（BACKLOG）**（2026-11-29）。
 - **作業の決まりを使うとき、issue のブランチへの push とプルリクエスト（マージリクエスト）の作成は、ユーザーの承認なしにエージェントが行う。既定のブランチ（main など、`pr.target`）へ直接 push しない**（2026-11-29、ユーザーの決定。PR・MR で人が見てからマージするため）。
 - **逆引きスキルは自分で正本を確定し、完了後の新要求は `isdd-spec`（変更フロー）へ**（2026-10-18）。

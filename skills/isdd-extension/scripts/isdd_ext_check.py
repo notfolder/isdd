@@ -23,6 +23,7 @@ isdd_ext_check.py — isdd の追加スキル（isdd-ext-*）1 つが、書き�
     （作ったプロジェクトの要件や、整合確認でどう直したかの経緯は、ほかのプロジェクトに通じないため）
   - 「## 設定値」の表の形（environment・connector・workflow は 設定名 | 選べる値 | 既定値 | 内容 で、設定名は
     「[スキル名から isdd-ext- を除いたもの].[項目]」。settings は 設定名 | 値 | 固定 | 理由）と、「## 用語集」の列
+  - 「## モデルの等級」（省いてよい）は environment にだけ置き、表の列は エージェント | 上位 | 標準 | 軽量
   - --env で渡した .env の値（8 文字以上のもの）が、フォルダ内のどのファイルにも書かれていない
 
 警告（終了コードは変えない。--public を付けるとエラーにする）:
@@ -41,7 +42,8 @@ from typing import Dict, List, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from isdd_ext_list import KINDS, PREFIX, read_frontmatter  # noqa: E402
-from isdd_settings import GLOSSARY_HEADING, SETTINGS_HEADING, build_schema, parse_table  # noqa: E402
+from isdd_settings import (GLOSSARY_HEADING, MODEL_TIER_HEADING, MODEL_TIERS, SETTINGS_HEADING,  # noqa: E402
+                           build_schema, parse_table)
 
 HEADINGS: Dict[str, List[str]] = {
     "environment": ["適用条件", "技術制約", "接続テストと調査のときにすること", "設計に反映すること",
@@ -77,6 +79,13 @@ def check_tables(kind: str, name: str, skill_md: Path, meta: Dict[str, str], tex
             ext = {"name": name, "kind": kind, "path": str(skill_md), "version": meta.get("version", ""),
                    "service": meta.get("service", "")}
             build_schema([ext], errors)
+    if MODEL_TIER_HEADING in body:
+        header, rows = parse_table(body[MODEL_TIER_HEADING])
+        if kind != "environment":
+            errors.append("「## %s」は environment の追加スキルにだけ書く" % MODEL_TIER_HEADING)
+        elif not rows or any(c not in header for c in ("エージェント",) + MODEL_TIERS):
+            errors.append("「## %s」の表は エージェント | %s の列にし、エージェントごとに 1 行書く"
+                          % (MODEL_TIER_HEADING, " | ".join(MODEL_TIERS)))
     if kind == "settings":
         if meta.get("parent") == name:
             errors.append("metadata.parent が自分を指している")
