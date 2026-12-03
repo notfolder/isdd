@@ -199,7 +199,6 @@ bash scripts/isdd/check.sh --strict
 - `rq_integrity_checker.py` と `rq_ds_link_checker.py` が問題 0 件で、実行ログを応答に載せた
 - `docs/trace_map.md` があり、`bash scripts/isdd/check.sh --strict` がエラー 0 件・警告 0 件
 - `scripts/isdd/VERSION` と `metadata.version` を比べた結果を報告した
-- ステップ 1 のコード解析をサブエージェントに任せたか、任せたならどのモデルで起動したかを報告した（`model.analysis` のとおりに起動できなかったときは理由も）
 
 ## 次のステップ
 
