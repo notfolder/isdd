@@ -8,7 +8,8 @@ isdd_settings.py — isdd の設定値を、組織の設定スキルとプロジ
   規則は references/extension-rules.md の「設定値」にある。
 
 設定名を決められるもの:
-  - isdd 本体（このスクリプトの BODY_SETTINGS。reader、org、workflow と作業の決まりに共通の設定）
+  - isdd 本体（このスクリプトの BODY_SETTINGS。reader、org、workflow、作業の決まりに共通の設定、
+    サブエージェントのモデルの等級 model.*）
   - 種類 environment・connector・workflow の追加スキルの「## 設定値」の表
     （列: 設定名 | 選べる値 | 既定値 | 内容。設定名は「[スキル名から isdd-ext- を除いたもの].[項目]」。
      workflow は、作業の決まりに共通の設定の既定値を、そのサービス用に書き換えてもよい）
@@ -20,6 +21,10 @@ isdd_settings.py — isdd の設定値を、組織の設定スキルとプロジ
      （「## 設定値」の表。列: 設定名 | 値 | 固定 | 理由）
   3. 使う作業の決まりの既定値、isdd 本体か追加スキルの既定値
   上の段で「固定: はい」にした値を、下の段かプロジェクトで別の値にしているとエラー。
+
+モデルの等級の読み替え:
+  model.* のどれかが「本体と同じ」以外なら、種類 environment の追加スキルの「## モデルの等級」の表
+  （列: エージェント | 上位 | 標準 | 軽量）を出す。別名の仕組みを持たないエージェントが、等級を自分のモデル名に読み替えるため。
 
 使い方:
   python3 isdd_settings.py [--cwd DIR] [--json]          使う値の表を出す
@@ -82,6 +87,16 @@ BODY_SETTINGS: List[dict] = [
     {"name": "pr.target", "choices": None, "type": "ブランチ名", "default": None, "workflow": True,
      "description": "プルリクエストの取り込み先。空ならリモートの既定のブランチ"},
 ]
+# サブエージェントのモデルの等級。モデル名はエージェントごとに違うので等級で書き、エージェントが読み替える
+MODEL_SAME = "本体と同じ"
+MODEL_TIERS = ("上位", "標準", "軽量")
+MODEL_TIER_HEADING = "モデルの等級"
+for _name, _what in (("model.design", "設計の段階"), ("model.build", "実装の段階"), ("model.review", "実装後レビューの段階"),
+                     ("model.research", "外部の文書の調査（公式仕様、ライブラリ、技術選定の候補）"),
+                     ("model.analysis", "既存コードの解析（逆引き）")):
+    BODY_SETTINGS.append({"name": _name, "choices": [MODEL_SAME] + list(MODEL_TIERS), "type": None, "default": MODEL_SAME,
+                          "description": "%sを任せるサブエージェントのモデルの等級" % _what})
+MODEL_SETTINGS = tuple(s["name"] for s in BODY_SETTINGS if s["name"].startswith("model."))
 BODY_REQUIRED: Dict[str, bool] = {"reader": False, "org": False, "workflow": False, "pr.target": False}
 
 
@@ -435,6 +450,21 @@ def resolve(cwd: Path) -> dict:
         elif entry["kind"] == "connector" and entry["required"]:
             missing.append(dict(entry, conditional=True))
 
+    model_tiers: List[dict] = []
+    for ext in exts:
+        if ext["kind"] != "environment":
+            continue
+        header, rows = table_of(Path(ext["path"]).read_text(encoding="utf-8"), MODEL_TIER_HEADING)
+        if not rows:
+            continue
+        lacking = [c for c in ("エージェント",) + MODEL_TIERS if c not in header]
+        if lacking:
+            errors.append("%s の「## %s」の表に列「%s」が無い（列: エージェント | %s）"
+                          % (ext["name"], MODEL_TIER_HEADING, "」「".join(lacking), " | ".join(MODEL_TIERS)))
+            continue
+        model_tiers.append({"by": "%s %s" % (ext["name"], ext["version"]),
+                            "rows": [{c: clean(r.get(c, "")) for c in ("エージェント",) + MODEL_TIERS} for r in rows]})
+
     glossary: Dict[str, Tuple[str, str]] = {}
     for term, text in project_glossary:
         glossary.setdefault(term, (text, str(PROJECT_FILE)))
@@ -454,6 +484,7 @@ def resolve(cwd: Path) -> dict:
         "schema": schema,
         "settings_names": settings_names,
         "workflow": active_workflow,
+        "model_tiers": model_tiers,
     }
 
 
@@ -518,6 +549,27 @@ def describe_choices(entry: dict) -> str:
     return entry["type"] or ""
 
 
+def print_models(result: dict) -> None:
+    chosen = [(n, result["values"][n]["value"]) for n in MODEL_SETTINGS
+              if result["values"].get(n, {}).get("value", MODEL_SAME) != MODEL_SAME]
+    if not chosen:
+        return
+    print("")
+    print("サブエージェントのモデル: %s（ほかは%s）。isdd-spec は model.design・build・review・research、"
+          "isdd-reverse-engineering は model.analysis を使う。使うものが%s以外なら、最初の応答のこの表の下で、"
+          "サブエージェントを起動できるか、起動するときにモデルを渡せるか、等級ごとに渡すモデルを報告する"
+          "（subagent-delegation.md「モデルの指定」）" % ("、".join("%s = %s" % c for c in chosen), MODEL_SAME, MODEL_SAME))
+    if not result["model_tiers"]:
+        print("等級の読み替えの表: 無し（environment の追加スキルの「## %s」）。モデルの別名を持たないエージェントは、"
+              "読み替えられないと報告する" % MODEL_TIER_HEADING)
+    for table in result["model_tiers"]:
+        print("等級の読み替えの表（%s。サブエージェントを起動する機能がモデルの別名を受け付けないエージェントだけが使う）:" % table["by"])
+        print("| エージェント | %s |" % " | ".join(MODEL_TIERS))
+        print("|---|" + "---|" * len(MODEL_TIERS))
+        for row in table["rows"]:
+            print("| %s |" % " | ".join(row[c] for c in ("エージェント",) + MODEL_TIERS))
+
+
 def print_result(result: dict) -> None:
     chain = result["chain"]
     if chain:
@@ -530,6 +582,8 @@ def print_result(result: dict) -> None:
     print("| 設定名 | 値 | 出どころ |")
     print("|---|---|---|")
     for name, item in result["values"].items():
+        if name in MODEL_SETTINGS and item["value"] == MODEL_SAME:
+            continue  # 使わない設定で表を長くしない（--schema と --json には出る）
         mark = "（固定: %s）" % result["fixed"][name]["by"] if name in result["fixed"] else ""
         print("| %s | %s | %s%s |" % (name, item["value"], item["origin"], mark))
     for m in result["missing"]:
@@ -547,7 +601,8 @@ def print_result(result: dict) -> None:
             print("  - %s: %s（%s）" % (g["term"], g["text"], g["origin"]))
     else:
         print("読み手: IT技術者。「読み手に合わせた説明」は使わない（なぜ聞くのかの行と、用語の説明を付けない）")
-    required = [m for m in result["missing"] if not m["conditional"]]
+    print_models(result)
+    required =[m for m in result["missing"] if not m["conditional"]]
     if required:
         print("")
         print("未設定の必須の設定値: %d 件。isdd-spec は最初の応答でほかの問いと一緒に聞き、答えを --set で書く" % len(required))

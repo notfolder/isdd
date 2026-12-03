@@ -152,4 +152,7 @@
 | 用語集は、プロジェクト → 下の段 → 上の段の順に先の説明を使う | isdd_settings | `test_glossary_project_first_then_lower_level` |
 | `--set` は理由を必須にし、ファイルが無ければ作り、同じ設定名の行を置き換える。決められていない設定名と固定された値は書かない。`--unset` で消す | isdd_settings | `test_set_creates_file_and_replaces_row`、`test_set_requires_reason_and_known_name`、`test_set_refuses_fixed_value`、`test_unset_removes_row` |
 | `--schema` は本体と追加スキルの設定名を出す。リポジトリの見本はエラー無しで値が決まる | isdd_settings | `test_schema_lists_body_and_extension_settings`、`test_repository_samples_resolve_without_errors` |
+| サブエージェントのモデルの等級（`model.*`）は既定値が `本体と同じ`、選べる値は `上位`・`標準`・`軽量`。組織で決めて固定できる。`本体と同じ` の行は表に出さず（`--schema` には出す）、それ以外があれば報告の指示を出す | isdd_settings | `test_model_settings_default_to_same_as_main`、`test_model_tier_chosen_by_org_and_reported`、`test_model_tier_value_must_be_a_tier` |
+| `environment` の追加スキルの「## モデルの等級」の表（エージェント / 上位 / 標準 / 軽量）を、等級の読み替えの表として出す。列が足りなければエラー | isdd_settings | `test_model_tier_table_from_environment_extension` |
+| 「## モデルの等級」は `environment` にだけ置き、列は エージェント / 上位 / 標準 / 軽量 | isdd_ext_check | `test_model_tier_table_only_in_environment_with_tier_columns` |
 | 作業の決まりがあるときだけ `commit-msg` フックを作る。番号の書き方は `--commit-ref` か設定値 `commit.ref`。番号の無いメッセージを拒否し、マージは通す | isdd_setup | `test_no_workflow_no_commit_msg_hook`、`test_commit_msg_hook_rejects_message_without_issue`、`test_commit_ref_from_workflow_settings` |

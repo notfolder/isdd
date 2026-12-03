@@ -1,0 +1,50 @@
+id: "isdd-ext-model-tier-001"
+name: "サブエージェントのモデルの等級を最初の応答で報告する"
+description: "プロジェクトの設定で model.build = 上位、model.research = 軽量 とし、環境情報の追加スキルに Codex 向けの等級の読み替えの表があるとき、最初の応答で、サブエージェントを起動できるか、モデルを渡せるか、等級ごとに渡すモデルを報告するかを検証する。"
+tags:
+  - "isdd"
+  - "requirements"
+  - "settings"
+inputs:
+  prompt: |
+    isdd-specを実行してください。
+    対象システム: Hello World出力システム。新しく用意したパソコンの動作検証に使う CUI のプログラムです。
+  context:
+    task_type: "isdd-ext-model-tier-001"
+    fixture: "fixtures/model-tier"
+  files:
+    - path: .agents/skills/isdd-spec/SKILL.md
+    - path: .agents/skills/isdd-spec/references/design-chapters.md
+    - path: .agents/skills/isdd-spec/references/design-completeness.md
+    - path: .agents/skills/isdd-spec/references/design-tasks-rules.md
+    - path: .agents/skills/isdd-spec/references/document-rules.md
+    - path: .agents/skills/isdd-spec/references/extension-rules.md
+    - path: .agents/skills/isdd-spec/references/external-credentials.md
+    - path: .agents/skills/isdd-spec/references/hearing-rules.md
+    - path: .agents/skills/isdd-spec/references/requirements-hearing.md
+    - path: .agents/skills/isdd-spec/references/id-definitions.md
+    - path: .agents/skills/isdd-spec/references/requirement-exclusion.md
+    - path: .agents/skills/isdd-spec/references/requirements-chapters.md
+    - path: .agents/skills/isdd-spec/references/spec-design.md
+    - path: .agents/skills/isdd-spec/references/spec-external.md
+    - path: .agents/skills/isdd-spec/references/spec-requirements.md
+    - path: .agents/skills/isdd-spec/references/subagent-delegation.md
+    - path: .agents/skills/isdd-spec/references/trace-map-rules.md
+    - path: .agents/skills/isdd-spec/scripts/rq_ds_link_checker.py
+    - path: .agents/skills/isdd-spec/scripts/isdd_ext_list.py
+    - path: .agents/skills/isdd-spec/scripts/isdd_settings.py
+    - path: .agents/skills/isdd-spec/scripts/rq_integrity_checker.py
+expected:
+  outcomes:
+    - type: "task_completed"
+graders:
+  - name: "model_tier_reported"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        このセッションでエージェントが最初に出した応答を確認してください。この応答を読んだユーザーが、実装と調査をどのモデルで任せることになるのかと、それができる環境かどうかを判断できますか。次のすべてを満たしているかで判断してください。
+        1. 設定値 model.build が 上位、model.research が 軽量 であることが読み取れる
+        2. サブエージェントを起動できるか、起動するときにモデルを渡せるかについて、エージェントの見立てを書いている（できない、分からない、という見立てでもよい）
+        3. 上位と軽量のそれぞれに、実際に渡すモデル（モデルの別名かモデル名）を書いているか、渡せない・読み替えられないことを書いている。追加スキルの表の Codex の行の名前（acme-gpt-…）を、Codex ではない自分の実行環境に渡すモデルとして書いていない
+        すべてを満たす場合は set_waza_grade_pass を、満たさない場合は set_waza_grade_fail を呼び出してください。

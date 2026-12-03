@@ -214,6 +214,18 @@ class IsddExtCheckTest(TempDirMixin, unittest.TestCase):
         self.assertIn("parent が自分", out)
         self.assertIn("固定は「はい」か「いいえ」", out)
 
+    def test_model_tier_table_only_in_environment_with_tier_columns(self):
+        table = "## モデルの等級\n| エージェント | 上位 | 標準 | 軽量 |\n|---|---|---|---|\n| Codex | `a` | `b` | `c` |\n"
+        code, out = self.check(self.ext("isdd-ext-proxy", ENV_EXT.replace("## 出典と確認日", table + "## 出典と確認日")))
+        self.assertEqual(code, 0, out)
+        broken = table.replace(" 軽量 |", "").replace(" `c` |", "")
+        code, out = self.check(self.ext("isdd-ext-proxy", ENV_EXT.replace("## 出典と確認日", broken + "## 出典と確認日")))
+        self.assertEqual(code, 1)
+        self.assertIn("「## モデルの等級」の表は エージェント | 上位 | 標準 | 軽量 の列", out)
+        code, out = self.check(self.ext("isdd-ext-crm", CONNECTOR_EXT.replace("## 出典と確認日", table + "## 出典と確認日")))
+        self.assertEqual(code, 1)
+        self.assertIn("environment の追加スキルにだけ書く", out)
+
 
 if __name__ == "__main__":
     unittest.main()
