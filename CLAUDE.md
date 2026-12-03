@@ -6,9 +6,16 @@
 ## 場所
 
 - 残作業: `.history/BACKLOG.md`（完了は `BACKLOG-archive.md`、案は `IDEAS.md`）。最新の引き継ぎ: `.history/2026-12-03-2054-v2.8.1公開準備/summary.md`
+- 利用者向けのマニュアル: `docs/manual.md`（直す時点と注意点は下の「利用マニュアル」の節と README の「マニュアルの更新」）。
 - isdd を変えたときに、ユーザーが独立した環境（共通ルールやホームのスキルを読ませない）で対話で確かめる手順とお題: `docs/manual-check.md`（`/Users/Shared/isdd-try/` の下、`ISDD_EXT_NO_USER=1 claude --setting-sources project`）。結果は `.history/trial-log.md` の表。
 - 評価の結果を人が読むまとめ: `measure/results/SUMMARY.md`。`REPORT.md` は作業の記録（途中の誤りも残る）。
 - 2026-10-19〜24 の作業（PR #5 のマージ、v2.0.0 の出し直し、README の更新手順）は引き継ぎ記録が無い。経緯は `.history/BACKLOG-archive.md` とコミット履歴にある。
+
+## 利用マニュアル（docs/manual.md）
+
+- **利用者に見える動き（導入と更新のコマンド、質問と答え方、確認と承認の応答、最終報告の見出し、作られるファイル、設定の名前と値、スキルの数、エージェントが承認なしに行う操作）を変えたら、同じコミットで `docs/manual.md` の該当する章を直す。** 読み手は、プログラムを書かない業務の担当者。書き方の注意点は README の「マニュアルの更新」の表にある。
+- **版を上げると `tests/test_manual.py` が版の違いで失敗する。README の変更履歴をマニュアルと 1 項目ずつ照らして直してから、マニュアルの先頭の版の行を直す。版の行だけを書き換えてテストを通さない。**
+- **マニュアルを直したら、yomiyasu のリンター（`python3 ~/.claude/skills/yomiyasu/scripts/yomiyasu_lint.py docs/manual.md`）と `python3 -m unittest discover -s tests -t tests -q -k test_manual` を通す。** isdd の用語（「正本」など）への指摘は直さない。マニュアルに応答の見出しやファイル名を新しく引用したら、`tests/test_manual.py` の `QUOTED` の表に足す。
 
 ## 計測（measure/）の運用
 

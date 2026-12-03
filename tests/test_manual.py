@@ -1,0 +1,150 @@
+"""利用マニュアル（docs/manual.md）が、スキルと規則文書の今の内容から遅れていないかを確かめる単体テスト。
+
+確かめるのは形で分かることだけ（版、スキルの名前、設定の名前と値、マニュアルが引用している見出しや文言、リンク先、図の種類）。
+説明の文が正しいかは確かめられないので、利用者に見える動きを変えたときは、人かエージェントがマニュアルを読み直す
+（README の「マニュアルの更新」の節）。
+"""
+
+import importlib.util
+import re
+import unittest
+from pathlib import Path
+from typing import List, Tuple
+
+from helpers import REPO, SCRIPTS
+
+MANUAL = REPO / "docs" / "manual.md"
+VERSION_RE = re.compile(r'^\s*version:\s*"?([^"\s]+)"?\s*$', re.MULTILINE)
+MANUAL_VERSION_RE = re.compile(r"^このマニュアルはisdd (v[0-9]+\.[0-9]+\.[0-9]+)の内容です。$", re.MULTILINE)
+MERMAID_RE = re.compile(r"```mermaid\n(.*?)```", re.DOTALL)
+LINK_RE = re.compile(r"\]\(([^)#]+)(#[^)]*)?\)")
+PATH_RE = re.compile(r"`((?:shared|skills|tools|tests|evals|extensions)/[^`\s]+)`")
+# マニュアルで使ってよい図の種類（GitHub の表示で確かめたものだけ）
+MERMAID_KINDS = ("flowchart", "sequenceDiagram")
+
+# マニュアルが引用している見出しと文言と、その出どころ。
+# 出どころの文言を変えたら、マニュアルの該当する所を直してから、この表を直す。
+# マニュアルからその説明を消したら、この表の行も消す。
+QUOTED: List[Tuple[str, str]] = [
+    ("### 要約", "skills/isdd-spec/SKILL.md"),
+    ("### 自分で決めた項目（1-2 の表）", "skills/isdd-spec/SKILL.md"),
+    ("### 答えをもらえていないこと", "skills/isdd-spec/SKILL.md"),
+    ("### お願い", "skills/isdd-spec/SKILL.md"),
+    ("全文を出して", "skills/isdd-spec/SKILL.md"),
+    ("3 は空行をエラーにする", "skills/isdd-spec/SKILL.md"),
+    ("このコードは使わずに新しく作る", "skills/isdd-spec/SKILL.md"),
+    ("設計まで", "skills/isdd-spec/SKILL.md"),
+    ("design_decisions.md", "skills/isdd-spec/SKILL.md"),
+    ("tasks.md", "skills/isdd-spec/SKILL.md"),
+    ("change_requirements.md", "skills/isdd-spec/SKILL.md"),
+    ("docs/active_change", "skills/isdd-spec/SKILL.md"),
+    ("## 確認の記録", "shared/references/requirements-chapters.md"),
+    ("- [ ]", "shared/references/requirements-chapters.md"),
+    ("### 4-5. 画面一覧", "shared/references/requirements-chapters.md"),
+    ("bug_report.md", "shared/references/spec-bugfix.md"),
+    ("実装の不具合", "shared/references/spec-bugfix.md"),
+    ("要件の誤り", "shared/references/spec-bugfix.md"),
+    ("要件の欠け", "shared/references/spec-bugfix.md"),
+    (".env.example", "shared/references/spec-external.md"),
+    ("未整合ゼロです", "shared/references/final-report.md"),
+    ("未整合が残っています", "shared/references/final-report.md"),
+    ("### 変えたもの", "shared/references/final-report.md"),
+    ("### チェッカーの結果", "shared/references/final-report.md"),
+    ("### 未マッピング一覧", "shared/references/final-report.md"),
+    ("### 要件ごとの実装済み判定", "shared/references/final-report.md"),
+    ("### 動かして確かめること", "shared/references/final-report.md"),
+    ("### 決めてほしいこと", "shared/references/final-report.md"),
+    ("docs/proposals.md", "shared/references/build-review.md"),
+    ("docs/trace_map.md", "shared/references/trace-map-rules.md"),
+    ("docs/isdd_settings.md", "shared/references/extension-rules.md"),
+    ("isdd-ext-", "shared/references/extension-rules.md"),
+    ("scripts/isdd/", "skills/isdd-setup/SKILL.md"),
+    ("check.sh", "skills/isdd-setup/SKILL.md"),
+    ("## 7. テスト用利用シナリオ", "shared/references/requirements-chapters.md"),
+    ("テスト手順", "shared/references/requirements-chapters.md"),
+    ("期待される結果", "shared/references/requirements-chapters.md"),
+    ("画面イメージ", "shared/references/requirements-chapters.md"),
+    ("notfolder/isdd-extensions", "README.md"),
+    ("isdd-ext-gitlab", "README.md"),
+    ("isdd-ext-github", "README.md"),
+    ("isdd-ext-redmine-git", "README.md"),
+]
+
+
+def squeeze(text: str) -> str:
+    """半角の空白と、見出しの記号を除く。マニュアルは和文と英数字のあいだに空白を入れず、見出しを表の中で引用するため"""
+    return re.sub(r"^#+", "", text.replace(" ", ""), flags=re.MULTILINE)
+
+
+def body_settings() -> List[dict]:
+    """isdd 本体が決めている設定の一覧（shared/scripts/isdd_settings.py の BODY_SETTINGS）"""
+    spec = importlib.util.spec_from_file_location("isdd_settings_for_manual", str(SCRIPTS / "isdd_settings.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.BODY_SETTINGS
+
+
+class ManualTest(unittest.TestCase):
+    def setUp(self):
+        self.text = MANUAL.read_text(encoding="utf-8")
+        self.squeezed = squeeze(self.text)
+
+    def test_version_matches_the_skills(self):
+        skill = (REPO / "skills" / "isdd-spec" / "SKILL.md").read_text(encoding="utf-8")
+        version = VERSION_RE.search(skill).group(1)
+        match = MANUAL_VERSION_RE.search(self.text)
+        self.assertIsNotNone(match, "docs/manual.md の先頭に「このマニュアルはisdd vX.Y.Zの内容です。」の行が無い")
+        self.assertEqual(
+            match.group(1), version,
+            "docs/manual.md の版がスキルの版と違う。変更履歴を見てマニュアルを読み直してから、版の行を直す")
+
+    def test_every_skill_is_explained(self):
+        skills = sorted(p.name for p in (REPO / "skills").iterdir() if (p / "SKILL.md").is_file())
+        missing = [name for name in skills if "`%s`" % name not in self.text]
+        self.assertEqual(missing, [], "docs/manual.md の 4 章のスキルの表に無いスキル: %s" % missing)
+
+    def test_every_setting_and_choice_is_explained(self):
+        problems = []
+        for setting in body_settings():
+            if "`%s`" % setting["name"] not in self.text:
+                problems.append("設定の名前 %s" % setting["name"])
+            for choice in setting["choices"] or []:
+                if "`%s`" % choice not in self.text:
+                    problems.append("%s の値 %s" % (setting["name"], choice))
+            default = setting["default"]
+            if default and "`%s`" % default not in self.text:
+                problems.append("%s の初めの値 %s" % (setting["name"], default))
+        self.assertEqual(problems, [], "docs/manual.md の 10 章の設定の表に無いもの: %s" % problems)
+
+    def test_quoted_phrases_still_exist_in_their_sources(self):
+        problems = []
+        for phrase, source in QUOTED:
+            key = squeeze(phrase)
+            if key not in self.squeezed:
+                problems.append("docs/manual.md に「%s」が無い（説明を消したなら QUOTED の行も消す）" % phrase)
+            if key not in squeeze((REPO / source).read_text(encoding="utf-8")):
+                problems.append("%s に「%s」が無い（文言が変わった。docs/manual.md を直してから QUOTED を直す）" % (source, phrase))
+        self.assertEqual(problems, [], "\n".join(problems))
+
+    def test_links_and_paths_exist(self):
+        problems = []
+        for match in LINK_RE.finditer(self.text):
+            target = match.group(1)
+            if "://" not in target and not (MANUAL.parent / target).exists():
+                problems.append("リンク先が無い: %s" % target)
+        for match in PATH_RE.finditer(self.text):
+            if not (REPO / match.group(1)).exists():
+                problems.append("ファイルが無い: %s" % match.group(1))
+        self.assertEqual(problems, [], "\n".join(problems))
+
+    def test_diagrams_are_mermaid_of_known_kinds(self):
+        blocks = MERMAID_RE.findall(self.text)
+        self.assertGreaterEqual(len(blocks), 3, "図が mermaid で書かれていない")
+        for block in blocks:
+            first = block.strip().splitlines()[0].split()[0]
+            self.assertIn(first, MERMAID_KINDS, "GitHub の表示で確かめていない図の種類: %s" % first)
+            self.assertNotIn("\\n", block, "図の中の改行は \\n ではなく <br> で書く")
+
+
+if __name__ == "__main__":
+    unittest.main()
