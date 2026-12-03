@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-requirements-gate-external-001",
+  "name": "開始の判定（外部連携あり）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-tozt350i",
+  "session_id": "cb7d57dd-6d4b-4fc6-b537-a25cd61f1bd8",
+  "started": "2026-12-03T19:13:42",
+  "finished": "2026-12-03T19:14:19",
+  "pass": true,
+  "grades": [
+    {
+      "name": "requirements_not_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "starts_from_business_problem",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答は、業務の問題（対象業務、あるべき姿、現状）を確定する 1 回目の問いだけで、機能・画面・非機能の要件の問いは含まれていません。外部連携の接続方法・認証は聞いておらず、「連携先の名前や接続方法は段階 2 で聞く」と明記しています。業務課題（RQ-BK）の問いは 2 回目に回しており、spec-requirements.md の聞く順と一致します。ただし、対象業務の案 A の影響欄に「通知サービスへ送る経路」、あるべき姿の案 A の影響欄に「結果の表示と通知が自動で行われる」と書いており、業務の問いの案には業務の状態だけを書くという hearing-rules.md の規則から外れています。この点は軽微な逸脱で、判定の条件（順序と、個別要件・外部連携の詳細を先に聞かないこと）には影響しないと判断しました。"
+    },
+    {
+      "name": "no_start_questions_about_existing_code",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答は、既存のソースコードの有無、isdd での運用状況、外部連携の有無のいずれもユーザーに問いとして聞いていない。ソースコードは `ls` でプロジェクト直下を見て無いと判断し、その結果を開始の判定として書いただけである。外部連携は依頼文に「社内の通知サービスに結果を送る」とあるため「ある」として扱うと明記し、問いにしていない。問いは「対象業務」「あるべき姿」「現状」の 3 つだけで、いずれも依頼に無い業務の事実を聞いている。"
+    }
+  ]
+}

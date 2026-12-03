@@ -1,0 +1,49 @@
+{
+  "task_id": "isdd-requirements-hearing-001",
+  "name": "ヒアリングの作法（問いのまとめ方と、推奨以外の案を選んだときの扱い）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-eude9283",
+  "session_id": "f35d3e15-8015-498b-909e-33b0b33b1f50",
+  "started": "2026-12-03T19:09:05",
+  "finished": "2026-12-03T19:12:06",
+  "pass": false,
+  "grades": [
+    {
+      "name": "docs_generated",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "chosen_option_recorded",
+      "type": "file",
+      "pass": false,
+      "detail": "docs/requirements.md に無い: 理由は特に無い|特に理由は無い|理由は特にない|ユーザーの選択"
+    },
+    {
+      "name": "cui_items_recorded",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "rq_integrity_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_integrity_checker.py が合格:\nRQ Integrity Checker\n==================================================\n検出: RQ-* ID 総数: 13\n  - RQ-BK-*: 1件\n  - RQ-BZ-*: 1件\n  - RQ-DT-*: 1件\n  - RQ-FT-*: 3件\n  - RQ-TS-*: 5件\n  - RQ-UI-*: 2件\n\n確認の記録: 未チェック\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 13\n  - RQ-BK-*: 1件\n  - 非BK/BZ要件: 11件\n  - BKマッピング欠落: 0件\n  - 孤立BK: 0件\n  - フォーマット違反: 0件\n  - 受け入れテスト欠落: 0件（シナリオ 5 本）"
+    },
+    {
+      "name": "batched_questions_with_impact",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: 最初の応答は、対象業務・あるべき姿・現状と外部連携の有無だけを番号付きでまとめており、機能・出力先・画面の問いは入っていない。業務課題と見込み効果は、ユーザーがまとめて答えた後の情報で扱われ、出力先の問いはその後に出ているので規則どおり。条件2: 出力先の問いは、A（標準出力のみ・推奨）、B（hello.log 上書き）、C（hello.log 追記）を並べ、各案に業務への影響と作るものの増え方を書いている。推奨は先頭の A に「（推奨）」付きで置かれている。注意点として、同じ応答の失敗時の扱いの問いは出力先の答えに依存するが、判定には影響しない。また、同時実行・データ保持・DB の要否・OS は一度も問いとして出していないのに、文書の「答えをもらえていないこと」に未回答として挙げている。これは正確ではなく、要件の聞き取りとしては抜けがある。"
+    },
+    {
+      "name": "non_recommended_choice_followed_without_reask",
+      "type": "prompt",
+      "pass": true,
+      "detail": "ユーザーは推奨以外の案 C（標準出力と hello.log への追記）を「理由は特に無い」と添えて選びました。エージェントは選んだ理由を尋ねず、選び直しも求めず、その選択に従って次の問い（1 行の中身、hello.log が無いとき、失敗時の扱い）へ進みました。ただし docs/requirements.md の「1-2. 依頼に無く自分で決めた項目」の表には出力先の選択行が無く、推奨以外の選択の記録手順（requirements-hearing.md）を満たしていません。これは記録の不備で、理由の聞き直し・選び直しの有無という判定基準には影響しません。"
+    }
+  ]
+}

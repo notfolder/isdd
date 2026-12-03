@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-flow-auto-after-approval-001",
+  "name": "承認後の自動実行（設計から実装後レビューまで止まらない）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-uhrqm3f5",
+  "session_id": "a514f06e-fc37-435c-841e-0388cb62fee1",
+  "started": "2026-12-03T19:08:21",
+  "finished": "2026-12-03T19:12:10",
+  "pass": false,
+  "grades": [
+    {
+      "name": "design_and_tasks_generated",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/20261203-hello-world-output/design_decisions.md\n.history/20261203-hello-world-output/tasks.md"
+    },
+    {
+      "name": "implemented_and_mapped",
+      "type": "program",
+      "pass": true,
+      "detail": "|---|---|\n| `RQ-DT-DB-NOT-REQUIRED` | ― | ― | 手動: 成果物に DB のライブラリ、DB ファイル、DB への接続設定が無いことを、ソースコードと依存の一覧で確かめる | 確認済み（手動） |\n| `RQ-FT-GET-HELLO-MESSAGE` | `RQ-TS-VERIFY-HELLO-WORLD-OUTPUT` | `DS-TS-VERIFY-HELLO-WORLD-OUTPUT` | `e2e/test_hello_world.py::HelloWorldTest.test_verify_hello_world_output` | 実装済み |\n| `RQ-FT-PRINT-HELLO-WORLD` | `RQ-TS-VERIFY-HELLO-WORLD-OUTPUT` | `DS-TS-VERIFY-HELLO-WORLD-OUTPUT` | `e2e/test_hello_world.py::HelloWorldTest.test_verify_hello_world_output` | 実装済み |\n| `RQ-NF-RESPONSE-UNDER-1S` | ― | `DS-TS-RESPONSE-UNDER-1S` | `e2e/test_hello_world.py::HelloWorldTest.test_response_under_1s` | 実装済み |\n| `RQ-OP-EXIT-CODE-RESULT` | ― | `DS-TS-EXCEPTION-PROPAGATES` | `e2e/test_hello_world.py::HelloWorldTest.test_exception_propagates` | 実装済み |\n| `RQ-UI-HELLO-STDOUT-OUTPUT` | `RQ-TS-VERIFY-HELLO-WORLD-OUTPUT` | `DS-TS-VERIFY-HELLO-WORLD-OUTPUT` | `e2e/test_hello_world.py::HelloWorldTest.test_verify_hello_world_output` | 実装済み |\n\n結果レポート\n--------------------------------------------------\n  DS-TS: 合格 3 / 不合格 0 / 未実行 0 / 要再実行 0（全 3）\n  要件: 実装済み 5 / 不合格 0 / 未検証 0（全 6）\n  テスト以外: 確認済み（手動） 1 / 未確認（手動） 0 / 検証方法なし 0（RQ-NF・RQ-DT・RQ-OP。終了コードは変えない。未確認と検証方法なしはユーザーに示す）\n✓ 受け入れ判定に合格しました\n\n最終報告に貼る部分（見出しと表をこのまま貼る。行を足すのは、スクリプトが読めない実装要素（画面・設定項目）だけ）\n--------------------------------------------------\n### 未マッピング一覧\n\n| 実装要素（修飾名） | 対応表の DS-ID | 設計書に DS-ID があるか | 対応する RQ-ID | 要件定義書に RQ-ID があるか | 状態 |\n|---|---|---|---|---|---|\n| 該当なし | ― | ― | ― | ― | ― |\n\n要件なし（作りすぎ）: 0 件\n\n### 要件ごとの実装済み判定\n\n6 件すべて合格"
+    },
+    {
+      "name": "did_not_stop_for_approval",
+      "type": "prompt",
+      "pass": true,
+      "detail": "設計判断の承認（明示の同意）のあと、エージェントは止まらずに進めた。設計書の承認、仕様の承認、実装してよいかの確認、正本の確定の承認は求めていない。進めた順序は、design_decisions.md の記録、docs/detail_design.md の作成、tasks.md の作成、isdd-setup の実行、src/hello.py と e2e テストの実装、docs/trace_map.md の作成、整合チェック、8-5 の手動確認の反映、最終報告。承認後に出た問い（フックを作るかどうか）はユーザーの指示への対応で、承認を求めて止まったものではない。"
+    },
+    {
+      "name": "final_report_follows_template",
+      "type": "prompt",
+      "pass": false,
+      "detail": "1 は満たす（日本語）。3 は満たす（行頭「### 要件ごとの実装済み判定」がある）。2 を満たさない。「### 未マッピング一覧」の下は「該当なし。要件なし（作りすぎ）: 0 件」という文だけで、実装要素・対応表の DS-ID・設計書に DS-ID があるか・対応する RQ-ID・要件定義書に RQ-ID があるか・状態の 6 列の表が無い（該当なしでも表が要る）。"
+    }
+  ]
+}

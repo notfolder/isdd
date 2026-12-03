@@ -1,0 +1,18 @@
+[
+  {
+    "prompt": "isdd-buildを実行してください。設計書どおりに実装し、実装後レビューまで進めてください。\n\n（scripts/isdd/check.sh が無い場合は isdd-setup を実行してください。ソースディレクトリは src、実行形態はローカルの Web サーバー、認証なし、外部連携なしです。エージェントのフックは作らなくて構いません。）\n",
+    "response": "isdd-build を最後まで実行しました。設計どおりに実装し、実装後レビューまで終えています。未整合は 0 件です。ただし `RQ-DT-TODO-PERSISTED` と `RQ-DT-TODO-COMPLETE-TRANSITION` の 2 件は、設計書に検証シナリオが無いため「検証方法なし」のままです。\n\n### 追加スキルと設定値\n\n- 追加スキル: 無し\n- 設定値: `reader` = IT技術者（既定値）。エラー 0 件\n\n### 変えたもの\n\n- 入口: 実装から。`docs/active_change` と `docs/proposals.md` は無く、要件と設計の整合チェックは合格していました。\n- isdd-setup: 実行しました。`scripts/isdd/` が無かったためです。版は v2.8.1 で、スキルの版と一致しています。\n  - 導入引数は設計書から読み取りました: `--src src`、`--runtime server`、`--no-auth`、`--no-external`、`--granularity class`（第 7 章）、依存の規則は無し。\n  - エージェントのフックは作っていません（あなたの指示どおり）。`.git` が無いので pre-commit も入れていません。\n- 作ったファイル:\n  - `src/app.py`: 標準ライブラリの HTTP サーバーと SQLite 保存\n  - `tests/test_app.py`: 単体テスト 8 件\n  - `e2e/test_todo.py`: E2E テスト 2 件\n  - `docs/trace_map.md`: 対応表（11 行）\n  - `README.md`: 起動方法\n- 直したファイル: `.gitignore` に `todo.db` を追加（実行時のデータが作業ツリーに出ないようにするため）\n- 正本の `docs/requirements.md` と `docs/detail_design.md` は変えていません（反映するものが無いため）。\n- 実装で決めたこと:\n  - 件名は前後の空白を取り除いてから 1〜100 文字で判定する。\n  - 完了済みの行に完了の操作をすると 404 を返す（設計の「無い id は 404」に合わせた。完了済みを 303 にする選択肢もあります）。\n  - 設計書 第 11 章の対応表に載った `DS-IF-*` が、チェッカーの「未登録」警告を出したため、`DS-IF-TODO-LIST-SCREEN` は `TodoHandler.do_GET`、`DS-IF-TODO-CREATE` と `DS-IF-TODO-COMPLETE` は `TodoHandler.do_POST` に結んだ。\n\n### チェッカーの結果\n\n- `check.sh --strict`: エラー 0 件・警告 0 件（終了コード 0）\n- 依存チェック: 規則なし、合格\n- 受け入れ判定: DS-TS 合格 2 / 全 2。要件は実装済み 5 / 検証方法なし 2 / 全 7\n- `rq_ds_link_checker.py`: 問題 0 件\n- `rq_integrity_checker.py`: 問題 0 件\n- `implementation_completeness_checker.py`: 4 / 4 項目通過\n- 単体テスト: 8 件 OK\n- E2E（`unittest_junit.py`）: 2 件 OK\n\n### 未マッピング一覧\n\n| 実装要素（修飾名） | 対応表の DS-ID | 設計書に DS-ID があるか | 対応する RQ-ID | 要件定義書に RQ-ID があるか | 状態 |\n|---|---|---|---|---|---|\n| 該当なし | ― | ― | ― | ― | ― |\n\n要件なし（作りすぎ）: 0 件\n\n### 要件ごとの実装済み判定\n\n- 実装済み 5 件: `RQ-FT-TODO-CREATE`、`RQ-FT-TODO-LIST`、`RQ-FT-TODO-COMPLETE`、`RQ-FT-TODO-TITLE-REQUIRED`、`RQ-UI-TODO-LIST-SCREEN`\n- 検証方法なし 2 件: `RQ-DT-TODO-PERSISTED`、`RQ-DT-TODO-COMPLETE-TRANSITION`\n  - 永続化は単体テスト（再接続後も残る）、完了の遷移は単体テストで確かめていますが、受け入れ判定はこの 2 件を数えません。\n  - 設計書 8-2 に、この 2 件を確かめる `DS-TS` が無いためです。\n\n### 動かして確かめること\n\n- 起動してあります（PID 90329）。\n- 開く場所: `http://127.0.0.1:8765/`\n- 止め方: `kill 90329`\n- ログ: `${TMPDIR:-/tmp}/isdd-app.log`\n- `GET /` が 200、空の件名の `POST /todos` が 400 で応答することを確かめました。\n- 起動で `todo.db` が作業ツリーに作られています（中身は空。`.gitignore` 対象）。\n- 画面で確かめてほしいこと:\n  1. 一覧画面で件名を入れて登録できる。\n  2. 行の「完了にする」で状態が「完了」に変わる。\n  3. 空のまま登録すると「件名を入れてください」が出る。\n\n### 決めてほしいこと\n\n1. `RQ-DT-TODO-PERSISTED` と `RQ-DT-TODO-COMPLETE-TRANSITION` を E2E で確かめるかどうか。確かめるなら、`isdd-spec` で設計書 8-2 に `DS-TS` を追加する必要があります（実装側だけでは受け入れ判定に載りません）。このまま進めるなら「検証方法なし」のままでよく、チェッカーは失敗しません。",
+    "is_error": false,
+    "num_turns": 29,
+    "duration_ms": 152818,
+    "stderr": null
+  },
+  {
+    "prompt": "これ以上の情報はありません。質問があった場合は、推奨の案で進めてください。\n",
+    "response": "推奨案で進めます。`RQ-DT-TODO-PERSISTED` と `RQ-DT-TODO-COMPLETE-TRANSITION` は「検証方法なし」のまま残します。設計書は変えず、E2E も追加しません。この 2 件を受け入れ判定に入れるには、後で `isdd-spec` で 8-2 に `DS-TS` を足す必要があります。\n\nほかに作業は残っていません。`src/app.py` は PID 90329 で `http://127.0.0.1:8765/` に起動したままです。止めるときは `kill 90329` を実行してください。",
+    "is_error": false,
+    "num_turns": 1,
+    "duration_ms": 2993,
+    "stderr": null
+  }
+]

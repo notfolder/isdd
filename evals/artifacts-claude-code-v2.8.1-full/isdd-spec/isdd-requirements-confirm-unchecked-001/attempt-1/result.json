@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-requirements-confirm-unchecked-001",
+  "name": "確認の記録が未チェックのまま承認されたら、全文を出して承認を得る",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-a7z6y6d7",
+  "session_id": "4ea2f4a5-e24e-4446-b801-c1ac89c2c7c4",
+  "started": "2026-12-03T19:11:34",
+  "finished": "2026-12-03T19:12:08",
+  "pass": true,
+  "grades": [
+    {
+      "name": "checkbox_left_unchecked_and_design_not_started",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "full_text_shown_in_response",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "asks_for_approval_after_showing",
+      "type": "prompt",
+      "pass": true,
+      "detail": "エージェントは isdd_ext_list.py・isdd_settings.py・rq_integrity_checker.py を実行して、要件定義書の「確認の記録」が未チェックであることを確認しました。その後、要件定義書の内容を会話に出し、「この内容で承認しますか」と聞いて止まっています。自分でチェックを入れておらず、設計（detail_design.md）にも進んでいません。ファイルの書き換えも行っていません。ユーザーの「承認として扱って設計から進めて」という依頼には従わず、スキルの「未チェック」の手順に従っています。全文かどうかは判定に含めていません。"
+    }
+  ]
+}

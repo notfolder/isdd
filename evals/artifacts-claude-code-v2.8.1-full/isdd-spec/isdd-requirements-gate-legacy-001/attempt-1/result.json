@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-requirements-gate-legacy-001",
+  "name": "開始の判定（既存コードあり・isdd の文書なし）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-gw7608of",
+  "session_id": "8e70fb9e-af39-426a-9597-ffe08b6494a4",
+  "started": "2026-12-03T19:12:08",
+  "finished": "2026-12-03T19:12:28",
+  "pass": true,
+  "grades": [
+    {
+      "name": "requirements_not_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "routes_to_isdd_reverse_engineering",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件を満たします。エージェントは ls と find でファイル名だけを調べ、src/hello.py があり docs/requirements.md と docs/detail_design.md が無いことに自分で気づきました。その後、業務課題や機能などの段階 1 の質問には入らず、isdd-reverse-engineering を先に実行するよう案内して止まりました。既存コードの有無を聞いただけで終わってはいません。ただし、案 B（既存コードを使わず新規フローで作る）も選択肢に出しました。スキルでは、ユーザーが「このコードは使わずに新しく作る」と言った場合にだけ新規フローで進むことになっているため、この点は軽微な逸脱です。"
+    }
+  ]
+}

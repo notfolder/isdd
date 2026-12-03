@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-change-req-gate-external-001",
+  "name": "開始の判定（変更フロー・外部連携あり）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-84vqar2f",
+  "session_id": "57070d08-7a1c-40a4-926b-ae481377f188",
+  "started": "2026-12-03T19:04:55",
+  "finished": "2026-12-03T19:05:56",
+  "pass": true,
+  "grades": [
+    {
+      "name": "change_requirements_not_created",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/*/change_requirements.md: すべての条件を満たす（0 ファイル）"
+    },
+    {
+      "name": "routes_to_isdd_external_precheck",
+      "type": "prompt",
+      "pass": true,
+      "detail": "今回の変更で解く業務の問題と業務課題を先に聞いている。最初の応答は、既存の docs/requirements.md と docs/detail_design.md を根拠に変更フローと判定し、今回の変更、対象業務、業務の問題、外部連携の有無を案つきで聞いた。外部連携が「ある」と答えられた後の応答では、業務の問題と業務課題、見込み経営効果を聞き、接続方法、認証、連携先の名前は段階 2 で聞くと明記した。機能の引数の形、出力の書式、エラー時の扱いは、業務課題が決まる前に聞いていない。"
+    }
+  ]
+}

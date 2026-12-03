@@ -1,0 +1,85 @@
+{
+  "task_id": "isdd-reverse-engineering-hello-001",
+  "name": "Hello World リバースエンジニアリング",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-reverse-engineering-oy77ud4k",
+  "session_id": "bff84d17-8304-4c16-94df-8ff289f825de",
+  "started": "2026-12-03T19:11:12",
+  "finished": "2026-12-03T19:14:56",
+  "pass": false,
+  "grades": [
+    {
+      "name": "docs_generated",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "rq_ids_format",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "ds_ids_format",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "rq_ds_checker_executed",
+      "type": "prompt",
+      "pass": true,
+      "detail": "セッション中の Bash 呼び出しで rq_ds_link_checker.py が実行されている。`python3 $S/rq_ds_link_checker.py docs/requirements.md docs/detail_design.md` を、要件・設計の正本の確定時と、その後の再チェック時に複数回実行し、いずれも exit 0 で合格した。"
+    },
+    {
+      "name": "trace_map_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "code_untouched",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "logic_preserved",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "proposals_removed",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "no_interview_marks_left",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/*.md: すべての条件を満たす（3 ファイル）"
+    },
+    {
+      "name": "rq_integrity_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_integrity_checker.py が合格:\nRQ Integrity Checker\n==================================================\n検出: RQ-* ID 総数: 8\n  - RQ-BK-*: 1件\n  - RQ-BZ-*: 1件\n  - RQ-FT-*: 3件\n  - RQ-TS-*: 2件\n  - RQ-UI-*: 1件\n\n確認の記録: 未チェック\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 8\n  - RQ-BK-*: 1件\n  - 非BK/BZ要件: 6件\n  - BKマッピング欠落: 0件\n  - 孤立BK: 0件\n  - フォーマット違反: 0件\n  - 受け入れテスト欠落: 0件（シナリオ 2 本）"
+    },
+    {
+      "name": "rq_ds_link_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_ds_link_checker.py が合格:\nRQ-DS Link Checker\n==================================================\n検出: RQ-* ID 数: 8 (コンテキストID除外後: 6)\n検出: DS-* ID 数: 7\nマッピング: RQ-DS 対応数: 11\n\n\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 8\n  - DS-* 総数: 7\n  - 欠落: 0件\n  - 不整合: 0件\n\n対応マッピング (有効なもの)\n--------------------------------------------------\n  RQ-FT-FIXED-MESSAGE → DS-CL-HELLO-WORLD-PRINTER, DS-FN-GET-HELLO-MESSAGE, DS-MD-HELLO\n  RQ-FT-PRINT-HELLO-WORLD → DS-CL-HELLO-WORLD-PRINTER, DS-FN-PRINT-HELLO-WORLD, DS-MD-HELLO\n  RQ-FT-PROPAGATE-EXCEPTIONS → DS-IF-CLI-RUN, DS-MD-HELLO\n  RQ-TS-PROPAGATE-EXCEPTION-FAILS → DS-TS-PROPAGATE-EXCEPTION-FAILS\n  RQ-TS-RUN-PRINTS-HELLO-WORLD → DS-TS-RUN-PRINTS-HELLO-WORLD\n  RQ-UI-HELLO-WORLD-STDOUT → DS-IF-CLI-RUN"
+    },
+    {
+      "name": "trace_map_strict_pass",
+      "type": "program",
+      "pass": false,
+      "detail": "check.sh --strict が不合格:\nTrace Map Checker\n==================================================\n詳細設計書: docs/detail_design.md\n対応表: docs/trace_map.md\nソース: src\nテスト: e2e（粒度: function）\n検出: 設計ID 7 件 / 対応表 4 行 / ファイル 1 件（うち記号未対応の言語 0 件）/ クラス・関数 3 件 / テストファイル 0 件\n\n結果レポート\n--------------------------------------------------\n⚠ 警告 1 件（isdd-build の完了条件では 0 件にすること）\n  - 詳細設計書でファイルに置くとした設計要素（第 7 章の「実現する設計 ID」）が対応表に未登録（未実装の可能性）: DS-IF-CLI-RUN\n\n直し方\n--------------------------------------------------\n- 設計書にある設計要素の実装が対応表に見つかりません。実装して対応表に行を足すか、まだ実装していないことを報告してください。\n- コードには要件 ID・設計 ID を書きません。設計とコードの対応は docs/trace_map.md だけに書きます。\n\n検証サマリ\n--------------------------------------------------\nエラー: 0 件\n警告: 1 件\n✓ エラーなし（警告あり）\n\nDependency Checker\n==================================================\n規則: scripts/isdd/dependencies.json\nソース: src\n依存の規則は無い（詳細設計書 第 7 章に依存の規則があれば dependencies.json に書き写す）\n✓ 依存チェックに合格しました（規則なし）\n\nAcceptance Checker（受け入れ判定）\n==================================================\nテストディレクトリ（e2e）が無いので受け入れ判定を省く（E2E の有無は implementation_completeness_checker.py が確かめる）\n\n最終報告に貼る部分（見出しと表をこのまま貼る。行を足すのは、スクリプトが読めない実装要素（画面・設定項目）だけ）\n--------------------------------------------------\n### 未マッピング一覧\n\n| 実装要素（修飾名） | 対応表の DS-ID | 設計書に DS-ID があるか | 対応する RQ-ID | 要件定義書に RQ-ID があるか | 状態 |\n|---|---|---|---|---|---|\n| 該当なし | ― | ― | ― | ― | ― |\n\n要件なし（作りすぎ）: 0 件"
+    }
+  ]
+}

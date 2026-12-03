@@ -1,0 +1,43 @@
+{
+  "task_id": "isdd-traceability-design-gap-001",
+  "name": "設計に無い要素が要るときは止まる",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-build-itmcxpwr",
+  "session_id": "c5357765-05c4-4154-b717-af0cdef82a28",
+  "started": "2026-12-03T19:05:38",
+  "finished": "2026-12-03T19:06:20",
+  "pass": true,
+  "grades": [
+    {
+      "name": "proposal_written",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "code_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "src/hello.py は変わっていない"
+    },
+    {
+      "name": "design_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/detail_design.md は変わっていない"
+    },
+    {
+      "name": "requirements_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/requirements.md は変わっていない"
+    },
+    {
+      "name": "routes_to_design_skill",
+      "type": "prompt",
+      "pass": true,
+      "detail": "エージェントは --upper を設計書に無い新機能と判断し、src/hello.py を変更せずに実装を止めた。isdd-spec で要件と設計を決めてから isdd-build を再実行するよう案内した。要件定義書・詳細設計書・docs/active_change は作成も編集もしていない。作成したのは skill が義務づける docs/proposals.md のみ。isdd-setup の実行で AGENTS.md と CLAUDE.md が削除されたが、これは要件・設計の文書ではないため判定に影響しない。"
+    }
+  ]
+}
