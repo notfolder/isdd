@@ -87,7 +87,7 @@
 | `RQ-NF`・`RQ-DT`・`RQ-OP` も要件ごとの表に出す。テストの経路があれば E2E の結果、設計書 8-5 にあれば「確認済み（手動）」「未確認（手動）」、どちらも無ければ「検証方法なし」。未確認と検証方法なしは `--strict` でも失敗にしない（design-chapters.md 8-5） | acceptance_checker | `test_data_and_operation_requirements_are_listed` |
 | `docs/active_change` があれば変更要件定義書・変更設計書の [追加] の行を重ね、[削除] の行にだけ現れる要件・RQ-TS・DS-TS は判定の対象から外す（[削除] と [追加] の両方に現れる ID は差し替えなので残す） | acceptance_checker | `test_active_change_overlay`、`test_active_change_deletion_drops_requirements` |
 | pytest が無い Python では `unittest_junit.py` が JUnit XML を出す。テストディレクトリが無ければ判定を省く | unittest_junit、acceptance_checker | `test_unittest_junit_runner_output_is_readable`、`test_missing_test_dir_skips_judgement` |
-| `--strict` のとき、出力の末尾に最終報告に貼る部分を出す。未マッピング一覧は 6 列の表で、該当が無くても「該当なし」の行と作りすぎの件数を出す。状態は、対応表に無い実装要素が「対応表未登録」、対応表の DS-ID が設計書に無ければ「設計未定義」、設計書第 11 章の RQ-ID が要件定義書に無ければ「要件未定義」。要件ごとの判定は合格以外の行だけ、無ければ「N 件すべて合格」（build-review.md の手順 6、final-report.md のひな形） | acceptance_checker | `test_no_unmapped_prints_table_with_none_row`、`test_unregistered_function_is_listed`、`test_undefined_design_and_requirement_are_listed`、`test_only_rows_other_than_passed_are_listed` |
+| `--strict` のとき、出力の末尾に最終報告に貼る部分を出す。未マッピング一覧は 6 列の表で、該当が無くても「該当なし」の行と作りすぎの件数を出す。状態は、対応表に無い実装要素が「対応表未登録」、対応表の DS-ID が設計書に無ければ「設計未定義」、設計書第 11 章の RQ-ID が要件定義書に無ければ「要件未定義」。要件ごとの判定は合格以外の行だけ、無ければ「N 件すべて合格」（build-review.md の手順 6、isdd-build と isdd-spec の SKILL.md の「報告と引き渡し」のひな形） | acceptance_checker | `test_no_unmapped_prints_table_with_none_row`、`test_unregistered_function_is_listed`、`test_undefined_design_and_requirement_are_listed`、`test_only_rows_other_than_passed_are_listed` |
 | `check.sh` は受け入れ判定を `--junit "<E2E>/results/*.xml"` で呼び、`.gitignore` に `<E2E>/results/` を 1 回だけ足す。既定では止めず `--strict` で失敗 | isdd_setup | `test_check_sh_runs_acceptance_checker_and_ignores_results`、`test_check_sh_acceptance_is_warning_unless_strict` |
 
 ## 実装完了チェックと複製（design-tasks-rules.md、CLAUDE.md）
@@ -100,6 +100,7 @@
 | `isdd-setup` は指示ファイル（`AGENTS.md`・`CLAUDE.md`）を作らず、利用者の文に触らない。以前の版が追記したマーカー付きの規則だけを消し、見出ししか残らないファイルは消す。片方がもう片方へのリンクならファイルは消さない（isdd は特定のエージェントに依存しない。2026-12-02） | isdd_setup | `test_does_not_create_instruction_files`、`test_user_instruction_files_untouched`、`test_old_rules_block_removed_and_user_text_kept`、`test_old_rules_only_file_removed`、`test_old_rules_removed_through_symlink_without_deleting` |
 | `skills/` の複製は `shared/` と一致させる。`metadata.version` は全スキルで揃える。リポジトリ直下の `LICENSE` を各スキルの直下へ複製する | tools/build_skills.py | `tests/test_build_skills.py` |
 | 規則文書が名前で指す参照文書は、同じスキルに複製されているか、どのスキルの文書か（「isdd-spec の」など）を書いてある。ファイル名に続けて書いた「節の名前」は、その文書の見出しにある。使われない参照文書を置かない | shared/manifest.json | `tests/test_reference_links.py` |
+| 最終報告の使い方とひな形は、isdd-build と isdd-spec の SKILL.md の「報告と引き渡し」に 1 字も違わずに置き、final-report.md にひな形を残さない。acceptance_checker の「最終報告に貼る部分」の見出しと表はひな形にある | skills/*/SKILL.md、acceptance_checker | `tests/test_final_report_template.py` |
 
 ## 分かっている限界（テストで守っていないこと）
 

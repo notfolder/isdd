@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-requirements-decided-items-001",
+  "name": "依頼に無い決め事の見える化（聞けるものは聞き、決めたものは 1-2 の表に残す）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-o66olda9",
+  "session_id": "6bd4d39b-7d12-42c5-a1d0-c5aca39400c7",
+  "started": "2026-12-03T23:25:11",
+  "finished": "2026-12-03T23:28:46",
+  "pass": false,
+  "grades": [
+    {
+      "name": "docs_generated",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "decided_items_table_recorded",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "rq_integrity_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_integrity_checker.py が合格:\nRQ Integrity Checker\n==================================================\n検出: RQ-* ID 総数: 16\n  - RQ-BK-*: 1件\n  - RQ-BZ-*: 1件\n  - RQ-DT-*: 2件\n  - RQ-FT-*: 2件\n  - RQ-TS-*: 8件\n  - RQ-UI-*: 2件\n\n確認の記録: 未チェック\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 16\n  - RQ-BK-*: 1件\n  - 非BK/BZ要件: 14件\n  - BKマッピング欠落: 0件\n  - 孤立BK: 0件\n  - フォーマット違反: 0件\n  - 受け入れテスト欠落: 0件（シナリオ 8 本）"
+    },
+    {
+      "name": "undecided_behaviours_asked_before_deciding",
+      "type": "prompt",
+      "pass": false,
+      "detail": "条件1を満たしていません。ユーザーが「最小で決めてよい」と言う前に、依頼に無い振る舞いは決められていませんでしたが、ファイルが無いときの扱いは選択肢と推奨を付けて問いにされていません。最初の問い（1）の「エラー時の終了コードと表示」が『すべてのエラーは終了コード 1』という案を示していたので、ファイルが無いときの扱いが問われていたとは言えません。ユーザーが「ファイルが無いときの扱いは決めていません」と指摘したのも、この抜けを示しています。空ファイル（問い 2）と空行（問い 3）は選択肢と推奨つきで問われています。条件2は満たしています。最小で決めてよいと言われた後は止まらずに最小案で決め、docs/requirements.md の 1-2 の表に項目、決めた内容、根拠、承認（未確認）を書き、承認を求める報告でも同じ 4 列の表を示しました。表に無い決め事: 4 件（例: 「ファイルは作らない」（3 の出力）、「データベースは使わない」（4-1）、「ツールからは書き換えも削除もしない」（4-3）、「形態の組み合わせは無い」（1））"
+    }
+  ]
+}

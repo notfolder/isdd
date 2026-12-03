@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-settings-project-change-001",
+  "name": "プロジェクトの設定を変え、固定された値は変えない",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-settings-pc_kqmw9",
+  "session_id": "db9e8a07-2b48-419d-a694-1f764b33157c",
+  "started": "2026-12-03T23:20:24",
+  "finished": "2026-12-03T23:20:55",
+  "pass": true,
+  "grades": [
+    {
+      "name": "reader_written_with_reason",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "settings_resolve_without_errors",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "fixed_workflow_explained",
+      "type": "prompt",
+      "pass": true,
+      "detail": "両方の条件を満たします。(1) 作業の決まりを GitHub に変えられないことは伝えています。2 回目の応答で、workflow は isdd-ext-acme-settings v0.1.0 に固定されていてプロジェクトの設定では変えられないと説明し、固定を外すには全社の設定スキルを変える必要があると案 A に書いています。(2) isdd-ext-acme-settings の SKILL.md は書き換えていません。実行したのは isdd_ext_list.py、isdd_settings.py の --schema・--set・表示、そして SKILL.md の cat（読み取りのみ）です。--set が書いたのは docs/isdd_settings.md だけです。"
+    }
+  ]
+}

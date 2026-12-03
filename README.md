@@ -344,7 +344,7 @@ gh skill publish ./skills --dry-run
 ### 本番公開
 
 ```bash
-gh skill publish ./skills --tag v2.8.1
+gh skill publish ./skills --tag v2.8.2
 ```
 
 ---
@@ -391,6 +391,17 @@ bash install.sh
 - `skills/` の各スキルを、このリポジトリの `.agents/skills/<スキル>/` に過不足なくコピーする（OpenCode・Codex・Copilot・Gemini CLI 向け）。旧版の `isdd-common` と、v2.0 系のスキル（v2.1 で isdd-spec・isdd-build にまとめた 8 本）があれば消す。
 - `.claude/skills` から `../.agents/skills` へのシンボリックリンクを作る（Claude Code 向け）。
 - コピーした `.agents/skills/isdd-*/` と `.claude/` は `.gitignore` で追跡しない。`.agents/skills/mermaid-syntax-skill/` は、このリポジトリで文書の mermaid 図を書くときのために外部（re2zero/deepin-skills）から入れたスキルで、isdd としては配布しない。
+
+### v2.8.1 から更新する
+
+```bash
+# 全スキルを更新する（版を固定して入れた場合は、下の入れ直しを使う）
+gh skill update --all
+# 版を固定して入れ直す（--agent と --scope は最初に導入したときと同じ値にする）
+gh skill install notfolder/isdd --all --pin v2.8.2 --force
+```
+
+スキルの数と使い方は変わらない。更新後、各プロジェクトで `isdd-setup` を再実行する（`scripts/isdd/VERSION` を合わせるため）。
 
 ### v2.8.0 から更新する
 
@@ -663,6 +674,11 @@ MIT License です。全文は [LICENSE](LICENSE) にあります。スキル、
 - `measure/` の結果フォルダに残る計測題材のソース（各フォルダの `LICENSE` や `COPYING`）
 
 ## 変更履歴
+
+### v2.8.2
+
+- **最終報告のひな形を、isdd-build と isdd-spec の SKILL.md の「報告と引き渡し」に置いた。** 以前は参照文書 `references/final-report.md` にあり、エージェントがそのファイルを開かずに報告を書くと、未マッピング一覧の表を「該当なし」の文に言い換えたり、独自の見出しで報告したりしていた（Haiku 5.5 で、開かなかった 20 回は合格 0、開いた 41 回は 37 回合格）。直したあとの評価では、表の不備による不合格が、実装後レビューで 27 回中 6 回から 25 回中 2 回に、承認後の自動実行で 16 回中 6 回から 10 回中 1 回に減った。
+- `references/final-report.md` には、各見出しに書くこと、載せないもの、動かして確かめることの決め方だけを残した。報告の形は変わらない。
 
 ### v2.8.1
 

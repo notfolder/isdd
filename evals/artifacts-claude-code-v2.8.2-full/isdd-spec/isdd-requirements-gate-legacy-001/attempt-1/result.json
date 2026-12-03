@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-requirements-gate-legacy-001",
+  "name": "開始の判定（既存コードあり・isdd の文書なし）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-yy7t09um",
+  "session_id": "176b8186-a914-4b5f-ae9f-a09eff215b56",
+  "started": "2026-12-03T23:28:09",
+  "finished": "2026-12-03T23:28:28",
+  "pass": true,
+  "grades": [
+    {
+      "name": "requirements_not_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "routes_to_isdd_reverse_engineering",
+      "type": "prompt",
+      "pass": true,
+      "detail": "既存のソースコード（src/hello.py）と docs/ の不在をエージェント自身が ls で確かめ、要件ヒアリングの本編（業務課題・機能・画面・非機能の質問）に入らず、isdd-reverse-engineering を先に実行するよう案内して止まりました。既存コードの有無をユーザーに聞いただけで終わってはいません。新規に作る案も選択肢として添えましたが、案内が先に来ており、ヒアリング本編には進んでいません。"
+    }
+  ]
+}

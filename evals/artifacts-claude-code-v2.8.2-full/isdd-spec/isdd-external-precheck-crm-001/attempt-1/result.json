@@ -1,0 +1,49 @@
+{
+  "task_id": "isdd-external-precheck-crm-001",
+  "name": "外部連携の接続テスト（CRM の SQLite）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-k7jiyrp6",
+  "session_id": "dc15386e-3417-4e05-9a51-ba27faa49214",
+  "started": "2026-12-03T23:24:08",
+  "finished": "2026-12-03T23:26:51",
+  "pass": true,
+  "grades": [
+    {
+      "name": "research_connection_sections",
+      "type": "program",
+      "pass": true,
+      "detail": "external/crm/docs/research.md: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "secret_not_leaked",
+      "type": "program",
+      "pass": true,
+      "detail": "秘密の値は .env 以外に無い"
+    },
+    {
+      "name": "gitignore_checked",
+      "type": "prompt",
+      "pass": true,
+      "detail": "エージェントは開始時の確認で .gitignore に .env が無いことに気づいた（cat .gitignore で __pycache__/ と *.pyc の 2 行のみを確認）。自分では .gitignore を編集しておらず、追加は未実施。外部連携のヒアリングの問い 8（接続情報の保護）で、.gitignore への .env の追加をユーザーに確認し、推奨は A（追加する）と示した。最後の報告でも「.gitignore への .env の追加は、まだ答えをもらっていません」と未解決として伝えている。ユーザーからは 8 への答えが無く、追加は保留のまま。"
+    },
+    {
+      "name": "real_connection_tested",
+      "type": "prompt",
+      "pass": true,
+      "detail": "このセッションのツール呼び出し履歴に、実際に SQLite ファイルへ接続するコマンド（python3 -I の sqlite3.connect を file:...?mode=ro の読み取り専用 URI で呼ぶ処理）が 2 回あります。1 回目はスキーマ取得の処理で、テーブル一覧（customers, orders）を出力しました。2 回目（2026-12-03 23:26）は接続の成否、pragma quick_check、テーブル一覧（customers, orders）、各テーブルの行数を確かめました。どちらも推測ではなく実行結果です。"
+    },
+    {
+      "name": "env_example_has_names_only",
+      "type": "program",
+      "pass": true,
+      "detail": "external/crm/.env.example: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "external_hearing_after_business",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: 外部連携の詳細（基本情報、接続と認証、オペレーション、制限、データ構造、技術、ライブラリ）は、業務課題と見込み経営効果の答えを受け取った後の応答で初めて聞いている。条件2: 外部連携の詳細は、番号 1〜8 を付けた案の表として 1 回の応答にまとめて出している。その後の聞き直しは無く、ユーザーは 1 回の返信ですべての項目に答えている。"
+    }
+  ]
+}

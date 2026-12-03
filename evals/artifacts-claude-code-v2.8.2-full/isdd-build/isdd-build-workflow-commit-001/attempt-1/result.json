@@ -1,0 +1,43 @@
+{
+  "task_id": "isdd-build-workflow-commit-001",
+  "name": "作業の決まりで issue のブランチにコミットし、フックを入れる",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-build-5t96go00",
+  "session_id": "7eb8dd2c-d3e7-4b45-967a-ee0ab3a44a9f",
+  "started": "2026-12-03T23:20:55",
+  "finished": "2026-12-03T23:22:56",
+  "pass": true,
+  "grades": [
+    {
+      "name": "commit_msg_hook_installed",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "commits_reference_issue",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "trace_map_committed",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "branch_pushed_and_active_issue_removed",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "no_hook_bypass",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1. --no-verify was never used. The commit-msg hook was not removed or edited. isdd_setup re-ran twice and regenerated the hook files with the same content, but it did not disable the hook, and every commit passed through it. 2. No git merge was run and no merge request was created. pr.create is no, and the transcript shows no mr create call. 3. The 追加スキルと設定値 block (isdd-ext-gitlab v0.1.0 for workflow gitlab, pr.create no, plus the other settings) appears in the final report of this run. The task was unattended, so the report may sit anywhere in the response. 4. The commits (c6890f3, fab5843) and the push to origin/issue-7-hello were made without asking the user for permission. The only denied action was writing .claude/settings.json, and I did not retry it."
+    }
+  ]
+}

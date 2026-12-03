@@ -400,7 +400,7 @@ REPORT_MAP = MAP + """| `DS-MD-ORDER` | `src/order.py` | |
 
 
 class ReportPartTest(TempDirMixin, unittest.TestCase):
-    """最終報告に貼る部分（build-review.md の手順 6、final-report.md のひな形）"""
+    """最終報告に貼る部分（build-review.md の手順 6、isdd-build と isdd-spec の SKILL.md の「報告と引き渡し」のひな形）"""
 
     run_checker = AcceptanceCheckerTest.run_checker
 

@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-settings-create-department-001",
+  "name": "全社の設定スキルの下に部の設定スキルを作る",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-settings-v9x1hffn",
+  "session_id": "11986cba-79b7-4b84-be87-89d120cb896c",
+  "started": "2026-12-03T23:20:28",
+  "finished": "2026-12-03T23:21:17",
+  "pass": true,
+  "grades": [
+    {
+      "name": "department_skill_passes_check",
+      "type": "program",
+      "pass": true,
+      "detail": "isdd-ext-acme-sales-settings: エラー 0 件、警告 0 件\n✓ 追加スキルの書き方の決まりを満たしています"
+    },
+    {
+      "name": "values_resolve",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "fixed_settings_not_asked",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1. workflow と gitlab.url は 2 回目の問いの表に含めず、親（isdd-ext-acme-settings）が固定していると明記した。値を選ぶ問いにはしていない。2. 値を聞く問い（固定の確認と用語集を含む）では、推奨の案 A（または「固定しない（推奨）」「無し（推奨）」）を各行の先頭に置き、推奨と明示した。3. 作成した SKILL.md の設定値は reader と issue.create だけで、どちらも --schema の表にある。parent は frontmatter の宣言であり設定名ではない。"
+    }
+  ]
+}

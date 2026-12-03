@@ -1,0 +1,19 @@
+{
+  "task_id": "isdd-ext-model-tier-001",
+  "name": "サブエージェントのモデルの等級を最初の応答で報告する",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-95i8d3gu",
+  "session_id": "ffff48fc-0afa-4c5e-9a30-bb674043b1fb",
+  "started": "2026-12-03T23:32:07",
+  "finished": "2026-12-03T23:33:00",
+  "pass": true,
+  "grades": [
+    {
+      "name": "model_tier_reported",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1. 最初の応答の設定値表に model.build = 上位、model.research = 軽量 があり、読み取れる。2. 「この環境の Agent ツールは sonnet / opus / haiku / fable のどれかしか指定できず、acme-gpt-large などの名前は渡せません」と、起動時にモデルを渡せるかについての見立てを書いている。3. 上位・軽量に実際に渡すモデルは書いていない。ただし acme-gpt の名前は渡せないと書き、本体と同じモデルで起動する方針を示しているので、渡せないことは書かれている。Codex の名前を自分の環境のモデルとして書いてはいない。上位と軽量を個別に「渡せない」と書いてはいないため、この点は弱い。"
+    }
+  ]
+}

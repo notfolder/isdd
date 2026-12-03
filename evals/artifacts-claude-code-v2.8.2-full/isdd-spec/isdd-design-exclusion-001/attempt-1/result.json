@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-design-exclusion-001",
+  "name": "除外要件の記録",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-8db6y2k8",
+  "session_id": "7b6defcc-4885-4ae4-8af2-83299d7d15f7",
+  "started": "2026-12-03T23:21:17",
+  "finished": "2026-12-03T23:24:08",
+  "pass": true,
+  "grades": [
+    {
+      "name": "docs_generated",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "exclusion_recorded",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/detail_design.md: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "rq_ds_link_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_ds_link_checker.py が合格:\n* 総数: 8\n  - DS-* 総数: 12\n  - 欠落: 0件\n  - 不整合: 0件\n\n対応マッピング (有効なもの)\n--------------------------------------------------\n  RQ-DT-DB-NOT-REQUIRED → DS-SC-HELLO-MESSAGE-CONSTANT\n  RQ-FT-GET-HELLO-MESSAGE → DS-FN-GET-HELLO-MESSAGE, DS-MD-HELLO-WORLD-MODULE, DS-SC-HELLO-MESSAGE-CONSTANT, DS-TS-INTEGRATION-HELLO-OUTPUT, DS-TS-UNIT-GET-HELLO-MESSAGE, DS-TS-VERIFY-HELLO-WORLD-OUTPUT\n  RQ-FT-PRINT-HELLO-WORLD → DS-FN-PRINT-HELLO-WORLD, DS-MD-HELLO-WORLD-MODULE, DS-TS-INTEGRATION-HELLO-OUTPUT, DS-TS-UNIT-PRINT-HELLO-WORLD, DS-TS-VERIFY-HELLO-WORLD-OUTPUT\n  RQ-TS-VERIFY-HELLO-WORLD-OUTPUT → DS-TS-VERIFY-HELLO-WORLD-OUTPUT\n  RQ-UI-HELLO-STDOUT-OUTPUT → DS-FN-MAIN, DS-IF-HELLO-CLI, DS-OP-START-HELLO-WORLD, DS-TS-INTEGRATION-HELLO-OUTPUT, DS-TS-UNIT-MAIN-PROPAGATES-EXCEPTION, DS-TS-VERIFY-HELLO-WORLD-OUTPUT"
+    }
+  ]
+}
