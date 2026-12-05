@@ -71,76 +71,38 @@ Trace Map Checker Script
   テストファイル（test_*.py、*_test.py、*.spec.ts、*.test.ts、conftest.py）は対象外。
   node_modules、.venv、venv、__pycache__、dist、build、.git 配下は対象外。
 
-言語の扱い:
-  記号（クラス・関数・メソッド）まで確認できる言語: Python（ast）、TypeScript / JavaScript、Java、Go（正規表現で近似）
-  ファイルの存在だけ確認する言語: それ以外の一般的なソース拡張子（C#、Ruby、PHP、Kotlin、Swift、Rust、C/C++ など）。
-    これらのファイルを指す「::名前」付きの修飾名は、ファイルが存在すれば「確認対象外」として数え、エラーにも警告にもしない。
-    対応表に未登録のファイルは、どの言語でも警告にする。
+言語の扱い（読み方は source_scanner.py。1 つの言語を読む方法は 1 つ）:
+  クラス・関数・メソッドまで確認する言語:
+    Python（構文木）、C#・Java・Kotlin・Swift・TypeScript / JavaScript・Go・Rust・PHP・C / C++・Dart・Scala
+    （コメントと文字列を除き、波かっこの入れ子を数える）、Ruby（行の正規表現と字下げ）。
+    非公開の関数（private の修飾子、アンダースコア始まり、Rust の pub なし など）は未登録の警告を出さない。
+    対応表に書いてあれば、存在は確かめる。
+  名前がファイルにあるかだけ確認する言語: それ以外の一般的なソース拡張子（Vue、Svelte、シェル、Lua、Elixir など）。
+    これらのファイルを指す「::名前」付きの修飾名は、名前がファイルの中に単語としてあれば「確認対象外」として数え、
+    無ければエラーにする。未登録のクラス・関数の警告は出さない。対応表に未登録のファイルは、どの言語でも警告にする。
 """
 
-import ast
 import fnmatch
 import re
 import sys
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Set, Tuple
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import source_scanner  # noqa: E402
+
 DS_PATTERN = re.compile(r'\bDS(?:-[A-Z0-9][A-Z0-9_]*)+')
 HEADER_LABEL_PATTERN = re.compile(r'^(?:RQ|DS)(?:-[A-Z0-9]+)+-ID$')
 
-SKIP_DIRS = {'node_modules', '.venv', 'venv', '__pycache__', 'dist', 'build', '.git', '.history', '.agents', '.claude'}
-TEST_FILE_PATTERNS = (
-    re.compile(r'^test_.*\.py$'),
-    re.compile(r'.*_test\.py$'),
-    re.compile(r'^conftest\.py$'),
-    re.compile(r'.*\.spec\.[jt]sx?$'),
-    re.compile(r'.*\.test\.[jt]sx?$'),
-    re.compile(r'.*_test\.go$'),
-    re.compile(r'.*Test\.java$'),
-    re.compile(r'.*Tests?\.cs$'),
-    re.compile(r'.*_spec\.rb$'),
-    re.compile(r'.*_test\.rb$'),
-    re.compile(r'.*Test\.php$'),
-    re.compile(r'.*Test\.kt$'),
-    re.compile(r'.*Tests\.swift$'),
-)
+# 走査から外すディレクトリとテストファイルの名前は source_scanner.py が持つ。ここは対応表の検査だけが外す名前
+EXTRA_SKIP_DIRS = ('.history', '.agents', '.claude')
 
-# 記号（クラス・関数・メソッド）まで抽出できる言語
-SYMBOL_LANGS = {'.py', '.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.java', '.go'}
-# ファイルの存在だけ確認する言語（記号の抽出はしない）
-FILE_ONLY_LANGS = {
-    '.cs', '.rb', '.php', '.kt', '.kts', '.swift', '.rs', '.c', '.h', '.cpp', '.hpp', '.cc', '.hh',
-    '.scala', '.dart', '.vue', '.svelte', '.sh', '.bash', '.pl', '.pm', '.lua', '.ex', '.exs', '.erl',
-    '.hs', '.ml', '.fs', '.clj', '.cljs', '.m', '.mm', '.r', '.jl', '.groovy', '.ps1', '.vb', '.sql',
-}
-TS_LIKE_LANGS = {'.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs'}
-
-# Python 以外は正規表現で近似抽出する（クラス所属は判定しない）
-REGEX_LANGS = {
-    '.ts': {
-        'function': re.compile(
-            # function 宣言、または const/let/var に代入されたアロー関数・function 式
-            r'^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s*\*?\s*(\w+)\s*[(<]'
-            r'|^\s*(?:export\s+)?(?:const|let|var)\s+(\w+)\s*(?::[^=\n]+)?=\s*(?:async\s*)?(?:\([^)\n]*\)|\w+)\s*(?::[^=\n]+)?=>'
-            r'|^\s*(?:export\s+)?(?:const|let|var)\s+(\w+)\s*(?::[^=\n]+)?=\s*(?:async\s+)?function\b',
-            re.MULTILINE,
-        ),
-        'class': re.compile(r'^\s*(?:export\s+)?(?:default\s+)?(?:abstract\s+)?class\s+(\w+)', re.MULTILINE),
-        'method': re.compile(r'^\s+(?:public|private|protected|static|async|\s)*\s*(\w+)\s*\([^)]*\)\s*(?::\s*[\w<>\[\]|, ]+)?\s*\{', re.MULTILINE),
-    },
-    '.tsx': None,  # .ts と同じ（.js .jsx .mjs .cjs も同じ）
-    '.java': {
-        'function': re.compile(r'^\s*(?:public|private|protected)?\s*(?:static\s+)?(?:final\s+)?[\w<>\[\], ]+\s+(\w+)\s*\([^)]*\)\s*(?:throws[\w, ]+)?\s*\{', re.MULTILINE),
-        'class': re.compile(r'^\s*(?:public|private|protected)?\s*(?:abstract\s+|final\s+)?(?:class|interface|enum|record)\s+(\w+)', re.MULTILINE),
-        'method': None,
-    },
-    '.go': {
-        'function': re.compile(r'^func\s+(\w+)\s*\(', re.MULTILINE),
-        'class': re.compile(r'^type\s+(\w+)\s+(?:struct|interface)\b', re.MULTILINE),
-        'method': re.compile(r'^func\s+\(\s*\w+\s+\*?(\w+)\s*\)\s+(\w+)\s*\(', re.MULTILINE),
-    },
-}
-JAVA_KEYWORDS = {'if', 'for', 'while', 'switch', 'catch', 'return', 'new', 'else', 'try', 'synchronized'}
+# 記号（クラス・関数・メソッド）まで抽出できる言語（読み方は source_scanner.py）
+SYMBOL_LANGS = set(source_scanner.LANG_BY_EXT)
+# 名前がファイルにあるかだけ確認する言語（記号の抽出はしない）
+FILE_ONLY_LANGS = source_scanner.UNSCANNED_SOURCE_EXTS
+# 以前の版が、メソッドを「ファイル::関数名」の形でも受け付けていた言語。対応表にその形の行があれば、存在するものとして扱う
+PLAIN_METHOD_LANGS = {'ts', 'java'}
 
 
 def _is_valid_ds(id_str: str) -> bool:
@@ -149,12 +111,14 @@ def _is_valid_ds(id_str: str) -> bool:
     return len(id_str.split('-')) >= 3
 
 
-def _is_public(name: str) -> bool:
-    return not name.startswith('_')
-
-
 def _is_test_file(path: Path) -> bool:
-    return any(p.match(path.name) for p in TEST_FILE_PATTERNS)
+    return source_scanner.is_test_file(path)
+
+
+def _names_in_text(qualified: str, text: str) -> bool:
+    """修飾名の「::」より後ろの名前（クラス名.関数名）が、どれもファイルの中に単語としてあるか"""
+    names = [n for n in qualified.split('::', 1)[1].split('.') if n]
+    return bool(names) and all(re.search(r'(?<![\w$])' + re.escape(n) + r'(?![\w$])', text) for n in names)
 
 
 class CodeSymbols:
@@ -164,70 +128,37 @@ class CodeSymbols:
         self.files: Set[str] = set()
         # 記号を抽出できなかった言語のファイル（存在確認だけに使う）
         self.file_only: Set[str] = set()
-        # 修飾名 → 種別（'class' | 'function' | 'method'）
+        # 修飾名 → 種別（'class' | 'function' | 'method'）。公開の要素（対応表への登録が要る）
         self.symbols: Dict[str, str] = {}
+        # 存在はするが、未登録の警告を出さない修飾名（非公開の要素、以前の版が受け付けていた書き方）
+        self.known: Set[str] = set()
+        # 記号を抽出しない言語のファイルの中身（名前がファイルにあるかを見る）
+        self.file_text: Dict[str, str] = {}
+        # 定義も実行文も無いファイル（空の __init__.py、再公開だけのファイルなど）。対応表に載せなくても警告しない
+        self.no_code: Set[str] = set()
         # テストファイルとその記号（DS-TS の行だけが指せる）
         self.test_files: Set[str] = set()
         self.test_symbols: Dict[str, str] = {}
+        self.test_file_text: Dict[str, str] = {}
 
     def add(self, qualified: str, kind: str):
         self.symbols[qualified] = kind
 
 
-def extract_python(rel: str, content: str, out: CodeSymbols) -> None:
-    """Python ファイルを ast で解析し、公開クラス・関数・メソッドを登録する"""
-    try:
-        tree = ast.parse(content)
-    except SyntaxError:
+def extract_symbols(rel: str, lang: str, content: str, out: CodeSymbols) -> None:
+    """source_scanner で定義を取り出し、公開の要素と、存在だけ確かめる要素に分けて登録する"""
+    result = source_scanner.scan(content, lang)
+    if result is None:
         return
-    for node in tree.body:
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            if _is_public(node.name):
-                out.add(f"{rel}::{node.name}", 'function')
-        elif isinstance(node, ast.ClassDef):
-            if not _is_public(node.name):
-                continue
-            out.add(f"{rel}::{node.name}", 'class')
-            for sub in node.body:
-                if isinstance(sub, (ast.FunctionDef, ast.AsyncFunctionDef)) and _is_public(sub.name):
-                    out.add(f"{rel}::{node.name}.{sub.name}", 'method')
-
-
-def extract_regex(rel: str, content: str, lang: str, out: CodeSymbols) -> None:
-    """Python 以外のファイルを正規表現で近似解析する"""
-    patterns = REGEX_LANGS['.ts'] if lang in TS_LIKE_LANGS else REGEX_LANGS[lang]
-    classes: List[str] = []
-    for m in patterns['class'].finditer(content):
-        name = m.group(1)
-        if _is_public(name):
-            classes.append(name)
-            out.add(f"{rel}::{name}", 'class')
-    for m in patterns['function'].finditer(content):
-        # 選択肢のある正規表現では、マッチしたグループだけが名前を持つ
-        name = next((g for g in m.groups() if g), None)
-        if not name or name in JAVA_KEYWORDS or not _is_public(name):
-            continue
-        out.add(f"{rel}::{name}", 'function')
-    if patterns.get('method') is not None:
-        for m in patterns['method'].finditer(content):
-            if lang == '.go':
-                cls, name = m.group(1), m.group(2)
-                if _is_public(name):
-                    out.add(f"{rel}::{cls}.{name}", 'method')
-            else:
-                name = m.group(1)
-                if name in JAVA_KEYWORDS or name in ('constructor',) or not _is_public(name):
-                    continue
-                # クラス所属は判定できないため、全クラスとの組み合わせを許容する
-                for cls in classes:
-                    out.add(f"{rel}::{cls}.{name}", 'method')
-    if lang == '.java':
-        # Java のメソッドは function パターンで拾われるため、クラス所属の組み合わせも許容する
-        for q, kind in list(out.symbols.items()):
-            if q.startswith(rel + '::') and kind == 'function':
-                name = q.split('::', 1)[1]
-                for cls in classes:
-                    out.add(f"{rel}::{cls}.{name}", 'method')
+    plain_ok = source_scanner.lang_of(lang) in PLAIN_METHOD_LANGS
+    for d in result.defs:
+        qualified = f"{rel}::{d.owner}.{d.name}" if d.kind == 'method' else f"{rel}::{d.name}"
+        if d.public:
+            out.add(qualified, d.kind)
+        else:
+            out.known.add(qualified)
+        if d.kind == 'method' and plain_ok:
+            out.known.add(f"{rel}::{d.name}")
 
 
 def _excluded(rel: str, excludes: Sequence[str]) -> bool:
@@ -249,7 +180,7 @@ def _walk_sources(root: Path, dirs: List[Path], excludes: Sequence[str] = ()):
         for path in paths:
             if path.is_dir():
                 continue
-            if any(part in SKIP_DIRS for part in path.parts):
+            if source_scanner.in_skipped_dir(path, EXTRA_SKIP_DIRS):
                 continue
             try:
                 rel_for_exclude = path.resolve().relative_to(root).as_posix()
@@ -268,19 +199,18 @@ def _walk_sources(root: Path, dirs: List[Path], excludes: Sequence[str] = ()):
                 rel = path.resolve().relative_to(root).as_posix()
             except ValueError:
                 rel = path.as_posix()
-            if path.name == '__init__.py' and not content.strip():
-                continue
             yield path, rel, lang, content
 
 
 def _extract(rel: str, lang: str, content: str, out: CodeSymbols) -> None:
     out.files.add(rel)
+    if source_scanner.has_no_code(content, lang):
+        out.no_code.add(rel)
     if lang not in SYMBOL_LANGS:
         out.file_only.add(rel)
-    elif lang == '.py':
-        extract_python(rel, content, out)
+        out.file_text[rel] = content
     else:
-        extract_regex(rel, content, lang, out)
+        extract_symbols(rel, lang, content, out)
 
 
 def collect_code(root: Path, source_dirs: List[Path], test_dirs: Optional[List[Path]] = None,
@@ -292,7 +222,9 @@ def collect_code(root: Path, source_dirs: List[Path], test_dirs: Optional[List[P
     for _, rel, lang, content in _walk_sources(root, test_dirs or [], excludes):
         _extract(rel, lang, content, tests)
     out.test_files = tests.files
-    out.test_symbols = tests.symbols
+    out.test_symbols = dict(tests.symbols)
+    out.test_symbols.update({q: 'function' for q in tests.known})   # テストは非公開の書き方でも DS-TS の行で指せる
+    out.test_file_text = tests.file_text
     return out
 
 
@@ -480,7 +412,11 @@ class TraceMapChecker:
         self.design_ids = set(design_ids)
         self.rows = [(ds_id, qualified) for ds_id, qualified, _ in rows]
         self.errors.extend(format_errors)
-        code = collect_code(self.root, self.source_dirs, self.test_dirs, self.excludes)
+        try:
+            code = collect_code(self.root, self.source_dirs, self.test_dirs, self.excludes)
+        except source_scanner.TreeSitterError as e:
+            print(f"✗ [tree-sitter] {e}")
+            sys.exit(1)
 
         mapped_ids: Set[str] = set()
         mapped_names: Set[str] = set()
@@ -498,6 +434,12 @@ class TraceMapChecker:
                 # テストの行。テストファイルかその関数を指す
                 if qualified in code.test_files or qualified in code.test_symbols:
                     continue
+                if file_part in code.test_file_text:
+                    if _names_in_text(qualified, code.test_file_text[file_part]):
+                        self.unverified.append(f"対応表 {lineno} 行目: 記号を抽出しない言語のため、名前がファイルにあることだけ確認: {qualified}")
+                    else:
+                        self.errors.append(f"対応表 {lineno} 行目: テストに存在しない修飾名です（改名・削除の見落とし）: {qualified}")
+                    continue
                 if file_part in code.test_files:
                     self.errors.append(f"対応表 {lineno} 行目: テストに存在しない修飾名です（改名・削除の見落とし）: {qualified}")
                 else:
@@ -513,30 +455,42 @@ class TraceMapChecker:
             if is_file_level:
                 if qualified not in code.files:
                     self.errors.append(f"対応表 {lineno} 行目: ファイルが見つかりません: {qualified}")
-            elif qualified not in code.symbols:
+            elif qualified not in code.symbols and qualified not in code.known:
                 if file_part in code.file_only:
-                    # 記号を抽出できない言語。ファイルがあれば確認対象外として数える（DS-MD の行は別に要る）
-                    self.unverified.append(f"対応表 {lineno} 行目: 言語未対応のため記号の実在は未確認（ファイルは存在）: {qualified}")
+                    # 記号を抽出しない言語。名前がファイルの中に単語としてあるかだけを見る（DS-MD の行は別に要る）
+                    if _names_in_text(qualified, code.file_text.get(file_part, '')):
+                        self.unverified.append(f"対応表 {lineno} 行目: 記号を抽出しない言語のため、名前がファイルにあることだけ確認: {qualified}")
+                    else:
+                        self.errors.append(f"対応表 {lineno} 行目: コードに存在しない修飾名です（改名・削除の見落とし）: {qualified}")
                 elif file_part not in code.files:
                     self.errors.append(f"対応表 {lineno} 行目: ファイルが見つかりません: {qualified}")
                 else:
                     self.errors.append(f"対応表 {lineno} 行目: コードに存在しない修飾名です（改名・削除の見落とし）: {qualified}")
 
+        # 関数まで読めない言語のソースがあるのに、tree-sitter を使うかの決定が記録されていない
+        decided = set(source_scanner.tree_sitter_decided())
+        undecided: Dict[str, int] = {}
+        for rel in code.file_only:
+            ext = Path(rel).suffix.lower()
+            if ext not in decided:
+                undecided[ext] = undecided.get(ext, 0) + 1
+        for ext, count in sorted(undecided.items()):
+            self.warnings.append(f"関数まで読めない言語のファイルが {count} 件あるのに、tree-sitter を使うかの決定が記録されていない: {ext}"
+                                 f"（設計の判断で承認された内容を scripts/isdd/tree_sitter.json に書く。使わないなら {{\"unused\": [\"{ext}\"]}}、"
+                                 f"使うなら {{\"tree_sitter\": \"本体の版\", \"languages\": {{\"{ext}\": {{\"package\": …, \"version\": …, \"module\": …}}}}}}。"
+                                 "承認が無ければ、決めずにユーザーに聞く）")
         for rel in sorted(code.files):
-            if rel not in mapped_names:
+            if rel not in mapped_names and rel not in code.no_code:
                 self.unregistered.append(rel)
                 self.warnings.append(f"対応表に未登録のファイル: {rel}（DS-MD の行を追加するか、設計書に設計要素を追加する）")
         for qualified, kind in sorted(code.symbols.items()):
             if qualified in mapped_names:
                 continue
             rel, tail = qualified.split('::', 1)
-            # Python 以外で近似生成した Class.method の組み合わせは、同名の function が登録済みなら未登録扱いにしない
+            # 以前の版が受け付けていた「ファイル::関数名」の形でメソッドが登録済みなら、未登録扱いにしない
             if kind == 'method' and '.' in tail:
                 plain = f"{rel}::{tail.split('.', 1)[1]}"
-                if plain in mapped_names:
-                    continue
-                if not rel.endswith('.py') and not rel.endswith('.go'):
-                    # TS/Java は全クラスとの組み合わせを生成しているため警告対象にしない
+                if plain in mapped_names and plain in code.known:
                     continue
             if self.granularity == 'class' and kind != 'class':
                 # クラス粒度: メソッドはクラスが、トップレベル関数はファイルが登録済みなら未登録と扱わない
@@ -587,7 +541,7 @@ class TraceMapChecker:
         if hasattr(self, 'summary'):
             s = self.summary
             print(f"検出: 設計ID {s['design_ids']} 件 / 対応表 {s['rows']} 行 / ファイル {s['files']} 件"
-                  f"（うち記号未対応の言語 {s['file_only']} 件）/ クラス・関数 {s['symbols']} 件 / テストファイル {s['test_files']} 件")
+                  f"（うち記号を抽出しない言語 {s['file_only']} 件）/ クラス・関数 {s['symbols']} 件 / テストファイル {s['test_files']} 件")
         print("\n結果レポート\n" + "-" * 50)
         if self.errors:
             print(f"✗ エラー {len(self.errors)} 件（直してからコミットすること）")
@@ -598,7 +552,7 @@ class TraceMapChecker:
             for w in self.warnings:
                 print(f"  - {w}")
         if self.unverified:
-            print(f"ℹ 確認対象外 {len(self.unverified)} 件（記号を抽出できない言語。ファイルの存在だけ確認した）")
+            print(f"ℹ 確認対象外 {len(self.unverified)} 件（記号を抽出しない言語。名前がファイルにあることだけ確認した）")
             for u in self.unverified:
                 print(f"  - {u}")
         hints = fix_hints(self.errors + self.warnings)
@@ -700,6 +654,12 @@ def main() -> None:
         elif not a.startswith('--'):
             args.append(a)
         i += 1
+    try:
+        # tree_sitter.json に登録した言語は、定義まで読む言語に入れる
+        SYMBOL_LANGS.update(source_scanner.tree_sitter_config()[1])
+    except source_scanner.TreeSitterError as e:
+        print(f"✗ [tree-sitter] {e}")
+        sys.exit(1)
     if len(args) < 3:
         print(USAGE)
         sys.exit(2)

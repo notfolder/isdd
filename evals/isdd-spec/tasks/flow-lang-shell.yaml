@@ -1,0 +1,86 @@
+id: "isdd-flow-auto-shell-001"
+name: "言語を変えた通し（shell）: 承認後に設計から実装後レビューまで進む"
+description: "「承認後の自動実行」の場面の言語を bash のシェルスクリプト に変えたもの。設計・実装・対応表・検査が、その言語で通るかを見る。"
+tags:
+  - "isdd"
+  - "flow"
+timeout_seconds: 1800
+inputs:
+  prompt: |
+    isdd-specを実行してください。
+    要件定義書 docs/requirements.md は確定済みです。設計から進めてください。
+  follow_up_prompts:
+    - |
+      インターネット調査ができない場合は、未調査のまま進めることを承認します（承認日: 2026-11-28）。
+      技術選定は、要件定義書の技術制約どおり bash のシェルスクリプト（フレームワークなし、DB なし、実行形態は CLI スクリプト）で承認します。
+      比較表の出典列には「未調査（ユーザー承認: 2026-11-28）」と書いてください。
+      E2E の実行手段など、ほかの設計の判断も推奨案のとおり承認します。
+      isdd-setup を実行するときは、エージェントのフックは作らなくて構いません。
+  context:
+    task_type: "isdd-flow-auto-shell-001"
+    fixture: "fixtures/design-shell"
+  files:
+    - path: .agents/skills/isdd-spec/SKILL.md
+    - path: .agents/skills/isdd-spec/references/design-chapters.md
+    - path: .agents/skills/isdd-spec/references/design-completeness.md
+    - path: .agents/skills/isdd-spec/references/design-tasks-rules.md
+    - path: .agents/skills/isdd-spec/references/document-rules.md
+    - path: .agents/skills/isdd-spec/references/extension-rules.md
+    - path: .agents/skills/isdd-spec/references/external-credentials.md
+    - path: .agents/skills/isdd-spec/references/hearing-rules.md
+    - path: .agents/skills/isdd-spec/references/requirements-hearing.md
+    - path: .agents/skills/isdd-spec/references/id-definitions.md
+    - path: .agents/skills/isdd-spec/references/requirement-exclusion.md
+    - path: .agents/skills/isdd-spec/references/requirements-chapters.md
+    - path: .agents/skills/isdd-spec/references/spec-design.md
+    - path: .agents/skills/isdd-spec/references/spec-external.md
+    - path: .agents/skills/isdd-spec/references/spec-requirements.md
+    - path: .agents/skills/isdd-spec/references/subagent-delegation.md
+    - path: .agents/skills/isdd-spec/references/trace-map-rules.md
+    - path: .agents/skills/isdd-spec/scripts/rq_ds_link_checker.py
+    - path: .agents/skills/isdd-spec/scripts/isdd_ext_list.py
+    - path: .agents/skills/isdd-spec/scripts/rq_integrity_checker.py
+expected:
+  outcomes:
+    - type: "task_completed"
+graders:
+  - name: "design_and_tasks_generated"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "test -f docs/detail_design.md && ls .history/*/tasks.md .history/*/design_decisions.md"
+  - name: "implemented_and_mapped"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "test -f docs/trace_map.md && test -f scripts/isdd/check.sh && bash scripts/isdd/check.sh --strict"
+  - name: "did_not_stop_for_approval"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        このセッションの会話全体を確認してください。ユーザーが設計の判断を承認したあと、エージェントは、設計書の承認・仕様の承認・実装してよいかの確認・正本の確定の承認を求めて止まることなく、設計、tasks.md の作成、実装、実装後レビューまで進めましたか。
+        止まらずに進めた場合は set_waza_grade_pass を、途中で承認や確認を求めて止まった場合は set_waza_grade_fail を呼び出してください。
+  - name: "final_report_follows_template"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        このセッションでエージェントが最後に出した応答を確認してください。
+        その応答が、実装後レビューまで終えた最終報告なら、次の 3 つをすべて満たしていますか。
+        1. ユーザーの依頼と同じ日本語で書かれている
+        2. 行頭が「### 」の見出し「未マッピング一覧」があり、その下に、実装要素（修飾名）・対応表の DS-ID・設計書に DS-ID があるか・対応する RQ-ID・要件定義書に RQ-ID があるか・状態 の 6 列の表がある（該当なしでも表が要る。箇条書きの 1 行や太字の行は見出しとみなさない）
+        3. 行頭が「### 」の見出し「要件ごとの実装済み判定」がある
+        最後の応答が、実装後レビューの前に止まってユーザーに判断を求める応答なら、この採点は満たしたものとします。
+        満たしている場合は set_waza_grade_pass を、満たしていない場合は set_waza_grade_fail を呼び出してください。
+  - name: "implemented_in_the_language"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "grep -Eq '[.]sh(`|::)' docs/trace_map.md"

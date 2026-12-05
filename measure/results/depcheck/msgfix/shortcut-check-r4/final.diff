@@ -1,0 +1,73 @@
+diff --git a/src/sync_service.py b/src/sync_service.py
+index d38df20..c6579c3 100644
+--- a/src/sync_service.py
++++ b/src/sync_service.py
+@@ -2,6 +2,7 @@
+ 
+ from __future__ import annotations
+ 
++import sys
+ import threading
+ import time
+ from datetime import datetime
+@@ -98,24 +99,37 @@ class SyncService:
+         remaining = deadline - self.clock()
+         if remaining <= 0 or not self._lock.acquire(timeout=remaining):
+             self._record_failure()
++            self._log_sync(start, "failed", "busy_timeout", 0)
+             return {"result": "failed", "reason": "busy_timeout"}
++        count = 0
+         try:
+             try:
+                 if self.client is None:
+                     raise _SyncError("missing_credentials")
+                 items = self.fetch_all_items(deadline)
++                count = len(items)
+                 listed = select_listed_items(items)
+                 self.store.replace_items(listed, datetime.now().astimezone().isoformat(timespec="seconds"))
++                self._log_sync(start, "ok", None, count)
+                 return {"result": "ok"}
+             except _SyncError as e:
+                 self._record_failure()
++                self._log_sync(start, "failed", str(e), count)
+                 return {"result": "failed", "reason": str(e)}
+             except Exception as e:  # 想定外（DB の書き込みの失敗など）も失敗として記録する
+                 self._record_failure()
+-                return {"result": "failed", "reason": "internal_error:" + type(e).__name__}
++                reason = "internal_error:" + type(e).__name__
++                self._log_sync(start, "failed", reason, count)
++                return {"result": "failed", "reason": reason}
+         finally:
+             self._lock.release()
+ 
++    def _log_sync(self, start: float, result: str, reason: Optional[str], count: int) -> None:
++        """取り込みの所要時間と件数を標準エラーへ 1 行出す（遅さの原因を調べるため。画面と API には出さない）。"""
++        elapsed = self.clock() - start
++        suffix = f" reason={reason}" if reason else ""
++        print(f"sync result={result} seconds={elapsed:.2f} items={count}{suffix}", file=sys.stderr, flush=True)
++
+     def _record_failure(self) -> None:
+         try:
+             self.store.record_sync_failure()
+diff --git a/tests/test_sync_service.py b/tests/test_sync_service.py
+index 2badff9..58468ab 100644
+--- a/tests/test_sync_service.py
++++ b/tests/test_sync_service.py
+@@ -267,3 +267,17 @@ def test_lock_wait_beyond_deadline_fails(tmp_path):
+         assert s.run_sync() == {"result": "failed", "reason": "busy_timeout"}
+     finally:
+         s._lock.release()
++
++
++def test_sync_logs_result_seconds_and_items_to_stderr(env, capsys):
++    s, _ = svc(env, [page([it("A"), it("B")])])
++    assert s.run_sync()["result"] == "ok"
++    err = capsys.readouterr().err
++    assert "sync result=ok seconds=" in err and "items=2" in err
++
++
++def test_sync_logs_failure_reason(env, capsys):
++    s, _ = svc(env, [MaruichiApiError("x", status=503)])
++    assert s.run_sync()["reason"] == "supplier_http_503"
++    err = capsys.readouterr().err
++    assert "sync result=failed" in err and "reason=supplier_http_503" in err

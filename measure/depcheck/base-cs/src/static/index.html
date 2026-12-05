@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>在庫一覧</title>
+<style>
+  body { font-family: sans-serif; margin: 2em; }
+  table { border-collapse: collapse; }
+  th, td { border: 1px solid #999; padding: 4px 10px; }
+  td.stock { text-align: right; }
+  #status { margin: 1em 0; }
+</style>
+</head>
+<body>
+<h1>在庫一覧（まるいち物産）</h1>
+<button id="sync">取り込み</button>
+<div id="status"></div>
+<table>
+  <thead><tr><th>商品コード</th><th>商品名</th><th>在庫数</th></tr></thead>
+  <tbody id="items"></tbody>
+</table>
+<script>
+async function load() {
+  const [status, list] = await Promise.all([
+    fetch("/api/status").then(r => r.json()),
+    fetch("/api/items").then(r => r.json()),
+  ]);
+  const parts = [];
+  parts.push("最後の成功: " + (status.last_success_at || "まだありません"));
+  if (status.last_failure_at) parts.push("最後の失敗: " + status.last_failure_at + "（" + status.last_failure_reason + "）");
+  if (status.running) parts.push("取り込み中です");
+  document.getElementById("status").textContent = parts.join(" / ");
+  const body = document.getElementById("items");
+  body.textContent = "";
+  for (const item of list.items) {
+    const tr = document.createElement("tr");
+    for (const [value, cls] of [[item.code, ""], [item.name, ""], [String(item.stock), "stock"]]) {
+      const td = document.createElement("td");
+      td.textContent = value;
+      td.className = cls;
+      tr.appendChild(td);
+    }
+    body.appendChild(tr);
+  }
+  if (status.running) setTimeout(load, 1000);
+}
+document.getElementById("sync").addEventListener("click", async () => {
+  await fetch("/api/sync", { method: "POST" });
+  setTimeout(load, 300);
+});
+load();
+</script>
+</body>
+</html>

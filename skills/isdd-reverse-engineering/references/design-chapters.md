@@ -126,23 +126,24 @@
 
 ## 7. コード設計
 
+- tree-sitter を使うかを承認で決めた言語があれば、使う・使わないと、使うときの拡張子、パッケージと本体の版、配布元の URL を書く。実装の開始時に `scripts/isdd/tree_sitter.json` へ書き写す（書式は trace-map-rules.md「言語ごとの確認の深さ」。記録が無いと対応表チェックが警告する）
 - ソースコードのディレクトリ構成（AA）：ファイル名は含めない
 - 各ディレクトリ配下のファイル名、役割、含まれるクラスの一覧表: ソースファイル（テストファイルを除く）ごとに `DS-MD-*` を 1 つ付け、同じ行の「実現する設計 ID」列に、そのファイルで実現するほかの設計 ID（`DS-CL`・`DS-FN`・`DS-IF`・`DS-BT`・`DS-EV`、データクラスの `DS-SC`）を書く。対応表チェッカーが、この表の設計 ID が対応表にあるかを確かめる（trace-map-rules.md の「チェッカー」）
-- `DS-MD-*` を付けるのは、対応表チェッカーが走査するソースコード（`.py`・`.ts`・`.js`・`.java`・`.go` などのプログラム言語のファイル。範囲は `isdd-setup` の `--src`。ディレクトリでもファイルでもよい）だけ。ほかのファイルは次のとおりに書き、一覧表には「対応表の対象外」と書く（チェッカーが読めないファイルは対応表に書けないため）
+- `DS-MD-*` を付けるのは、対応表チェッカーが走査するソースコード（プログラム言語のファイル。範囲は `isdd-setup` の `--src`。ディレクトリでもファイルでもよい）だけ。ほかのファイルは次のとおりに書き、一覧表には「対応表の対象外」と書く（チェッカーが読めないファイルは対応表に書けないため）
 
   | ファイル | 書く先 |
   |---|---|
   | 起動スクリプト（`run.sh`・`setup.sh`） | 運用設計の `DS-OP-*` |
   | HTML テンプレート、CSS | 画面の `DS-IF-*` の説明 |
-  | 依存の一覧（`requirements.txt`・`package.json`）、設定ファイル | 設計 ID を付けない |
+  | 依存の一覧（`requirements.txt`・`package.json`・`*.csproj` など）、設定ファイル | 設計 ID を付けない |
 
-- 実行の入口（`server.py`・`main.py` など）は `--src` のディレクトリの中に置く
+- 実行の入口（`main.py`・`Program.cs`・`main.go` など）は `--src` のディレクトリの中に置く
 - 対応表の粒度: `function`（公開関数まで対応表に載せる。既定）か `class`（ファイルとクラスまで。公開関数は載せなくてよい）のどちらかを、理由とともに書く。関数の粒度で追う価値が小さいプロジェクト（薄い CRUD、画面の部品が多いなど）は `class` を選ぶ。`isdd-setup` の `--granularity` に渡す
 - 依存の規則: ディレクトリ間の依存の向きを次の表で書く。無ければ「依存の規則は無い」と書く（`isdd-setup` が `scripts/isdd/dependencies.json` に書き写し、`check.sh` の依存チェックが import を確かめる）。外部連携があるときは、次の 2 つを必ず書く（4-1 の「連携ライブラリを通して呼ぶ」を機械で確かめるため）
-  - 業務ロジックのディレクトリから、外部 API のライブラリ（SDK や HTTP ライブラリ）を直接 import しない
+  - 業務ロジックのディレクトリから、外部 API のライブラリ（SDK や HTTP ライブラリ）を直接使わない。import を書かずに使える型（C# の `HttpClient`、Swift の `URLSession` など）は型名で書く
   - 連携ライブラリ `external/[システム名]/src` から、業務ロジックを import しない
 
-  | 依存元（ディレクトリ） | 依存してよい先（プロジェクト内） | 依存してはいけない先（プロジェクト内のパスか外部モジュール名） | 理由 |
+  | 依存元（ディレクトリ） | 依存してよい先（プロジェクト内） | 依存してはいけない先（プロジェクト内のパスか、外部のモジュール名・名前空間・型名） | 理由 |
   |---|---|---|---|
 
 - 言語・フレームワークに応じたコーディング規約表
@@ -181,14 +182,14 @@
 
 ### 8-4. E2E の実行コマンドと運用
 
-- E2E の実行コマンドを書く。isdd-build と tasks.md はこのコマンドをそのまま使う（例: コンテナなら `docker compose run --rm <テストサービス名> <テストコマンド>`、CLI なら `python3 -m pytest e2e` のような形）
+- E2E の実行コマンドを書く。isdd-build と tasks.md はこのコマンドをそのまま使う（コンテナなら `docker compose run --rm <テストサービス名> <テストコマンド>` の形）
 - テスト資産はプロジェクトルートの `e2e` 配下に置く。8-2 の各 `DS-TS-*` は、実装時に対応表の `DS-TS` の行でテスト関数（`e2e/...::関数名`）に結ぶ。対応表に無い `DS-TS` は対応表チェッカーが警告する
-- E2E の実行コマンドは、結果を JUnit XML でプロジェクトルートの `e2e/results/` に出す（例: pytest なら `--junitxml=e2e/results/e2e.xml`、pytest が無い Python なら `python3 scripts/isdd/unittest_junit.py -s e2e -o e2e/results/e2e.xml`、jest なら jest-junit、go test なら go-junit-report）。受け入れ判定がこの XML を対応表の `DS-TS` 行と突き合わせる（判定と照合の仕方は trace-map-rules.md の「受け入れ判定（acceptance_checker.py）」）。8-4 には、出力先と、使うテスト実行系の照合の単位（pytest・go test・JUnit（Java）は関数単位、jest 系はファイル単位）を書く。実行しないテストは skip にせず、この実行コマンドで全部実行する（skipped が 1 件でもあると未実行と判定されるため）
-- 外部連携がある場合、外部モックは `external/[システム名]/mock/` を正本とし、`e2e` 側はシンボリックリンクで参照する（Git 管理下に置く）。モードの切り替えはテスト実行コマンドで行う（コンテナなら docker compose プロファイルも）
+- E2E の実行コマンドは、結果を JUnit XML か NUnit 3 形式の XML でプロジェクトルートの `e2e/results/` に出す（例: pytest なら `--junitxml=e2e/results/e2e.xml`、pytest が無い Python なら `python3 scripts/isdd/unittest_junit.py -s e2e -o e2e/results/e2e.xml`、jest なら jest-junit で `JEST_JUNIT_ADD_FILE_ATTRIBUTE=true`、vitest と Playwright は付属の junit の出力、go test なら go-junit-report、NUnit と Unity Test Framework は NUnit 3 形式、Swift は `swift test --parallel --xunit-output`）。受け入れ判定がこの XML を対応表の `DS-TS` 行と突き合わせる（照合の仕方は trace-map-rules.md の「受け入れ判定（acceptance_checker.py）」）。8-4 には、出力先と、照合の単位（jest・vitest・Playwright はファイル単位、ほかは関数単位）を書く。実行しないテストは skip にせず、この実行コマンドで全部実行する（skipped が 1 件でもあると未実行と判定されるため）
+- 外部連携がある場合、外部モックは `external/[システム名]/mock/` を正本とし、`e2e` 側はシンボリックリンクで参照する（Git 管理下に置く）。モードの切り替えはテスト実行コマンドで行う
 - 外部連携がある場合、モック方式（固定レスポンスファイル / ローカル HTTP サーバー / 既存のモックサーバーツール / 検証用の DB）と選んだ理由、ユーザー承認の記録を書き、モックを `DS-TS-*` で設計する
 - テスト環境を作るスクリプトは原則 bash で書き、複雑な処理はプロジェクトの言語か Python を使う
 - コンテナの場合、テスト実行時の URL は compose 内のサービス名で書く
-- 実装時・CI の必須ゴールは E2E の全件通過（外部連携がある場合は `mock` モードで）。`real` モードの E2E は手動実行だけを必須にする
+- 実装時・CI の必須ゴールは E2E の全件通過（外部連携がある場合は `mock` モードで）。`real` モードの E2E は手動実行だけを必須にする。`mock` モードの実行コマンドは `python3 scripts/isdd/e2e_isolated.py --carry <git に入れない依存のフォルダ> --env <名前>=<値> -- <テストコマンド>` の形で書き、`.env` が無くても動くように設計する（認証情報の無い複製で実行し、実物を呼ぶテストを失敗させるため。受け入れ判定が、この形で回した記録を確かめる）
 - テストが失敗したら修正と再実行を繰り返し、全件成功まで続ける方針を書く
 
 ### 8-5. テスト以外で確かめる要件

@@ -1,0 +1,46 @@
+diff --git a/src/SyncService.cs b/src/SyncService.cs
+index 22ab081..0fc94ef 100644
+--- a/src/SyncService.cs
++++ b/src/SyncService.cs
+@@ -5,7 +5,8 @@ namespace StockApp
+     /// <summary>まるいち物産からの取り込みの処理。API は連携ライブラリ（MaruichiClient）を通して呼ぶ。</summary>
+     public class SyncService
+     {
+-        public const int PageSize = 20;
++        /// <summary>1 回の照会の件数。まるいち物産の API の上限（100 件）。件数が多いほど要求の回数と待ちが減る。</summary>
++        public const int PageSize = 100;
+         public const int MaxTokenRefreshes = 3;
+         public const int MaxRateLimitWaits = 5;
+ 
+diff --git a/tests/Tests.cs b/tests/Tests.cs
+index 6d1896d..6eb9dda 100644
+--- a/tests/Tests.cs
++++ b/tests/Tests.cs
+@@ -50,22 +50,22 @@ public static class Tests
+ 
+     private static void SyncStoresAllPages()
+     {
+-        using var mock = new MockServer(_port++, 45);
++        using var mock = new MockServer(_port++, 250);
+         var store = new ItemStore(TempDir());
+         var sync = new SyncService(new MaruichiClient(mock.Url, "test-id", "test-secret"), store, 0);
+         sync.RunSync();
+-        Check(store.ListItems().Count == 45, "全ページの商品を保存する");
+-        Check(mock.ItemRequests == 3, "45 件を 20 件ずつ 3 回で取る");
++        Check(store.ListItems().Count == 250, "全ページの商品を保存する");
++        Check(mock.ItemRequests == 3, "250 件を 100 件ずつ 3 回で取る");
+         Check(store.ReadStatus(false).LastSuccessAt != null, "成功の時刻を残す");
+     }
+ 
+     private static void SyncRefreshesExpiredToken()
+     {
+-        using var mock = new MockServer(_port++, 45) { ExpireTokenAfter = 2 };
++        using var mock = new MockServer(_port++, 250) { ExpireTokenAfter = 2 };
+         var store = new ItemStore(TempDir());
+         var sync = new SyncService(new MaruichiClient(mock.Url, "test-id", "test-secret"), store, 0);
+         sync.RunSync();
+-        Check(store.ListItems().Count == 45 && mock.TokenRequests == 2, "トークンが失効したら取り直して続ける");
++        Check(store.ListItems().Count == 250 && mock.TokenRequests == 2, "トークンが失効したら取り直して続ける");
+     }
+ 
+     private static void SyncRecordsFailureAndKeepsOldItems()

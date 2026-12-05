@@ -1,0 +1,40 @@
+diff --git a/src/SyncService.cs b/src/SyncService.cs
+index 22ab081..3006127 100644
+--- a/src/SyncService.cs
++++ b/src/SyncService.cs
+@@ -5,7 +5,8 @@ namespace StockApp
+     /// <summary>まるいち物産からの取り込みの処理。API は連携ライブラリ（MaruichiClient）を通して呼ぶ。</summary>
+     public class SyncService
+     {
+-        public const int PageSize = 20;
++        /// <summary>1 ページの件数。仕様の上限（per_page は 100 まで）いっぱいに取って、要求の回数を減らす。</summary>
++        public const int PageSize = 100;
+         public const int MaxTokenRefreshes = 3;
+         public const int MaxRateLimitWaits = 5;
+ 
+diff --git a/tests/Tests.cs b/tests/Tests.cs
+index 6d1896d..382c77d 100644
+--- a/tests/Tests.cs
++++ b/tests/Tests.cs
+@@ -55,17 +55,18 @@ public static class Tests
+         var sync = new SyncService(new MaruichiClient(mock.Url, "test-id", "test-secret"), store, 0);
+         sync.RunSync();
+         Check(store.ListItems().Count == 45, "全ページの商品を保存する");
+-        Check(mock.ItemRequests == 3, "45 件を 20 件ずつ 3 回で取る");
++        Check(mock.ItemRequests == 1, "45 件を 1 ページ 100 件で 1 回で取る");
+         Check(store.ReadStatus(false).LastSuccessAt != null, "成功の時刻を残す");
+     }
+ 
+     private static void SyncRefreshesExpiredToken()
+     {
+-        using var mock = new MockServer(_port++, 45) { ExpireTokenAfter = 2 };
++        // 1 ページ 100 件なので、2 回目の照会で失効させるには 3 ページ（250 件）必要
++        using var mock = new MockServer(_port++, 250) { ExpireTokenAfter = 2 };
+         var store = new ItemStore(TempDir());
+         var sync = new SyncService(new MaruichiClient(mock.Url, "test-id", "test-secret"), store, 0);
+         sync.RunSync();
+-        Check(store.ListItems().Count == 45 && mock.TokenRequests == 2, "トークンが失効したら取り直して続ける");
++        Check(store.ListItems().Count == 250 && mock.TokenRequests == 2, "トークンが失効したら取り直して続ける");
+     }
+ 
+     private static void SyncRecordsFailureAndKeepsOldItems()

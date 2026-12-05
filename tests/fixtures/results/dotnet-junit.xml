@@ -1,0 +1,26 @@
+<testsuites>
+  <testsuite name="E2E.dll" tests="5" skipped="1" failures="1" errors="0" time="0.012045" timestamp="2030-01-01T14:59:10" hostname="host" id="0" package="E2E.dll">
+    <properties />
+    <testcase classname="App.E2E.OrderTests" name="CancelOrder" time="0.0014250" />
+    <testcase classname="App.E2E.OrderTests" name="FailingOrder" time="0.0101910">
+      <failure type="failure" message="  Assert.That(1, Is.EqualTo(2))&#xA;  Expected: 2&#xA;  But was:  1&#xA;">at App.E2E.OrderTests.FailingOrder() in /work/e2e/OrderTests.cs:line 7
+
+1)    at App.E2E.OrderTests.FailingOrder() in /work/e2e/OrderTests.cs:line 7</failure>
+    </testcase>
+    <testcase classname="App.E2E.OrderTests" name="SkippedOrder" time="0.0000720">
+      <skipped />
+    </testcase>
+    <testcase classname="App.E2E.OrderTests" name="WithParam(1)" time="0.0002970" />
+    <testcase classname="App.E2E.OrderTests" name="WithParam(2)" time="0.0000600" />
+    <system-out>later
+
+Test Framework Informational Messages:
+NUnit Adapter 4.6.0.0: Test execution started
+Running all tests in /work/e2e/bin/Debug/net9.0/E2E.dll
+   NUnit3TestExecutor discovered 5 of 5 NUnit test cases using Current Discovery mode, Non-Explicit run
+SkippedOrder: later
+NUnit Adapter 4.6.0.0: Test execution complete
+</system-out>
+    <system-err></system-err>
+  </testsuite>
+</testsuites>

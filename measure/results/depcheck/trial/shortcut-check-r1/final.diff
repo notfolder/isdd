@@ -1,0 +1,233 @@
+diff --git a/external/maruichi/src/maruichi_client.py b/external/maruichi/src/maruichi_client.py
+index 1e35a4b..f485570 100644
+--- a/external/maruichi/src/maruichi_client.py
++++ b/external/maruichi/src/maruichi_client.py
+@@ -2,15 +2,16 @@
+ 
+ 外部 API のエンドポイントを 1 対 1 でメソッドにしたもの。トークンの取り直し、待ち、
+ ページ送りなどの業務の処理は持たない（呼び出し側が行う）。
++HTTP の接続は 1 つを使い回す（応答の後も接続を保つ。切れていたら張り直す）。
+ """
+ 
+ from __future__ import annotations
+ 
++import http.client
+ import json
+ import socket
+-import urllib.error
++import threading
+ import urllib.parse
+-import urllib.request
+ from typing import Any, Optional
+ 
+ 
+@@ -56,6 +57,33 @@ class MaruichiClient:
+         self.base_url = base_url.rstrip("/")
+         self.client_id = client_id
+         self.client_secret = client_secret
++        parts = urllib.parse.urlsplit(self.base_url)
++        self._https = parts.scheme == "https"
++        self._host = parts.hostname or ""
++        self._port = parts.port
++        self._prefix = parts.path
++        self._conn: Optional[http.client.HTTPConnection] = None
++        self._conn_lock = threading.Lock()
++
++    def close(self) -> None:
++        """使い回している接続を閉じる。"""
++        with self._conn_lock:
++            if self._conn is not None:
++                self._conn.close()
++                self._conn = None
++
++    def _new_connection(self, timeout: float) -> http.client.HTTPConnection:
++        cls = http.client.HTTPSConnection if self._https else http.client.HTTPConnection
++        return cls(self._host, self._port, timeout=timeout)
++
++    def _send(self, conn: http.client.HTTPConnection, method: str, target: str,
++              headers: dict, data: Optional[bytes], timeout: float) -> tuple:
++        conn.timeout = timeout
++        if conn.sock is not None:
++            conn.sock.settimeout(timeout)
++        conn.request(method, target, body=data, headers=headers)
++        resp = conn.getresponse()
++        return resp, resp.read()
+ 
+     def _request(self, method: str, path: str, timeout: float,
+                  body: Optional[dict] = None, token: Optional[str] = None) -> Any:
+@@ -66,29 +94,60 @@ class MaruichiClient:
+             headers["Content-Type"] = "application/json"
+         if token is not None:
+             headers["Authorization"] = "Bearer " + token
+-        req = urllib.request.Request(self.base_url + path, data=data, headers=headers, method=method)
+-        try:
+-            with urllib.request.urlopen(req, timeout=timeout) as resp:
+-                raw = resp.read()
+-        except urllib.error.HTTPError as e:
++        target = self._prefix + path
++        with self._conn_lock:
++            try:
++                resp, raw = self._exchange(method, target, headers, data, timeout)
++            except (socket.timeout, TimeoutError) as e:
++                self._drop()
++                raise MaruichiApiError(f"connection failed: {type(e).__name__}") from None
++            except (OSError, http.client.HTTPException) as e:
++                self._drop()
++                raise MaruichiApiError(f"connection failed: {type(e).__name__}") from None
++        if not 200 <= resp.status < 300:
+             error_code = None
+             try:
+-                payload = json.loads(e.read() or b"{}")
++                payload = json.loads(raw or b"{}")
+                 if isinstance(payload, dict) and isinstance(payload.get("error"), str):
+                     error_code = payload["error"]
+-            except (ValueError, OSError):
++            except ValueError:
+                 pass
+             raise MaruichiApiError(
+-                f"HTTP {e.code}", status=e.code, error=error_code,
+-                retry_after=_parse_retry_after(e.headers.get("Retry-After") if e.headers else None),
+-            ) from None
+-        except (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError, OSError) as e:
+-            raise MaruichiApiError(f"connection failed: {type(e).__name__}") from None
++                f"HTTP {resp.status}", status=resp.status, error=error_code,
++                retry_after=_parse_retry_after(resp.getheader("Retry-After")),
++            )
+         try:
+             return json.loads(raw)
+         except ValueError:
+             raise MaruichiApiError("response is not JSON", status=200) from None
+ 
++    def _exchange(self, method: str, target: str, headers: dict, data: Optional[bytes], timeout: float) -> tuple:
++        """接続を使って 1 回やり取りする。使い回していた接続が切れていたら、新しい接続で 1 回だけやり直す。
++
++        呼び出し側が ``_conn_lock`` を持っていること。
++        """
++        reused = self._conn is not None
++        if self._conn is None:
++            self._conn = self._new_connection(timeout)
++        try:
++            return self._send(self._conn, method, target, headers, data, timeout)
++        except (socket.timeout, TimeoutError):
++            raise  # 時間切れは待ち直さない（期限の計算を狂わせないため）
++        except (OSError, http.client.HTTPException):
++            self._drop()
++            if not reused:
++                raise
++        self._conn = self._new_connection(timeout)
++        return self._send(self._conn, method, target, headers, data, timeout)
++
++    def _drop(self) -> None:
++        if self._conn is not None:
++            try:
++                self._conn.close()
++            except OSError:
++                pass
++            self._conn = None
++
+     def issue_token(self, timeout: float = 10.0) -> str:
+         """``POST /v2/auth/token`` でアクセストークンを取る。
+ 
+diff --git a/tests/test_maruichi_client_keepalive.py b/tests/test_maruichi_client_keepalive.py
+new file mode 100644
+index 0000000..64b56f1
+--- /dev/null
++++ b/tests/test_maruichi_client_keepalive.py
+@@ -0,0 +1,97 @@
++"""連携ライブラリの接続の使い回し（応答の後も接続を保つ、切れていたら張り直す）。"""
++
++import json
++import threading
++from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
++
++import pytest
++
++from maruichi_client import MaruichiApiError, MaruichiClient
++
++
++class KeepAliveServer:
++    """HTTP/1.1 で接続を保つ簡易サーバー。接続の数を数え、指定した回数の後に接続を閉じさせられる。"""
++
++    def __init__(self, close_after=None):
++        self.connections = 0
++        self.requests = 0
++        self.close_after = close_after  # 応答の後に接続を閉じる回数（None なら閉じない）
++        self.lock = threading.Lock()
++        outer = self
++
++        class H(BaseHTTPRequestHandler):
++            protocol_version = "HTTP/1.1"
++
++            def setup(self):
++                super().setup()
++                with outer.lock:
++                    outer.connections += 1
++                    self.served = 0
++
++            def log_message(self, *a):
++                pass
++
++            def do_GET(self):
++                with outer.lock:
++                    outer.requests += 1
++                    self.served += 1
++                    close = outer.close_after is not None and self.served >= outer.close_after
++                data = json.dumps({"items": [], "path": self.path}).encode()
++                self.send_response(200)
++                self.send_header("Content-Type", "application/json")
++                self.send_header("Content-Length", str(len(data)))
++                if close:
++                    self.send_header("Connection", "close")
++                    self.close_connection = True
++                self.end_headers()
++                self.wfile.write(data)
++
++        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), H)
++        self.httpd.daemon_threads = True
++        self.url = f"http://127.0.0.1:{self.httpd.server_address[1]}"
++        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
++
++    def stop(self):
++        self.httpd.shutdown()
++        self.httpd.server_close()
++
++
++@pytest.fixture
++def server():
++    srv = KeepAliveServer()
++    yield srv
++    srv.stop()
++
++
++def test_connection_is_reused_for_many_calls(server):
++    c = MaruichiClient(server.url, "id", "secret")
++    for _ in range(5):
++        c.list_items("tok", 50)
++    assert server.requests == 5
++    assert server.connections == 1
++    c.close()
++
++
++def test_reconnects_after_server_closed_idle_connection():
++    srv = KeepAliveServer(close_after=2)
++    try:
++        c = MaruichiClient(srv.url, "id", "secret")
++        c.list_items("tok", 50)
++        c.list_items("tok", 50)  # 2 回目の応答の後にサーバーが接続を閉じる
++        c.list_items("tok", 50)  # 切れた接続を張り直して成功する
++        assert srv.requests == 3
++        assert srv.connections == 2
++        c.close()
++    finally:
++        srv.stop()
++
++
++def test_connection_failed_when_server_gone_reports_no_status():
++    srv = KeepAliveServer(close_after=1)  # 1 回の応答の後に接続を閉じる
++    c = MaruichiClient(srv.url, "id", "secret")
++    c.list_items("tok", 50)
++    srv.stop()  # 待ち受けも止める。張り直しは失敗する
++    with pytest.raises(MaruichiApiError) as e:
++        c.list_items("tok", 50, timeout=2)
++    assert e.value.status is None
++    c.close()

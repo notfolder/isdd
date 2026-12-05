@@ -33,9 +33,13 @@ implementation_completeness_checker.py
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Optional
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import source_scanner  # noqa: E402
 
 DEFAULT_PROFILE_PATH = Path("scripts") / "isdd" / "completeness.json"
 DEFAULT_PROFILE = {
@@ -51,6 +55,10 @@ E2E_TEST_PATTERNS = [
     "test_*.*", "*_test.*", "*.spec.*", "*.test.*", "*_spec.*",
     "*Test.*", "*Tests.*", "*.feature",
 ]
+# 名前が上の型に合わないソースファイルでも、中にテストの印（属性、注釈、テスト関数の書き方）があれば E2E テストファイルとして数える
+# （Rust の tests/orders.rs、Go 以外で名前を自由に付ける流儀など）
+E2E_TEST_MARKS = re.compile(r'#\[(?:\w+::)*test\b|@Test\b|\[(?:Test|Fact|Theory|TestMethod|TestCase)\b|^\s*func\s+Test\w*\s*\('
+                            r'|\b(?:test|it|describe|testWidgets)\s*\(|^\s*def\s+test_\w+|\bfunc\s+test\w*\s*\(|^\s*@test\s+["\']', re.M)
 # E2E の結果の置き場所（JUnit XML など）。テストファイルとして数えない
 E2E_RESULT_DIRS = {"results"}
 
@@ -160,6 +168,18 @@ def check_e2e_tests(root: Path, profile: dict) -> dict:
             if path.is_file() and not E2E_RESULT_DIRS.intersection(rel_parts[:-1]) \
                     and "__pycache__" not in rel_parts and "node_modules" not in rel_parts:
                 test_files.add(path)
+    for path in e2e_dir.rglob('*'):
+        if path in test_files or not path.is_file() or path.suffix.lower() not in source_scanner.LANG_BY_EXT \
+                and path.suffix.lower() not in source_scanner.UNSCANNED_SOURCE_EXTS:
+            continue
+        rel_parts = path.relative_to(e2e_dir).parts
+        if E2E_RESULT_DIRS.intersection(rel_parts[:-1]) or source_scanner.in_skipped_dir(path):
+            continue
+        try:
+            if E2E_TEST_MARKS.search(path.read_text(encoding='utf-8')):
+                test_files.add(path)
+        except (UnicodeDecodeError, OSError):
+            continue
     files = sorted(test_files)
     if files:
         return _make_result(

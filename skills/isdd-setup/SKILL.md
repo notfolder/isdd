@@ -25,7 +25,7 @@ isdd は特定のエージェントに依存しない。`AGENTS.md`・`CLAUDE.md
 | ファイル | 役割 |
 |---|---|
 | `scripts/isdd_setup.py` | 導入を行うスクリプト |
-| `scripts/trace_map_checker.py` | 対応表チェッカー（プロジェクトの `scripts/isdd/` に複製する） |
+| `scripts/trace_map_checker.py`、`scripts/source_scanner.py` | 対応表チェッカーと、ソースを読む共通の処理（プロジェクトの `scripts/isdd/` に複製する） |
 | `scripts/dependency_checker.py` | 依存チェッカー（同上。設計書第 7 章の依存の規則で import を確かめる） |
 | `scripts/acceptance_checker.py` | 受け入れ判定のチェッカー（同上。E2E の結果を読む） |
 | `scripts/implementation_completeness_checker.py` | 実装完了チェッカー（同上） |
@@ -40,8 +40,9 @@ isdd は特定のエージェントに依存しない。`AGENTS.md`・`CLAUDE.md
 | `scripts/isdd/check.sh` | 対応表チェック、依存チェック、受け入れ判定の入口。エージェントのフックも pre-commit もこれを呼ぶ。`docs/active_change`（変更の実装中だけある）があれば、変更設計書を正本に重ねて判定する。対応表の粒度、E2E のディレクトリ、E2E の結果の置き場所（`<E2E ディレクトリ>/results/*.xml`）もここに固定する。受け入れ判定は既定では警告だけで、`--strict` のときに不合格・未実行・要再実行を失敗扱いにする |
 | `.gitignore` の `<E2E ディレクトリ>/results/` | E2E の結果（JUnit XML）は git 管理外。スクリプトが無いときだけ足す |
 | `scripts/isdd/dependencies.json` | 依存の規則（設計書第 7 章の書き写し）。スクリプトは規則が空の雛形を無いときだけ作り、このスキルが第 7 章の内容を書き写す。再実行でも上書きしない |
-| `scripts/isdd/pre-commit` と `.git/hooks/pre-commit` | 対応表の壊れた参照（エラー）だけでコミットを止める。未登録（警告）は表示だけ |
+| `scripts/isdd/pre-commit` と `.git/hooks/pre-commit` | 対応表のエラー、依存の規則の違反、`docs/active_change` の無い依存の規則の書き換えでコミットを止め、止めた検査の名前を出す。未登録（警告）は表示だけ |
 | `scripts/isdd/commit-msg` と `.git/hooks/commit-msg` | 作業の決まり（`isdd-ext-*` の workflow）を使うときだけ作る。コミットメッセージに issue の番号（設定値 `commit.ref` の形）が無いコミットを拒否する。マージと取り消しのコミットは通す |
+| `scripts/isdd/e2e_isolated.py` | 外部連携があるときだけ複製する。git に入るファイルだけを一時フォルダへ複製し、`.env` の無い状態で `mock` モードの E2E を実行して、実物の外部システムを呼ぶテストを失敗させる |
 | `scripts/isdd/completeness.json` | 実装完了チェックの設定。実行形態・認証の有無・外部連携の有無を記録し、docker compose や「初期ユーザー」を要求するかを決める |
 | エージェントのフック設定 | 応答終了時に `bash scripts/isdd/check.sh` を実行し、エラーの結果をエージェント自身に渡す。作れる環境でだけ作る |
 

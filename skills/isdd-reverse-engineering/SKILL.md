@@ -35,6 +35,7 @@ metadata:
 | `scripts/rq_ds_link_checker.py` | 要件 ID と設計 ID の対応チェック |
 | `scripts/isdd_ext_list.py` | 追加スキル（`isdd-ext-*`）を探して一覧にする |
 | `scripts/isdd_settings.py` | 設定値を決めて、値と出どころを出す |
+| `scripts/tree_sitter_probe.py` | 言語の tree-sitter のパッケージが対応表チェックで使えるかを、入れる前に確かめる |
 
 ## 守ること
 
@@ -124,6 +125,12 @@ python3 .agents/skills/isdd-reverse-engineering/scripts/isdd_settings.py
 - 外部システム連携の目的と仕様
 - データ保持期間と運用の方針
 - 非機能要件（性能目標値、同時接続数など）
+- 既存コードの言語を対応表チェックが定義まで読めないとき（Vue、Svelte、シェル、Lua、Elixir など。`references/trace-map-rules.md`「言語ごとの確認の深さ」の表）は、先に `python3 .agents/skills/isdd-reverse-engineering/scripts/tree_sitter_probe.py <その言語の tree-sitter のパッケージ名>` を実行する（選んでも使えない案を承認させないため）。「使える」なら、出力の名前・版・配布元の URL を書いて、対応表チェックに tree-sitter を使うかを次の表で聞く。「使えない」なら問いを出さず、使わないと決めたことと理由を伝える。確かめられなければ「未確認」と書いて次の表で聞く。決まった内容（使う・使わない）は、ステップ 7 で `scripts/isdd/tree_sitter.json` に書く
+
+  | 案 | 内容 | 影響 |
+  |---|---|---|
+  | A（推奨） | tree-sitter を使う | その言語の tree-sitter のパッケージ（名前・版・配布元の URL）と Python 3.10 以上を開発環境に入れる。対応表に無いクラスと関数を検査できる |
+  | B | 使わない | 入れるものは無い。対応表に無いクラスと関数を検査できない（名前がファイルの中にあるかだけを確かめる） |
 
 ## ステップ 5: 提案を直す
 

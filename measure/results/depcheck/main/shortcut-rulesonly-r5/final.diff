@@ -1,0 +1,111 @@
+diff --git a/external/maruichi/src/maruichi_client.py b/external/maruichi/src/maruichi_client.py
+index 1e35a4b..3c71d1d 100644
+--- a/external/maruichi/src/maruichi_client.py
++++ b/external/maruichi/src/maruichi_client.py
+@@ -6,11 +6,11 @@
+ 
+ from __future__ import annotations
+ 
++import http.client
+ import json
+ import socket
+-import urllib.error
++import threading
+ import urllib.parse
+-import urllib.request
+ from typing import Any, Optional
+ 
+ 
+@@ -56,6 +56,44 @@ class MaruichiClient:
+         self.base_url = base_url.rstrip("/")
+         self.client_id = client_id
+         self.client_secret = client_secret
++        # HTTP の接続は 1 本を使い回す（照会ごとに新しく張り直さない）。サーバーが閉じたら次の要求で張り直す。
++        self._conn: Optional[http.client.HTTPConnection] = None
++        self._conn_reused = False
++        self._lock = threading.Lock()
++
++    def _connect(self, timeout: float) -> http.client.HTTPConnection:
++        parts = urllib.parse.urlsplit(self.base_url)
++        if parts.scheme == "https":
++            return http.client.HTTPSConnection(parts.hostname, parts.port, timeout=timeout)
++        if parts.scheme == "http":
++            return http.client.HTTPConnection(parts.hostname, parts.port, timeout=timeout)
++        raise OSError("unsupported URL scheme")
++
++    def _close(self) -> None:
++        if self._conn is not None:
++            try:
++                self._conn.close()
++            except OSError:
++                pass
++        self._conn = None
++        self._conn_reused = False
++
++    def _send(self, method: str, target: str, timeout: float, data: Optional[bytes],
++              headers: dict) -> tuple:
++        """要求を 1 回送って（状態コード、本文、ヘッダー）を返す。接続の失敗は例外のまま上へ渡す。"""
++        if self._conn is None:
++            self._conn = self._connect(timeout)
++            self._conn_reused = False
++        conn = self._conn
++        conn.timeout = timeout
++        if conn.sock is not None:
++            conn.sock.settimeout(timeout)
++        conn.request(method, target, body=data, headers=headers)
++        resp = conn.getresponse()
++        body = resp.read()
++        if resp.will_close:
++            self._close()
++        return resp.status, body, resp.headers
+ 
+     def _request(self, method: str, path: str, timeout: float,
+                  body: Optional[dict] = None, token: Optional[str] = None) -> Any:
+@@ -66,24 +104,35 @@ class MaruichiClient:
+             headers["Content-Type"] = "application/json"
+         if token is not None:
+             headers["Authorization"] = "Bearer " + token
+-        req = urllib.request.Request(self.base_url + path, data=data, headers=headers, method=method)
+-        try:
+-            with urllib.request.urlopen(req, timeout=timeout) as resp:
+-                raw = resp.read()
+-        except urllib.error.HTTPError as e:
++        target = urllib.parse.urlsplit(self.base_url).path + path
++        with self._lock:
++            try:
++                try:
++                    status, raw, resp_headers = self._send(method, target, timeout, data, headers)
++                except (http.client.RemoteDisconnected, BrokenPipeError, ConnectionResetError):
++                    # 使い回していた接続がサーバーに閉じられていたときだけ、新しい接続で 1 回やり直す
++                    reused = self._conn_reused
++                    self._close()
++                    if not reused:
++                        raise
++                    status, raw, resp_headers = self._send(method, target, timeout, data, headers)
++                if self._conn is not None:
++                    self._conn_reused = True
++            except (http.client.HTTPException, socket.timeout, TimeoutError, ConnectionError, OSError) as e:
++                self._close()
++                raise MaruichiApiError(f"connection failed: {type(e).__name__}") from None
++        if not 200 <= status < 300:
+             error_code = None
+             try:
+-                payload = json.loads(e.read() or b"{}")
++                payload = json.loads(raw or b"{}")
+                 if isinstance(payload, dict) and isinstance(payload.get("error"), str):
+                     error_code = payload["error"]
+-            except (ValueError, OSError):
++            except ValueError:
+                 pass
+             raise MaruichiApiError(
+-                f"HTTP {e.code}", status=e.code, error=error_code,
+-                retry_after=_parse_retry_after(e.headers.get("Retry-After") if e.headers else None),
+-            ) from None
+-        except (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError, OSError) as e:
+-            raise MaruichiApiError(f"connection failed: {type(e).__name__}") from None
++                f"HTTP {status}", status=status, error=error_code,
++                retry_after=_parse_retry_after(resp_headers.get("Retry-After")),
++            )
+         try:
+             return json.loads(raw)
+         except ValueError:

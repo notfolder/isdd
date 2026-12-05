@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="4" failures="1" errors="0" time="0.003206292">
+    <testsuite name="e2e/order.vi.test.mjs" timestamp="2030-01-01T14:59:47.611Z" hostname="host" tests="4" failures="1" errors="0" skipped="1" time="0.003206292">
+        <testcase classname="e2e/order.vi.test.mjs" name="order &gt; cancel order" time="0.00059175">
+        </testcase>
+        <testcase classname="e2e/order.vi.test.mjs" name="order &gt; failing order" time="0.001995625">
+            <failure message="expected 1 to be 2 // Object.is equality" type="AssertionError">
+AssertionError: expected 1 to be 2 // Object.is equality
+
+- Expected
++ Received
+
+- 2
++ 1
+
+ ❯ e2e/order.vi.test.mjs:4:43
+            </failure>
+        </testcase>
+        <testcase classname="e2e/order.vi.test.mjs" name="order &gt; skipped order" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="e2e/order.vi.test.mjs" name="top level" time="0.000067625">
+        </testcase>
+    </testsuite>
+</testsuites>

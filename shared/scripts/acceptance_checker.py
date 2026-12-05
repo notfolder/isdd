@@ -46,6 +46,7 @@ Acceptance Checker Script（受け入れ判定）
 """
 
 import glob
+import json
 import os
 import re
 import sys
@@ -54,6 +55,9 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import source_scanner  # noqa: E402
 
 RQ_PATTERN = re.compile(r'\bRQ(?:-[A-Z0-9][A-Z0-9_]*)+')
 DS_PATTERN = re.compile(r'\bDS(?:-[A-Z0-9][A-Z0-9_]*)+')
@@ -257,12 +261,17 @@ class TestCase:
         self.name = name
         self.file = file_attr.replace('\\', '/') if file_attr else ''
         self.status = status  # pass / fail / skip
-        # pytest "[param]"、go "/subtest" を除いた名前
-        base = re.split(r'[\[/]', name, maxsplit=1)[0].strip()
+        # vitest と Playwright は classname にテストファイルのパスを入れる（"e2e/order.spec.ts"）
+        if not self.file and _looks_like_source_path(classname):
+            self.file = classname.replace('\\', '/')
+            classname = ''
+        # pytest "[param]"、go "/subtest"、NUnit "(引数)" を除いた名前
+        base = re.split(r'[\[/(]', name, maxsplit=1)[0].strip()
         self.base_name = base
         # pytest の classname "e2e.test_x.TestFoo" / Java "com.example.OrderTest"
         # go test の classname はパッケージのパス（"example.com/app/e2e"）なのでファイルもクラスも不明
-        if '/' in classname:
+        # jest の classname はテストの題（空白を含む文）で、ファイルもクラスも分からない
+        if '/' in classname or ' ' in classname.strip():
             parts = []
         else:
             parts = classname.split('.') if classname else []
@@ -284,10 +293,36 @@ class TestCase:
             prefix = '/'.join(parts[:n])
             if stem == prefix or stem.endswith('/' + prefix):
                 return True
-        return False
+        # クラス名とファイル名をそろえる言語（C#・Java・Kotlin・Swift など）: classname は名前空間で、フォルダと一致しないことがある
+        return bool(self.class_simple) and stem.rsplit('/', 1)[-1] == self.class_simple
 
     def file_known(self) -> bool:
         return bool(self.file) or bool(self.module_path)
+
+
+def _looks_like_source_path(classname: str) -> bool:
+    """classname がテストファイルのパスか（拡張子がソースのもので、フォルダの区切りがあるか、テストファイルの名前の形）"""
+    if not classname or ' ' in classname:
+        return False
+    suffix = Path(classname).suffix.lower()
+    if suffix not in source_scanner.LANG_BY_EXT and suffix not in source_scanner.UNSCANNED_SOURCE_EXTS:
+        return False
+    return '/' in classname or '\\' in classname or source_scanner.is_test_file(Path(classname))
+
+
+def _read_nunit3(root, stamp: Optional[datetime]) -> List['TestCase']:
+    """NUnit 3 形式（NUnit、Unity Test Framework）の test-case を読む"""
+    out: List[TestCase] = []
+    for tc in root.iter('test-case'):
+        result = (tc.get('result') or '').lower()
+        status = 'pass' if result in ('passed', 'warning') else 'fail' if result == 'failed' else 'skip'
+        method = tc.get('methodname') or tc.get('name') or ''
+        full = tc.get('fullname') or ''
+        # fullname は「名前空間.クラス.メソッド(引数)」。メソッドより前がクラスの完全な名前
+        head = full.split('(', 1)[0]
+        classname = head.rsplit('.', 1)[0] if '.' in head else (tc.get('classname') or '')
+        out.append(TestCase(classname, tc.get('name') or method, '', status, stamp))
+    return out
 
 
 def read_junit(paths: List[Path]) -> List[TestCase]:
@@ -300,12 +335,21 @@ def read_junit(paths: List[Path]) -> List[TestCase]:
             print(f"警告: JUnit XML を読めません: {path}: {e}")
             continue
         root = tree.getroot()
+        if root.tag in ('test-run', 'test-suite'):
+            started = _parse_timestamp(root.get('start-time') or '', path) if root.get('start-time') else None
+            started = started or datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc)
+            for case in _read_nunit3(root, started):
+                key = (case.classname, case.name, case.file)
+                old = latest.get(key)
+                if old is None or old.stamp is None or started >= old.stamp:
+                    latest[key] = case
+            continue
         suites = [root] if root.tag == 'testsuite' else list(root.iter('testsuite'))
         stamp = None
         for suite in suites:
             ts = suite.get('timestamp')
             if ts:
-                stamp = _parse_timestamp(ts) or stamp
+                stamp = _parse_timestamp(ts, path) or stamp
         if stamp is None:
             stamp = datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc)
         for tc in root.iter('testcase'):
@@ -325,7 +369,9 @@ def read_junit(paths: List[Path]) -> List[TestCase]:
     return list(latest.values())
 
 
-def _parse_timestamp(text: str) -> Optional[datetime]:
+def _parse_timestamp(text: str, near: Optional[Path] = None) -> Optional[datetime]:
+    """結果の XML の時刻を読む。時刻帯の無い時刻は、その場所の時刻で書く実行器（pytest の古い版など）と、協定世界時で書く
+    実行器（.NET の JUnit 形式の出力など）があるので、両方で読んで、結果のファイル（near）の更新時刻に近いほうを採る"""
     text = text.strip()
     if text.endswith('Z'):
         text = text[:-1] + '+00:00'
@@ -333,9 +379,17 @@ def _parse_timestamp(text: str) -> Optional[datetime]:
         dt = datetime.fromisoformat(text)
     except ValueError:
         return None
-    if dt.tzinfo is None:
-        dt = dt.astimezone()  # ローカル時刻とみなす
-    return dt
+    if dt.tzinfo is not None:
+        return dt
+    local = dt.astimezone()
+    if near is None:
+        return local
+    try:
+        written = datetime.fromtimestamp(near.stat().st_mtime, tz=timezone.utc)
+    except OSError:
+        return local
+    utc = dt.replace(tzinfo=timezone.utc)
+    return min((local, utc), key=lambda c: abs((written - c).total_seconds()))
 
 
 def newest_mtime(dirs: List[Path]) -> Optional[datetime]:
@@ -352,7 +406,7 @@ def newest_mtime(dirs: List[Path]) -> Optional[datetime]:
                 pass
             continue
         for root, subdirs, files in os.walk(d):
-            subdirs[:] = [s for s in subdirs if s not in ('results', '__pycache__', 'node_modules', '.git')]
+            subdirs[:] = [s for s in subdirs if s != 'results' and not source_scanner.is_skipped_dir(Path(root) / s)]
             for f in files:
                 p = Path(root) / f
                 try:
@@ -458,6 +512,29 @@ def print_report_part(unmapped: Optional[List[str]], rows_out) -> None:
     print("|---|---|---|---|---|")
     for rq, ts, ds, tests, verdict in rest:
         print(f"| `{rq}` | {ts} | {ds} | {tests} | {verdict} |")
+
+
+def isolated_run_warning(xml_paths: List[Path]) -> Optional[str]:
+    """外部連携のあるプロジェクトで、E2E の結果が、認証情報の無い複製での実行（e2e_isolated.py）のものかを確かめる"""
+    profile = Path('scripts') / 'isdd' / 'completeness.json'
+    runner = Path('scripts') / 'isdd' / 'e2e_isolated.py'
+    if not xml_paths or not profile.is_file() or not runner.is_file():
+        return None
+    try:
+        if not json.loads(profile.read_text(encoding='utf-8')).get('external'):
+            return None
+    except (ValueError, OSError):
+        return None
+    how = "mock モードの E2E を `python3 scripts/isdd/e2e_isolated.py ... -- <実行コマンド>`（設計書 8-4）で回し直す"
+    record = xml_paths[0].parent / 'isolated_run.json'
+    try:
+        at = float(json.loads(record.read_text(encoding='utf-8'))['at'])
+    except (ValueError, OSError, KeyError, TypeError):
+        return f"外部連携があるのに、E2E を認証情報の無い複製で回した記録（{record}）が無い。{how}"
+    newest = max(p.stat().st_mtime for p in xml_paths)
+    if newest - at > 5:
+        return f"E2E の結果が、認証情報の無い複製での実行（{record}）より新しい（作業中のフォルダで回し直されている）。{how}"
+    return None
 
 
 def main() -> int:
@@ -585,6 +662,13 @@ def main() -> int:
                 ts_result[ds] = verdict
                 break
 
+    # 結果はあるのに、ファイルが分からない形式のためにテストファイルの行へ結べなかったとき、出し方を案内する
+    unmatched_file_rows = [q for ds, rows in ts_tests.items() for q in rows if '::' not in q and not match_cases(q, cases)]
+    if unmatched_file_rows and any(not c.file_known() for c in cases):
+        warnings.append("結果の XML に、どのテストファイルの結果かが入っていない testcase がある（" + "、".join(unmatched_file_rows[:3])
+                        + " に結べない）。jest-junit は addFileAttribute を \"true\" にする（環境変数 JEST_JUNIT_ADD_FILE_ATTRIBUTE=true）。"
+                        "ほかの実行器は、testcase の file 属性か classname にテストファイルが出る設定にする")
+
     print("\nDS-TS ごとの判定")
     print("-" * 50)
     counts = defaultdict(int)
@@ -597,6 +681,9 @@ def main() -> int:
         warnings.append("JUnit XML が 1 つも無い（8-4 の実行コマンドで E2E を回して e2e/results/ に結果を出す）")
     if stale:
         warnings.append("結果ファイルがコードより古い（E2E を回し直す）")
+    isolated = isolated_run_warning(xml_paths)
+    if isolated:
+        warnings.append(isolated)
     if skipped_rows:
         warnings.append("skipped の testcase がある行は未実行として扱う（skip を外して実行する）: " + ', '.join(sorted(set(skipped_rows))))
     excluded_ts = sorted(r for r in design.excluded if r.startswith('RQ-TS-'))

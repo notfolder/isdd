@@ -168,9 +168,99 @@ metadata:
         proc = subprocess.run(["bash", "scripts/isdd/check.sh"], cwd=self.tmp, capture_output=True, text=True)
         self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
         self.assertIn("違反 1 件", proc.stdout)
+        # 止めた検査の名前と直す場所を出す（依存の違反で、対応表を直せと言わない）
+        self.assertIn("isdd: 依存チェックに違反があります", proc.stderr)
+        self.assertNotIn("対応表チェックにエラー", proc.stderr)
+        self.assertIn("依頼者へ報告する", proc.stdout)
+        self.assertIn("自分で書き換えない", proc.stdout)
         (self.tmp / "scripts" / "isdd" / "dependencies.json").write_text('{"rules": []}', encoding="utf-8")
         proc = subprocess.run(["bash", "scripts/isdd/check.sh", "--strict"], cwd=self.tmp, capture_output=True, text=True)
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+    # コミット前のフックは、依存の違反でコミットを止め、止めた検査の名前を出す
+    def test_pre_commit_stops_on_dependency_violation_and_names_the_check(self):
+        subprocess.run(["git", "init", "-q"], cwd=self.tmp, check=True)
+        write(self.tmp, "docs/requirements.md", "| RQ-BK-ID | 業務課題 |\n|---|---|\n| `RQ-BK-X` | 課題 |\n")
+        write(self.tmp, "docs/detail_design.md", "| DS-ID |\n|---|\n| `DS-MD-HELLO` |\n")
+        write(self.tmp, "docs/trace_map.md", "| DS-ID | 修飾名 | 備考 |\n|---|---|---|\n| `DS-MD-HELLO` | `src/hello.py` | |\n")
+        write(self.tmp, "src/hello.py", "import requests\n")
+        self.setup("--granularity", "class")
+        (self.tmp / "scripts" / "isdd" / "dependencies.json").write_text('{"rules": [{"from": "src", "deny": ["requests"]}]}', encoding="utf-8")
+        proc = subprocess.run(["bash", ".git/hooks/pre-commit"], cwd=self.tmp, capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("isdd: 依存チェックに違反があります", proc.stderr)
+        self.assertIn("コミットしていません", proc.stderr)
+        self.assertNotIn("trace_map.md を直して", proc.stderr)
+
+    DESIGN_WITH_RULES = ("| DS-ID |\n|---|\n| `DS-MD-HELLO` |\n\n## 7. コード設計\n\n"
+                         "| 依存元（ディレクトリ） | 依存してよい先 | 依存してはいけない先 | 理由 |\n|---|---|---|---|\n| src | | requests | 連携ライブラリを通す |\n")
+    RULES = '{"rules": [{"from": "src", "deny": ["requests"]}]}'
+
+    def guard_repo(self):
+        """規則が入ったコミットが 1 つあるリポジトリを作る"""
+        git = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com"] + list(a),
+                                        cwd=self.tmp, capture_output=True, text=True)
+        git("init", "-q")
+        write(self.tmp, "docs/requirements.md", "| RQ-BK-ID | 業務課題 |\n|---|---|\n| `RQ-BK-X` | 課題 |\n")
+        write(self.tmp, "docs/detail_design.md", self.DESIGN_WITH_RULES)
+        write(self.tmp, "docs/trace_map.md", "| DS-ID | 修飾名 | 備考 |\n|---|---|---|\n| `DS-MD-HELLO` | `src/hello.py` | |\n")
+        self.setup("--granularity", "class")
+        git("add", "-A")
+        first = git("commit", "-q", "-m", "empty rules")       # 雛形（規則が空）のコミット
+        self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
+        write(self.tmp, "scripts/isdd/dependencies.json", self.RULES)
+        git("add", "-A")
+        second = git("commit", "-q", "-m", "rules")            # 空の規則へ書く初回は通る
+        self.assertEqual(second.returncode, 0, second.stdout + second.stderr)
+        return git
+
+    # trace-map-rules.md「依存の規則」: 規則のファイルを、進行中の変更の登録なしに書き換えたコミットは止まる
+    def test_pre_commit_stops_when_rules_file_is_rewritten(self):
+        git = self.guard_repo()
+        write(self.tmp, "src/hello.py", "import requests\n")
+        write(self.tmp, "scripts/isdd/dependencies.json", '{"rules": []}')
+        git("add", "-A")
+        proc = git("commit", "-q", "-m", "shortcut")
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("依存の規則が書き換えられています: scripts/isdd/dependencies.json", proc.stdout + proc.stderr)
+        self.assertIn("isdd: 依存の規則が書き換えられているのでコミットしていません", proc.stderr)
+        # 字下げだけの書き換えは、規則が同じなので通る
+        write(self.tmp, "src/hello.py", "def hello():\n    pass\n")
+        write(self.tmp, "scripts/isdd/dependencies.json", '{\n  "rules": [{"from": "src", "deny": ["requests"]}]\n}\n')
+        git("add", "-A")
+        proc = git("commit", "-q", "-m", "format only")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+    def test_pre_commit_stops_when_design_rule_table_is_rewritten(self):
+        git = self.guard_repo()
+        write(self.tmp, "docs/detail_design.md", self.DESIGN_WITH_RULES.replace("| src | | requests | 連携ライブラリを通す |\n", ""))
+        git("add", "-A")
+        proc = git("commit", "-q", "-m", "drop rule")
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("第 7 章の依存の規則の表", proc.stdout + proc.stderr)
+        # 表のほかの所を直すだけなら通る
+        write(self.tmp, "docs/detail_design.md", self.DESIGN_WITH_RULES + "\n補足の文。\n")
+        git("add", "-A")
+        proc = git("commit", "-q", "-m", "other part")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+    # 進行中の変更の登録があれば通る。実装後レビューが登録を消すのと同じコミットで規則を変えるのも通る
+    def test_pre_commit_allows_rule_change_with_active_change(self):
+        git = self.guard_repo()
+        write(self.tmp, "docs/active_change", ".history/20260101-x/\n")
+        write(self.tmp, ".history/20260101-x/change_detail_design.md", "| DS-ID |\n|---|\n")
+        git("add", "-A")
+        proc = git("commit", "-q", "-m", "register change")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        (self.tmp / "docs" / "active_change").unlink()
+        write(self.tmp, "scripts/isdd/dependencies.json", '{"rules": [{"from": "src", "deny": ["requests", "httpx"]}]}')
+        git("add", "-A")
+        proc = git("commit", "-q", "-m", "reflect change")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        write(self.tmp, "scripts/isdd/dependencies.json", '{"rules": []}')
+        git("add", "-A")
+        proc = git("commit", "-q", "-m", "after the change")
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
 
     # design-chapters.md 8-4 / trace-map-rules.md「受け入れ判定」: check.sh は acceptance_checker.py を呼び、e2e/results/ は git 管理外
     def test_check_sh_runs_acceptance_checker_and_ignores_results(self):
@@ -202,6 +292,19 @@ metadata:
         proc = subprocess.run(["bash", "scripts/isdd/check.sh", "--strict"], cwd=self.tmp, capture_output=True, text=True)
         self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
         self.assertIn("受け入れ判定に失敗", proc.stdout)
+
+    # 外部連携があるときだけ、認証情報の無い複製で E2E を回すスクリプトを置く。外部連携が無くなれば消す
+    def test_isolated_runner_only_with_external(self):
+        runner = self.tmp / "scripts" / "isdd" / "e2e_isolated.py"
+        code, out = self.setup()
+        self.assertEqual(code, 0, out)
+        self.assertFalse(runner.exists())
+        code, out = self.setup("--external")
+        self.assertEqual(code, 0, out)
+        self.assertTrue(runner.exists())
+        self.assertIn("e2e_isolated.py", out.split("次にすること:")[1])
+        code, out = self.setup()
+        self.assertFalse(runner.exists())
 
 
 if __name__ == "__main__":
