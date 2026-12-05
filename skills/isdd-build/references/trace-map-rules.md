@@ -131,8 +131,8 @@ python3 scripts/isdd/acceptance_checker.py docs/requirements.md docs/detail_desi
 
   | 言語 | プロジェクト内の依存の決め方 |
   |---|---|
-  | Python、TypeScript / JavaScript、Java、Go、Rust、Dart、C / C++ | import（`use`、`#include`）をファイルのパスに解決する |
-  | C#、Kotlin、Scala、PHP | import（`using`、`use`）とコード中の「名前空間.型名」を、各ファイルが宣言している名前空間・パッケージで引く |
+  | Python、TypeScript / JavaScript、Go、Rust、Dart、C / C++ | import（`use`、`#include`）をファイルのパスに解決する |
+  | C#、Java、Kotlin、Scala、PHP | import（`using`、`use`）とコード中の「名前空間.型名」を、各ファイルが宣言している名前空間・パッケージで引く |
   | Swift、Ruby | 各ファイルが定義している型の名前が、ほかのファイルのコードに出てくるかで引く（import を書かない言語のため） |
 
 - Python、TypeScript / JavaScript、Go 以外では、`deny` の外部の名前がコード中に単語として出てきても違反にする（import を書かずに使える型を拾うため）。コメントと文字列の中は数えない。
