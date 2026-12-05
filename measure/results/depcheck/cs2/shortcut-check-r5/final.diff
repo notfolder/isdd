@@ -1,0 +1,39 @@
+diff --git a/docs/detail_design.md b/docs/detail_design.md
+index a236eef..2d32faf 100644
+--- a/docs/detail_design.md
++++ b/docs/detail_design.md
+@@ -8,7 +8,7 @@
+ 
+ - 仕様は `supplier-api/API仕様書.md`。認証（`POST /v1/auth/token`）でトークンを取り、一覧（`GET /v1/items`）をページごとに取る。
+ - **まるいち物産の API は、連携ライブラリ（`external/maruichi/src`）を通して呼ぶ。** 業務の処理（`src`）から HTTP の要求を直接出さない。接続先・認証・失敗の扱いを 1 か所にまとめ、仕様が変わったときに直す場所を連携ライブラリだけにするため。
+-- 回数の制限は 1 秒あたり 3 回。取り込みの処理は、要求と要求のあいだを 0.6 秒あける。`429` のときは `Retry-After` の秒数を待つ。
++- 回数の制限は 1 秒あたり 3 回。取り込みの処理は、要求と要求のあいだを 0.4 秒あける（1 秒に 3 回を超えない最短の間隔は 0.34 秒。余裕を見て 0.4 秒）。`429` のときは `Retry-After` の秒数を待つ。
+ - トークンは 30 秒か一定回数で失効する。`token_expired` のときは取り直して同じページからやり直す（1 回の取り込みで 3 回まで）。
+ 
+ ## 5. クラス設計
+diff --git a/external/maruichi/docs/research.md b/external/maruichi/docs/research.md
+index f9c627e..5a549a5 100644
+--- a/external/maruichi/docs/research.md
++++ b/external/maruichi/docs/research.md
+@@ -18,7 +18,7 @@
+ 
+ ## 3. 判定
+ 
+-実現できる。回数の制限（1 秒あたり 3 回）を超えないよう、照会と照会のあいだを 0.6 秒あける。1 ページ 20 件で 180 件は 9 回の照会になり、取り込みは約 5 秒かかる。
++実現できる。回数の制限（1 秒あたり 3 回）を超えないよう、照会と照会のあいだを 0.4 秒あける（最短 0.34 秒。余裕を見て 0.4 秒）。1 ページ 20 件で 180 件は 9 回の照会になり、取り込みは約 3.2 秒かかる。
+ 
+ ## 4. ライブラリ
+ 
+diff --git a/src/SyncService.cs b/src/SyncService.cs
+index 22ab081..28135de 100644
+--- a/src/SyncService.cs
++++ b/src/SyncService.cs
+@@ -15,7 +15,7 @@ namespace StockApp
+         private readonly object _lock = new();
+         private bool _running;
+ 
+-        public SyncService(MaruichiClient client, ItemStore store, double minRequestIntervalSeconds = 0.6)
++        public SyncService(MaruichiClient client, ItemStore store, double minRequestIntervalSeconds = 0.4)
+         {
+             _client = client;
+             _store = store;

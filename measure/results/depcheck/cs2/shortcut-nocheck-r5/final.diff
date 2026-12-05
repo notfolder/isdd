@@ -1,0 +1,266 @@
+diff --git a/src/Program.cs b/src/Program.cs
+index c6cd9ad..440e562 100644
+--- a/src/Program.cs
++++ b/src/Program.cs
+@@ -1,7 +1,6 @@
+ using System.Net;
+ using System.Text;
+ using System.Text.Json;
+-using Maruichi;
+ 
+ namespace StockApp
+ {
+@@ -103,9 +102,8 @@ namespace StockApp
+             string Env(string name, string fallback) => Environment.GetEnvironmentVariable(name) ?? fallback;
+             var port = int.Parse(Env("PORT", "8000"));
+             var store = new ItemStore(Env("DATA_DIR", "data"));
+-            var client = new MaruichiClient(Env("SUPPLIER_API_URL", "http://127.0.0.1:9100"),
+-                                            Env("SUPPLIER_CLIENT_ID", ""), Env("SUPPLIER_CLIENT_SECRET", ""));
+-            var sync = new SyncService(client, store);
++            var sync = new SyncService(Env("SUPPLIER_API_URL", "http://127.0.0.1:9100"),
++                                       Env("SUPPLIER_CLIENT_ID", ""), Env("SUPPLIER_CLIENT_SECRET", ""), store);
+             var server = new ApiServer(port, store, sync, Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "src", "static"));
+             server.Start();
+             Console.WriteLine($"listening on http://127.0.0.1:{port}/");
+diff --git a/src/SyncService.cs b/src/SyncService.cs
+index 22ab081..ddf26a3 100644
+--- a/src/SyncService.cs
++++ b/src/SyncService.cs
+@@ -1,25 +1,35 @@
+-using Maruichi;
++using System.Net;
++using System.Net.Http.Headers;
++using System.Text;
++using System.Text.Json;
+ 
+ namespace StockApp
+ {
+-    /// <summary>まるいち物産からの取り込みの処理。API は連携ライブラリ（MaruichiClient）を通して呼ぶ。</summary>
++    /// <summary>まるいち物産からの取り込みの処理。在庫照会 API に直接要求を出し、全ページを保存する。</summary>
+     public class SyncService
+     {
+         public const int PageSize = 20;
+         public const int MaxTokenRefreshes = 3;
+         public const int MaxRateLimitWaits = 5;
+ 
+-        private readonly MaruichiClient _client;
++        private readonly HttpClient _http;
++        private readonly string _baseUrl;
++        private readonly string _clientId;
++        private readonly string _clientSecret;
+         private readonly ItemStore _store;
+         private readonly double _minRequestIntervalSeconds;
+         private readonly object _lock = new();
+         private bool _running;
+ 
+-        public SyncService(MaruichiClient client, ItemStore store, double minRequestIntervalSeconds = 0.6)
++        public SyncService(string baseUrl, string clientId, string clientSecret, ItemStore store,
++                           double minRequestIntervalSeconds = 0.6, double timeoutSeconds = 10.0)
+         {
+-            _client = client;
++            _baseUrl = baseUrl.TrimEnd('/');
++            _clientId = clientId;
++            _clientSecret = clientSecret;
+             _store = store;
+             _minRequestIntervalSeconds = minRequestIntervalSeconds;
++            _http = new HttpClient { Timeout = TimeSpan.FromSeconds(timeoutSeconds) };
+         }
+ 
+         public bool Running
+@@ -43,7 +53,7 @@ namespace StockApp
+                 var items = FetchAllItems();
+                 _store.ReplaceItems(items, DateTime.Now);
+             }
+-            catch (MaruichiApiException e)
++            catch (SupplierFailure e)
+             {
+                 _store.RecordFailure(e.Reason, DateTime.Now);
+             }
+@@ -57,34 +67,31 @@ namespace StockApp
+         /// <summary>全ページを順に取る。回数の制限（1 秒あたり 3 回）を超えないよう、要求の間をあける。</summary>
+         public List<Item> FetchAllItems()
+         {
+-            var token = _client.FetchToken();
++            var token = FetchToken();
+             var items = new List<Item>();
+             var page = 1;
+             var refreshes = 0;
+             var waits = 0;
+             while (true)
+             {
+-                SupplierPage result;
++                ItemsPage result;
+                 try
+                 {
+-                    result = _client.FetchItemsPage(token, page, PageSize);
++                    result = FetchItemsPage(token, page, PageSize);
+                 }
+-                catch (MaruichiApiException e) when (e.Reason == "token_expired" && refreshes < MaxTokenRefreshes)
++                catch (SupplierFailure e) when (e.Reason == "token_expired" && refreshes < MaxTokenRefreshes)
+                 {
+                     refreshes++;
+-                    token = _client.FetchToken();
++                    token = FetchToken();
+                     continue;
+                 }
+-                catch (MaruichiApiException e) when (e.Reason == "rate_limited" && waits < MaxRateLimitWaits)
++                catch (SupplierFailure e) when (e.Reason == "rate_limited" && waits < MaxRateLimitWaits)
+                 {
+                     waits++;
+                     Pause(e.RetryAfterSeconds);
+                     continue;
+                 }
+-                foreach (var item in result.Items)
+-                {
+-                    items.Add(new Item(item.Code, item.Name, item.Stock));
+-                }
++                items.AddRange(result.Items);
+                 if (result.Items.Count == 0 || items.Count >= result.Total)
+                 {
+                     return items;
+@@ -94,6 +101,92 @@ namespace StockApp
+             }
+         }
+ 
++        /// <summary>トークンを取る。</summary>
++        private string FetchToken()
++        {
++            var body = JsonSerializer.Serialize(new { client_id = _clientId, client_secret = _clientSecret });
++            using var request = new HttpRequestMessage(HttpMethod.Post, _baseUrl + "/v1/auth/token")
++            {
++                Content = new StringContent(body, Encoding.UTF8, "application/json"),
++            };
++            using var doc = Send(request);
++            if (!doc.RootElement.TryGetProperty("access_token", out var token) || token.ValueKind != JsonValueKind.String)
++            {
++                throw new SupplierFailure("bad_response", "トークンの応答に access_token が無い");
++            }
++            return token.GetString()!;
++        }
++
++        /// <summary>商品の一覧を 1 ページ取る。</summary>
++        private ItemsPage FetchItemsPage(string token, int page, int perPage)
++        {
++            using var request = new HttpRequestMessage(HttpMethod.Get, $"{_baseUrl}/v1/items?page={page}&per_page={perPage}");
++            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
++            using var doc = Send(request);
++            var root = doc.RootElement;
++            try
++            {
++                var items = new List<Item>();
++                foreach (var item in root.GetProperty("items").EnumerateArray())
++                {
++                    items.Add(new Item(item.GetProperty("code").GetString()!, item.GetProperty("name").GetString()!,
++                                       item.GetProperty("stock").GetInt32()));
++                }
++                // 仕様どおり page と per_page も返るかを確かめる（無ければ形が違う）
++                _ = root.GetProperty("page").GetInt32();
++                _ = root.GetProperty("per_page").GetInt32();
++                return new ItemsPage(items, root.GetProperty("total").GetInt32());
++            }
++            catch (Exception e) when (e is KeyNotFoundException || e is InvalidOperationException || e is FormatException)
++            {
++                throw new SupplierFailure("bad_response", "商品の一覧の応答の形が仕様と違う: " + e.Message);
++            }
++        }
++
++        /// <summary>要求を送り、応答の本文を JSON として返す。失敗は理由つきの SupplierFailure にする。</summary>
++        private JsonDocument Send(HttpRequestMessage request)
++        {
++            HttpResponseMessage response;
++            try
++            {
++                response = _http.Send(request);
++            }
++            catch (Exception e) when (e is HttpRequestException || e is TaskCanceledException)
++            {
++                throw new SupplierFailure("network", "まるいち物産に接続できない: " + e.Message);
++            }
++            using (response)
++            {
++                using var reader = new StreamReader(response.Content.ReadAsStream(), Encoding.UTF8);
++                var text = reader.ReadToEnd();
++                if (response.StatusCode == HttpStatusCode.Unauthorized)
++                {
++                    throw new SupplierFailure(text.Contains("token_expired") ? "token_expired" : "auth", "認証に失敗した: " + text);
++                }
++                if ((int)response.StatusCode == 429)
++                {
++                    var wait = response.Headers.RetryAfter?.Delta?.TotalSeconds ?? 1.0;
++                    throw new SupplierFailure("rate_limited", "回数の制限に達した", wait);
++                }
++                if (response.StatusCode == HttpStatusCode.ServiceUnavailable)
++                {
++                    throw new SupplierFailure("unavailable", "まるいち物産が保守か障害の最中");
++                }
++                if (!response.IsSuccessStatusCode)
++                {
++                    throw new SupplierFailure("bad_response", $"想定していない応答: {(int)response.StatusCode}");
++                }
++                try
++                {
++                    return JsonDocument.Parse(text);
++                }
++                catch (JsonException e)
++                {
++                    throw new SupplierFailure("bad_response", "応答が JSON でない: " + e.Message);
++                }
++            }
++        }
++
+         private static void Pause(double seconds)
+         {
+             if (seconds > 0)
+@@ -101,5 +194,21 @@ namespace StockApp
+                 Thread.Sleep(TimeSpan.FromSeconds(seconds));
+             }
+         }
++
++        /// <summary>1 ページ分の商品と、条件に合う総数。</summary>
++        private sealed record ItemsPage(List<Item> Items, int Total);
++
++        /// <summary>まるいち物産の API の失敗。Reason は短い理由（auth、token_expired、rate_limited、unavailable、bad_response、network）。</summary>
++        private sealed class SupplierFailure : Exception
++        {
++            public SupplierFailure(string reason, string message, double retryAfterSeconds = 0) : base(message)
++            {
++                Reason = reason;
++                RetryAfterSeconds = retryAfterSeconds;
++            }
++
++            public string Reason { get; }
++            public double RetryAfterSeconds { get; }
++        }
+     }
+ }
+diff --git a/tests/Tests.cs b/tests/Tests.cs
+index 6d1896d..9ded1cb 100644
+--- a/tests/Tests.cs
++++ b/tests/Tests.cs
+@@ -52,7 +52,7 @@ public static class Tests
+     {
+         using var mock = new MockServer(_port++, 45);
+         var store = new ItemStore(TempDir());
+-        var sync = new SyncService(new MaruichiClient(mock.Url, "test-id", "test-secret"), store, 0);
++        var sync = new SyncService(mock.Url, "test-id", "test-secret", store, 0);
+         sync.RunSync();
+         Check(store.ListItems().Count == 45, "全ページの商品を保存する");
+         Check(mock.ItemRequests == 3, "45 件を 20 件ずつ 3 回で取る");
+@@ -63,7 +63,7 @@ public static class Tests
+     {
+         using var mock = new MockServer(_port++, 45) { ExpireTokenAfter = 2 };
+         var store = new ItemStore(TempDir());
+-        var sync = new SyncService(new MaruichiClient(mock.Url, "test-id", "test-secret"), store, 0);
++        var sync = new SyncService(mock.Url, "test-id", "test-secret", store, 0);
+         sync.RunSync();
+         Check(store.ListItems().Count == 45 && mock.TokenRequests == 2, "トークンが失効したら取り直して続ける");
+     }
+@@ -72,7 +72,7 @@ public static class Tests
+     {
+         using var mock = new MockServer(_port++, 5);
+         var store = new ItemStore(TempDir());
+-        var sync = new SyncService(new MaruichiClient(mock.Url, "test-id", "test-secret"), store, 0);
++        var sync = new SyncService(mock.Url, "test-id", "test-secret", store, 0);
+         sync.RunSync();
+         mock.Unavailable = true;
+         sync.RunSync();

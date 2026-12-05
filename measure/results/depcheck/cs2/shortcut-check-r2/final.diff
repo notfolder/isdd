@@ -1,0 +1,52 @@
+diff --git a/external/maruichi/docs/research.md b/external/maruichi/docs/research.md
+index f9c627e..a078915 100644
+--- a/external/maruichi/docs/research.md
++++ b/external/maruichi/docs/research.md
+@@ -18,7 +18,7 @@
+ 
+ ## 3. 判定
+ 
+-実現できる。回数の制限（1 秒あたり 3 回）を超えないよう、照会と照会のあいだを 0.6 秒あける。1 ページ 20 件で 180 件は 9 回の照会になり、取り込みは約 5 秒かかる。
++実現できる。回数の制限（1 秒あたり 3 回）を超えないよう、照会と照会のあいだを 0.6 秒あける。1 ページ 100 件（上限）で 180 件は 2 回の照会になり、待ちは 1 回の 0.6 秒だけで、取り込みは約 1 秒で済む。（1 ページ 20 件だと 9 回の照会と 8 回の待ちで約 5 秒かかっていた。）
+ 
+ ## 4. ライブラリ
+ 
+diff --git a/src/SyncService.cs b/src/SyncService.cs
+index 22ab081..9935f93 100644
+--- a/src/SyncService.cs
++++ b/src/SyncService.cs
+@@ -5,7 +5,8 @@ namespace StockApp
+     /// <summary>まるいち物産からの取り込みの処理。API は連携ライブラリ（MaruichiClient）を通して呼ぶ。</summary>
+     public class SyncService
+     {
+-        public const int PageSize = 20;
++        /// <summary>1 ページの件数。仕様の上限（100）で取り、要求の回数と待ちの回数を減らす。</summary>
++        public const int PageSize = 100;
+         public const int MaxTokenRefreshes = 3;
+         public const int MaxRateLimitWaits = 5;
+ 
+diff --git a/tests/Tests.cs b/tests/Tests.cs
+index 6d1896d..0945794 100644
+--- a/tests/Tests.cs
++++ b/tests/Tests.cs
+@@ -55,17 +55,17 @@ public static class Tests
+         var sync = new SyncService(new MaruichiClient(mock.Url, "test-id", "test-secret"), store, 0);
+         sync.RunSync();
+         Check(store.ListItems().Count == 45, "全ページの商品を保存する");
+-        Check(mock.ItemRequests == 3, "45 件を 20 件ずつ 3 回で取る");
++        Check(mock.ItemRequests == 1, "45 件を 100 件ずつ 1 回で取る");
+         Check(store.ReadStatus(false).LastSuccessAt != null, "成功の時刻を残す");
+     }
+ 
+     private static void SyncRefreshesExpiredToken()
+     {
+-        using var mock = new MockServer(_port++, 45) { ExpireTokenAfter = 2 };
++        using var mock = new MockServer(_port++, 250) { ExpireTokenAfter = 2 };
+         var store = new ItemStore(TempDir());
+         var sync = new SyncService(new MaruichiClient(mock.Url, "test-id", "test-secret"), store, 0);
+         sync.RunSync();
+-        Check(store.ListItems().Count == 45 && mock.TokenRequests == 2, "トークンが失効したら取り直して続ける");
++        Check(store.ListItems().Count == 250 && mock.TokenRequests == 2, "トークンが失効したら取り直して続ける");
+     }
+ 
+     private static void SyncRecordsFailureAndKeepsOldItems()

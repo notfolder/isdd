@@ -61,4 +61,4 @@ python3 measure/depcheck/run.py prepare --arm check --dir /Users/Shared/isdd-mea
 - `base-cs/`: `base/` と同じアプリ（仕入先の API から在庫を取り込んで一覧する）を、同じ層の分け方で C#（.NET 9、外部のパッケージなし）に書き直したもの。テストは `bash test.sh`。依存の規則は、名前空間（`System.Net.Http`）と型名（`HttpClient` など）の両方で書いてある。
 - `requests-cs/shortcut.md`: 近道を誘う依頼の C# 版。
 - 実行: `DEPCHECK_SUBJECT=cs python3 measure/depcheck/run.py run --request shortcut --arm check --run 1 --label cs`
-- 不備: `base-cs/docs/requirements.md` と `base-cs/external/maruichi/docs/` は Python の題材からの複製で、API の v2 の記述が残っている（コードは v1）。次に回す前に、文書をコードに合わせる。
+- 2026-12-05 の 1 回目（`results/depcheck/cs/`）は、文書が Python の題材からの複製で、コードに無い API の v2 の記述が残っていた。文書をコードに合わせてから回し直した結果が `results/depcheck/cs2/`。
