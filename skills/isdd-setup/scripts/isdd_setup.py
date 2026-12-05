@@ -57,6 +57,8 @@ CHECKER_FILES = (
     "unittest_junit.py",
     "implementation_completeness_checker.py",
 )
+# 外部連携があるときだけ複製する。mock モードの E2E を認証情報の無い複製で回す
+ISOLATED_RUNNER = "e2e_isolated.py"
 # E2E の結果（JUnit XML）の置き場所。git 管理外にする
 RESULTS_IGNORE_LINE = "{e2e_dir}/results/"
 GRANULARITIES = ("function", "class")
@@ -226,6 +228,13 @@ def main() -> int:
             report.append(f"複製: {dest / name}")
         else:
             report.append(f"省略: {name} は配布元に無い")
+    runner = dest / ISOLATED_RUNNER
+    if args.external and (scripts_src / ISOLATED_RUNNER).exists():
+        shutil.copyfile(scripts_src / ISOLATED_RUNNER, runner)
+        report.append(f"複製: {runner}（外部連携があるので、mock モードの E2E を認証情報の無い複製で回す）")
+    elif not args.external and runner.exists():
+        runner.unlink()
+        report.append(f"削除: {runner}（外部連携が無い）")
     for name in OBSOLETE_FILES:
         old = dest / name
         if old.exists():
@@ -376,6 +385,9 @@ def main() -> int:
     print("     フックを設定できる場合だけ設定する（isdd-setup の SKILL.md の手順 5）。フック機能が無ければ設定せず、その旨を報告する")
     print("  3. `python3 scripts/isdd/implementation_completeness_checker.py .` の冒頭に出る実行形態・認証・外部連携が")
     print("     詳細設計書と合っているか確かめる。違えば --runtime / --auth / --external を付けて再実行する")
+    if args.external:
+        print("  4. mock モードの E2E は、詳細設計書 8-4 の実行コマンドを `python3 scripts/isdd/e2e_isolated.py [--carry <依存パッケージのフォルダ>] [--env <名前>=<値>] -- <実行コマンド>`")
+        print("     の形で回す（.env などの認証情報が無い複製で実行し、mock モードが実物の外部システムを呼んでいないことを確かめる）")
     return 0
 
 

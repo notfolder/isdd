@@ -410,7 +410,11 @@ class TraceMapChecker:
         self.design_ids = set(design_ids)
         self.rows = [(ds_id, qualified) for ds_id, qualified, _ in rows]
         self.errors.extend(format_errors)
-        code = collect_code(self.root, self.source_dirs, self.test_dirs, self.excludes)
+        try:
+            code = collect_code(self.root, self.source_dirs, self.test_dirs, self.excludes)
+        except source_scanner.TreeSitterError as e:
+            print(f"✗ [tree-sitter] {e}")
+            sys.exit(1)
 
         mapped_ids: Set[str] = set()
         mapped_names: Set[str] = set()
@@ -636,6 +640,12 @@ def main() -> None:
         elif not a.startswith('--'):
             args.append(a)
         i += 1
+    try:
+        # tree_sitter.json に登録した言語は、定義まで読む言語に入れる
+        SYMBOL_LANGS.update(source_scanner.tree_sitter_config()[1])
+    except source_scanner.TreeSitterError as e:
+        print(f"✗ [tree-sitter] {e}")
+        sys.exit(1)
     if len(args) < 3:
         print(USAGE)
         sys.exit(2)

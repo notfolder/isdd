@@ -13,6 +13,10 @@ Source Scanner
                           （C#、Java、Kotlin、Swift、TypeScript / JavaScript、Go、Rust、PHP、C / C++、Dart、Scala）
   Ruby                  … 行の正規表現と字下げ
   それ以外              … 読まない（scan は None を返す。呼ぶ側が、名前がファイルにあるかだけを見る）
+  tree-sitter           … 上のどれでも読めない言語で、プロジェクトが scripts/isdd/tree_sitter.json に登録した拡張子だけ。
+                          言語のパッケージに入っている、定義を拾う問い合わせ（tags.scm）で型と関数の名前を取る。
+                          登録したのに tree-sitter・言語のパッケージ・版・問い合わせが揃わなければ TreeSitterError で止める
+                          （読めないまま通すと、未登録のコードを見逃すため）。これだけは標準ライブラリの外を使う。
 
 返すもの（scan）:
   Scan.defs       … 定義の一覧。Def(kind, name, owner, public)
@@ -29,6 +33,7 @@ Source Scanner
 """
 
 import ast
+import json
 import re
 from pathlib import Path
 from typing import Dict, List, NamedTuple, Optional, Tuple
@@ -451,10 +456,132 @@ TRANSPARENT_KW = {'extension', 'impl'}
 # 定義を取り出す
 # ---------------------------------------------------------------------------
 
+TREE_SITTER_CONFIG = Path('scripts') / 'isdd' / 'tree_sitter.json'
+_TS_TYPE_KINDS = ('definition.class', 'definition.module', 'definition.interface', 'definition.type', 'definition.struct',
+                  'definition.enum', 'definition.trait', 'definition.object')
+_TS_FUNC_KINDS = ('definition.function', 'definition.method', 'definition.macro')
+
+
+class TreeSitterError(Exception):
+    """tree_sitter.json に登録した言語を読めない（設定の誤り、パッケージが無い、版が違う、問い合わせが無い）"""
+
+
+class TreeSitterLang(NamedTuple):
+    ext: str
+    package: str         # 配布パッケージの名前（例: tree-sitter-lua）
+    version: str         # 固定した版
+    module: str          # import する名前（例: tree_sitter_lua）
+    function: str        # 文法を返す関数の名前（多くは language）
+
+
+_ts_config_cache: Dict[str, Tuple[str, Dict[str, TreeSitterLang]]] = {}
+_ts_query_cache: Dict[str, tuple] = {}
+
+
+def tree_sitter_config(root: Optional[Path] = None) -> Tuple[str, Dict[str, TreeSitterLang]]:
+    """scripts/isdd/tree_sitter.json を読み、(tree-sitter 本体の版, 拡張子 → 言語の設定) を返す。ファイルが無ければ空"""
+    path = (root or Path.cwd()) / TREE_SITTER_CONFIG
+    key = str(path)
+    if key in _ts_config_cache:
+        return _ts_config_cache[key]
+    result: Tuple[str, Dict[str, TreeSitterLang]] = ('', {})
+    if path.is_file():
+        try:
+            data = json.loads(path.read_text(encoding='utf-8'))
+        except (ValueError, OSError) as e:
+            raise TreeSitterError(f"{TREE_SITTER_CONFIG} を読めない: {e}")
+        core = str(data.get('tree_sitter', '')) if isinstance(data, dict) else ''
+        langs: Dict[str, TreeSitterLang] = {}
+        entries = data.get('languages', {}) if isinstance(data, dict) else {}
+        if not core or not isinstance(entries, dict):
+            raise TreeSitterError(f"{TREE_SITTER_CONFIG} に tree_sitter（本体の版）と languages が要る")
+        for ext, item in entries.items():
+            ext = ext.lower()
+            if ext in LANG_BY_EXT:
+                raise TreeSitterError(f"{TREE_SITTER_CONFIG}: {ext} は同梱の処理で読む言語なので登録できない（1 つの言語を読む方法は 1 つ）")
+            if not isinstance(item, dict) or not all(item.get(k) for k in ('package', 'version', 'module')):
+                raise TreeSitterError(f"{TREE_SITTER_CONFIG}: {ext} に package・version・module が要る")
+            langs[ext] = TreeSitterLang(ext, str(item['package']), str(item['version']), str(item['module']),
+                                        str(item.get('function') or 'language'))
+        result = (core, langs)
+    _ts_config_cache[key] = result
+    return result
+
+
+def _ts_installed_version(package: str) -> str:
+    try:
+        from importlib import metadata
+        return metadata.version(package)
+    except Exception:
+        return ''
+
+
+def _ts_query(core: str, lang: TreeSitterLang) -> tuple:
+    """(Parser, Query, QueryCursor のクラス) を返す。揃わなければ TreeSitterError"""
+    if lang.ext in _ts_query_cache:
+        return _ts_query_cache[lang.ext]
+    how = f"`python3 -m pip install tree-sitter=={core} {lang.package}=={lang.version}` で入れる（{TREE_SITTER_CONFIG} の版）"
+    try:
+        import importlib
+        from tree_sitter import Language, Parser, Query, QueryCursor
+        module = importlib.import_module(lang.module)
+    except ImportError as e:
+        raise TreeSitterError(f"{lang.ext} を読む tree-sitter が無い（{e}）。{how}")
+    for package, want in (('tree-sitter', core), (lang.package, lang.version)):
+        got = _ts_installed_version(package)
+        if got != want:
+            raise TreeSitterError(f"{package} の版が違う（固定した版 {want}、入っている版 {got or '不明'}）。{how}")
+    source = getattr(module, 'TAGS_QUERY', None)
+    if not source:
+        tags = Path(module.__file__).parent / 'queries' / 'tags.scm'
+        source = tags.read_text(encoding='utf-8') if tags.is_file() else ''
+    if not source:
+        raise TreeSitterError(f"{lang.package} に定義を拾う問い合わせ（tags.scm）が入っていないので、{lang.ext} は tree-sitter で読めない。{TREE_SITTER_CONFIG} から外す")
+    try:
+        language = Language(getattr(module, lang.function)())
+        loaded = (Parser(language), Query(language, source), QueryCursor)
+    except Exception as e:
+        raise TreeSitterError(f"{lang.package} の文法か問い合わせを読み込めない: {e}")
+    _ts_query_cache[lang.ext] = loaded
+    return loaded
+
+
+def _scan_tree_sitter(content: str, core: str, lang: TreeSitterLang) -> Scan:
+    parser, query, cursor_class = _ts_query(core, lang)
+    tree = parser.parse(content.encode('utf-8'))
+    found = []   # (開始, 終了, 型か, 名前)
+    for _, captures in cursor_class(query).matches(tree.root_node):
+        kind = next((k for k in captures if k.startswith('definition.')), None)
+        if kind is None or 'name' not in captures or kind not in _TS_TYPE_KINDS + _TS_FUNC_KINDS:
+            continue
+        node = captures[kind][0]
+        name = captures['name'][0].text.decode('utf-8', errors='replace')
+        found.append((node.start_byte, node.end_byte, kind in _TS_TYPE_KINDS, name))
+    defs: List[Def] = []
+    seen = set()
+    types = [f for f in found if f[2]]
+    for start, end, is_type, name in sorted(set(found)):
+        if is_type:
+            item = Def('class', name, '', _public_name(name))
+        else:
+            # いちばん内側で囲んでいる型を持ち主にする
+            owners = [t for t in types if t[0] <= start and end <= t[1]]
+            owner = min(owners, key=lambda t: t[1] - t[0])[3] if owners else ''
+            short = name.rsplit('.', 1)[-1].rsplit(':', 1)[-1]
+            item = Def('method' if owner else 'function', short, owner, _public_name(short))
+        if item not in seen:
+            seen.add(item)
+            defs.append(item)
+    return Scan(defs, '', content)
+
+
 def scan(content: str, ext: str) -> Optional[Scan]:
-    """ファイルの中身から定義を取り出す。読めない言語なら None。"""
+    """ファイルの中身から定義を取り出す。読めない言語なら None。tree_sitter.json に登録した言語が読めなければ TreeSitterError"""
     lang = lang_of(ext)
     if lang is None:
+        core, langs = tree_sitter_config()
+        if ext.lower() in langs:
+            return _scan_tree_sitter(content, core, langs[ext.lower()])
         return None
     if lang == 'python':
         return Scan(_scan_python(content), '', content)

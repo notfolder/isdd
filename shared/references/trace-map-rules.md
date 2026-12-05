@@ -76,10 +76,12 @@ python3 scripts/isdd/trace_map_checker.py docs/detail_design.md docs/trace_map.m
 | C#、Java、Kotlin、Swift、TypeScript / JavaScript、Go、Rust、PHP、C / C++、Dart、Scala | ファイル、クラス、関数、メソッド | コメントと文字列を除き、波かっこの入れ子を数えて抽出する。マクロや条件付きコンパイル、Scala 3 の波かっこを書かない書き方は読み違えることがある |
 | Ruby | ファイル、クラス、関数、メソッド | 行の正規表現と字下げで抽出する |
 | Vue、Svelte、シェル、Lua、Elixir など | ファイルと、名前がファイルの中にあるか | `::名前` の行は、名前がファイルの中に単語としてあれば「確認対象外」として数え、無ければエラー。未登録のクラス・関数の警告は出ない |
-| 上記以外の拡張子 | 何も確認しない | 対応表の行は「ファイルが見つかりません」のエラーになる。必要なら `trace_map_checker.py` の `FILE_ONLY_LANGS` に拡張子を足す |
+| `scripts/isdd/tree_sitter.json` に登録した拡張子 | ファイル、クラス、関数、メソッド | tree-sitter と、言語のパッケージに入っている定義の問い合わせ（`tags.scm`）で抽出する。登録できるのは、上の 3 行に無い言語だけ。依存チェックは読まない（警告） |
+| 上記以外の拡張子 | 何も確認しない | 対応表の行は「ファイルが見つかりません」のエラーになる |
 
 - 非公開の関数（`private` の修飾子、アンダースコア始まり、Rust の `pub` なし、C# の修飾子なし、C の `static`）は、未登録の警告を出さない。対応表に書いてあれば存在を確かめる。
 - 1 つの言語を読む方法は 1 つ（`source_scanner.py`）。対応表チェックと依存チェックが同じ読み方を使う。
+- tree-sitter は、設計の判断でユーザーが承認した言語にだけ使う（既存コードの逆引きでは、対応表を作る前に同じ案を聞く）。`scripts/isdd/tree_sitter.json` に `{"tree_sitter": "本体の版", "languages": {".lua": {"package": "tree-sitter-lua", "version": "版", "module": "tree_sitter_lua", "url": "配布元"}}}` の形で版を固定する。固定した版で入っていなければ、チェッカーが入れ方を出してエラーで止まる。
 - pre-commit はエラーだけで止める。スキルを使わずにコードを変えた人が関数を足しても止まらない。その抜けは `isdd-build` の実装後レビューで対応表と設計書に取り込む。
 
 ## 受け入れ判定（acceptance_checker.py）

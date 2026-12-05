@@ -42,6 +42,7 @@ isdd は特定のエージェントに依存しない。`AGENTS.md`・`CLAUDE.md
 | `scripts/isdd/dependencies.json` | 依存の規則（設計書第 7 章の書き写し）。スクリプトは規則が空の雛形を無いときだけ作り、このスキルが第 7 章の内容を書き写す。再実行でも上書きしない |
 | `scripts/isdd/pre-commit` と `.git/hooks/pre-commit` | 対応表のエラー、依存の規則の違反、`docs/active_change` の無い依存の規則の書き換えでコミットを止め、止めた検査の名前を出す。未登録（警告）は表示だけ |
 | `scripts/isdd/commit-msg` と `.git/hooks/commit-msg` | 作業の決まり（`isdd-ext-*` の workflow）を使うときだけ作る。コミットメッセージに issue の番号（設定値 `commit.ref` の形）が無いコミットを拒否する。マージと取り消しのコミットは通す |
+| `scripts/isdd/e2e_isolated.py` | 外部連携があるときだけ複製する。git に入るファイルだけを一時フォルダへ複製し、`.env` の無い状態で `mock` モードの E2E を実行して、実物の外部システムを呼ぶテストを失敗させる |
 | `scripts/isdd/completeness.json` | 実装完了チェックの設定。実行形態・認証の有無・外部連携の有無を記録し、docker compose や「初期ユーザー」を要求するかを決める |
 | エージェントのフック設定 | 応答終了時に `bash scripts/isdd/check.sh` を実行し、エラーの結果をエージェント自身に渡す。作れる環境でだけ作る |
 

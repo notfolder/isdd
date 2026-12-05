@@ -98,6 +98,8 @@
 | `RQ-NF`・`RQ-DT`・`RQ-OP` も要件ごとの表に出す。テストの経路があれば E2E の結果、設計書 8-5 にあれば「確認済み（手動）」「未確認（手動）」、どちらも無ければ「検証方法なし」。未確認と検証方法なしは `--strict` でも失敗にしない（design-chapters.md 8-5） | acceptance_checker | `test_data_and_operation_requirements_are_listed` |
 | `docs/active_change` があれば変更要件定義書・変更設計書の [追加] の行を重ね、[削除] の行にだけ現れる要件・RQ-TS・DS-TS は判定の対象から外す（[削除] と [追加] の両方に現れる ID は差し替えなので残す） | acceptance_checker | `test_active_change_overlay`、`test_active_change_deletion_drops_requirements` |
 | pytest が無い Python では `unittest_junit.py` が JUnit XML を出す。テストディレクトリが無ければ判定を省く | unittest_junit、acceptance_checker | `test_unittest_junit_runner_output_is_readable`、`test_missing_test_dir_skips_judgement` |
+| 外部連携があるとき、`mock` モードの E2E は `e2e_isolated.py` で回す。git に入るファイルと無視されていない未コミットのファイルだけを複製し、名前を挙げたフォルダと環境変数だけを渡し、結果を `e2e/results/` へ戻し、コマンドの終了コードを返す。`isdd-setup` は外部連携があるときだけ複製する（design-chapters.md 8-4） | e2e_isolated、isdd_setup | `test_copies_only_unignored_files_and_returns_results`、`test_passes_only_named_environment_variables`、`test_carried_directory_is_visible`、`test_returns_command_exit_code`、`test_not_a_git_repository_is_an_error`、`test_isolated_runner_only_with_external` |
+| `scripts/isdd/tree_sitter.json` に登録した拡張子は、tree-sitter と言語のパッケージの `tags.scm` で定義まで読む。登録が無ければ読まない。パッケージが無い、版が固定した版と違う、`tags.scm` が無いときは入れ方を出して止まる。同梱の処理で読む言語は登録できない（trace-map-rules.md「言語ごとの確認の深さ」） | source_scanner、trace_map_checker | `test_without_config_language_is_not_read`、`test_registered_language_is_scanned`、`test_missing_package_stops`、`test_version_mismatch_stops`、`test_package_without_tags_query_stops`、`test_bundled_language_cannot_be_registered`（`test_tree_sitter.py`。代役のパッケージで回す） |
 | `--strict` のとき、出力の末尾に最終報告に貼る部分を出す。未マッピング一覧は 6 列の表で、該当が無くても「該当なし」の行と作りすぎの件数を出す。状態は、対応表に無い実装要素が「対応表未登録」、対応表の DS-ID が設計書に無ければ「設計未定義」、設計書第 11 章の RQ-ID が要件定義書に無ければ「要件未定義」。要件ごとの判定は合格以外の行だけ、無ければ「N 件すべて合格」（build-review.md の手順 6、isdd-build と isdd-spec の SKILL.md の「報告と引き渡し」のひな形） | acceptance_checker | `test_no_unmapped_prints_table_with_none_row`、`test_unregistered_function_is_listed`、`test_undefined_design_and_requirement_are_listed`、`test_only_rows_other_than_passed_are_listed` |
 | `check.sh` は受け入れ判定を `--junit "<E2E>/results/*.xml"` で呼び、`.gitignore` に `<E2E>/results/` を 1 回だけ足す。既定では止めず `--strict` で失敗 | isdd_setup | `test_check_sh_runs_acceptance_checker_and_ignores_results`、`test_check_sh_acceptance_is_warning_unless_strict` |
 
@@ -168,6 +170,19 @@
 | `environment` の追加スキルの「## モデルの等級」の表（エージェント / 上位 / 標準 / 軽量）を、等級の読み替えの表として出す。列が足りなければエラー | isdd_settings | `test_model_tier_table_from_environment_extension` |
 | 「## モデルの等級」は `environment` にだけ置き、列は エージェント / 上位 / 標準 / 軽量 | isdd_ext_check | `test_model_tier_table_only_in_environment_with_tier_columns` |
 | 作業の決まりがあるときだけ `commit-msg` フックを作る。番号の書き方は `--commit-ref` か設定値 `commit.ref`。番号の無いメッセージを拒否し、マージは通す | isdd_setup | `test_no_workflow_no_commit_msg_hook`、`test_commit_msg_hook_rejects_message_without_issue`、`test_commit_ref_from_workflow_settings` |
+
+## 実物の tree-sitter での確かめ
+
+単体テストは代役のパッケージで回すので、tree-sitter の本体か言語のパッケージの呼び出し方が変わっても落ちない。`source_scanner.py` の tree-sitter の処理を変えたときと、固定する版を上げるときは、次を手で回す（uv が要る。Lua の関数 `add` が対応表の行と合い、`extra` が未登録の警告に出れば合っている）。
+
+```bash
+d=$(mktemp -d) && cd "$d" && mkdir -p src docs scripts/isdd
+printf 'local M = {}\nfunction M.add(a, b)\n  return a + b\nend\nfunction extra() end\nreturn M\n' > src/calc.lua
+printf '## 5. クラス設計\n\n| DS-ID | 名前 |\n|---|---|\n| `DS-FN-ADD` | add |\n' > docs/detail_design.md
+printf '| DS-ID | 修飾名 | 備考 |\n|---|---|---|\n| `DS-FN-ADD` | `src/calc.lua::add` | 関数 |\n' > docs/trace_map.md
+echo '{"tree_sitter":"0.27.0","languages":{".lua":{"package":"tree-sitter-lua","version":"0.5.0","module":"tree_sitter_lua"}}}' > scripts/isdd/tree_sitter.json
+uv run -q --python 3.12 --with tree-sitter==0.27.0 --with tree-sitter-lua==0.5.0 python <リポジトリ>/shared/scripts/trace_map_checker.py docs/detail_design.md docs/trace_map.md src
+```
 
 ## 利用マニュアル（docs/manual.md、README「マニュアルの更新」）
 

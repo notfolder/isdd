@@ -72,6 +72,7 @@
         "dependency_checker.py",
         "acceptance_checker.py",
         "unittest_junit.py",
+        "e2e_isolated.py",
         "implementation_completeness_checker.py",
         "isdd_ext_list.py",
         "isdd_settings.py"

@@ -293,6 +293,19 @@ metadata:
         self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
         self.assertIn("受け入れ判定に失敗", proc.stdout)
 
+    # 外部連携があるときだけ、認証情報の無い複製で E2E を回すスクリプトを置く。外部連携が無くなれば消す
+    def test_isolated_runner_only_with_external(self):
+        runner = self.tmp / "scripts" / "isdd" / "e2e_isolated.py"
+        code, out = self.setup()
+        self.assertEqual(code, 0, out)
+        self.assertFalse(runner.exists())
+        code, out = self.setup("--external")
+        self.assertEqual(code, 0, out)
+        self.assertTrue(runner.exists())
+        self.assertIn("e2e_isolated.py", out.split("次にすること:")[1])
+        code, out = self.setup()
+        self.assertFalse(runner.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

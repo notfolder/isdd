@@ -39,6 +39,7 @@ inputs:
     - path: .agents/skills/isdd-setup/scripts/trace_map_checker.py
     - path: .agents/skills/isdd-setup/scripts/acceptance_checker.py
     - path: .agents/skills/isdd-setup/scripts/unittest_junit.py
+    - path: .agents/skills/isdd-setup/scripts/e2e_isolated.py
     - path: .agents/skills/isdd-setup/scripts/dependency_checker.py
 
 expected:
