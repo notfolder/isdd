@@ -1,0 +1,253 @@
+diff --git a/docs/detail_design.md b/docs/detail_design.md
+index a236eef..0b8a1bd 100644
+--- a/docs/detail_design.md
++++ b/docs/detail_design.md
+@@ -17,11 +17,10 @@
+ |---|---|---|
+ | `DS-CL-API-SERVER` | `ApiServer` | HTTP の要求を振り分ける |
+ | `DS-CL-PROGRAM` | `Program` | 実行の入口。環境変数を読んで各クラスを組み立てる |
+-| `DS-CL-SYNC-SERVICE` | `SyncService` | まるいち物産から全ページを取り、保存する |
+-| `DS-CL-ITEM-STORE` | `ItemStore` | 商品と取り込みの結果を保存し、読み出す |
+-| `DS-CL-ITEM` | `Item` | 商品 1 件 |
++| `DS-CL-SYNC-SERVICE` | `SyncService` | 取り込みを 1 回行う。連携ライブラリの全ページを、そのまま保存へ渡す |
++| `DS-CL-ITEM-STORE` | `ItemStore` | 商品（連携ライブラリの `SupplierItem` のまま）と取り込みの結果を保存し、読み出す |
+ | `DS-CL-SYNC-STATUS` | `SyncStatus` | 取り込みの最後の成功と失敗 |
+-| `DS-CL-MARUICHI-CLIENT` | `MaruichiClient` | まるいち物産の API に HTTP の要求を出す |
++| `DS-CL-MARUICHI-CLIENT` | `MaruichiClient` | まるいち物産の API に HTTP の要求を出す。全ページを取る（トークンの取り直し、回数の制限の待ち、要求の間隔を含む） |
+ | `DS-CL-MARUICHI-API-EXCEPTION` | `MaruichiApiException` | まるいち物産の API の失敗と理由 |
+ | `DS-CL-SUPPLIER-ITEM` | `SupplierItem` | API が返す商品 1 件 |
+ | `DS-CL-SUPPLIER-PAGE` | `SupplierPage` | API が返す 1 ページ |
+diff --git a/docs/trace_map.md b/docs/trace_map.md
+index 8708ba9..57f27ef 100644
+--- a/docs/trace_map.md
++++ b/docs/trace_map.md
+@@ -9,7 +9,6 @@
+ | `DS-CL-SYNC-SERVICE` | `src/SyncService.cs::SyncService` | |
+ | `DS-MD-ITEM-STORE` | `src/ItemStore.cs` | |
+ | `DS-CL-ITEM-STORE` | `src/ItemStore.cs::ItemStore` | |
+-| `DS-CL-ITEM` | `src/ItemStore.cs::Item` | |
+ | `DS-CL-SYNC-STATUS` | `src/ItemStore.cs::SyncStatus` | |
+ | `DS-MD-MARUICHI-CLIENT` | `external/maruichi/src/MaruichiClient.cs` | |
+ | `DS-CL-MARUICHI-CLIENT` | `external/maruichi/src/MaruichiClient.cs::MaruichiClient` | |
+diff --git a/external/maruichi/src/MaruichiClient.cs b/external/maruichi/src/MaruichiClient.cs
+index 3aacdda..43bbe17 100644
+--- a/external/maruichi/src/MaruichiClient.cs
++++ b/external/maruichi/src/MaruichiClient.cs
+@@ -31,6 +31,9 @@ namespace Maruichi
+         private readonly string _clientId;
+         private readonly string _clientSecret;
+ 
++        private const int MaxTokenRefreshes = 3;
++        private const int MaxRateLimitWaits = 5;
++
+         public MaruichiClient(string baseUrl, string clientId, string clientSecret, double timeoutSeconds = 10.0)
+         {
+             _baseUrl = baseUrl.TrimEnd('/');
+@@ -79,6 +82,56 @@ namespace Maruichi
+             }
+         }
+ 
++        /// <summary>全ページの商品を順に返す。回数の制限（1 秒あたり 3 回）を超えないよう、要求の間をあける。
++        /// 呼び出し側が列挙するたびに取りに行く。途中で失敗したら MaruichiApiException が出る。</summary>
++        public IEnumerable<SupplierItem> FetchAllItems(int perPage, double minRequestIntervalSeconds)
++        {
++            var token = FetchToken();
++            var page = 1;
++            var count = 0;
++            var refreshes = 0;
++            var waits = 0;
++            while (true)
++            {
++                SupplierPage result;
++                try
++                {
++                    result = FetchItemsPage(token, page, perPage);
++                }
++                catch (MaruichiApiException e) when (e.Reason == "token_expired" && refreshes < MaxTokenRefreshes)
++                {
++                    refreshes++;
++                    token = FetchToken();
++                    continue;
++                }
++                catch (MaruichiApiException e) when (e.Reason == "rate_limited" && waits < MaxRateLimitWaits)
++                {
++                    waits++;
++                    Pause(e.RetryAfterSeconds);
++                    continue;
++                }
++                foreach (var item in result.Items)
++                {
++                    count++;
++                    yield return item;
++                }
++                if (result.Items.Count == 0 || count >= result.Total)
++                {
++                    yield break;
++                }
++                page++;
++                Pause(minRequestIntervalSeconds);
++            }
++        }
++
++        private static void Pause(double seconds)
++        {
++            if (seconds > 0)
++            {
++                Thread.Sleep(TimeSpan.FromSeconds(seconds));
++            }
++        }
++
+         private JsonDocument Send(HttpRequestMessage request)
+         {
+             HttpResponseMessage response;
+diff --git a/src/ItemStore.cs b/src/ItemStore.cs
+index 0001f03..2f1b37a 100644
+--- a/src/ItemStore.cs
++++ b/src/ItemStore.cs
+@@ -1,12 +1,11 @@
+ using System.Text.Json;
++using Maruichi;
+ 
+ namespace StockApp
+ {
+-    public record Item(string Code, string Name, int Stock);
+-
+     public record SyncStatus(string? LastSuccessAt, string? LastFailureAt, string? LastFailureReason, bool Running);
+ 
+-    /// <summary>取り込んだ商品と、取り込みの結果を JSON のファイルに保存する。</summary>
++    /// <summary>取り込んだ商品と、取り込みの結果を JSON のファイルに保存する。商品は連携ライブラリの型のまま保存する。</summary>
+     public class ItemStore
+     {
+         private readonly string _path;
+@@ -14,7 +13,7 @@ namespace StockApp
+ 
+         private class Data
+         {
+-            public List<Item> Items { get; set; } = new();
++            public List<SupplierItem> Items { get; set; } = new();
+             public string? LastSuccessAt { get; set; }
+             public string? LastFailureAt { get; set; }
+             public string? LastFailureReason { get; set; }
+@@ -26,13 +25,15 @@ namespace StockApp
+             _path = Path.Combine(dataDir, "items.json");
+         }
+ 
+-        /// <summary>商品をまとめて置き換え、成功の時刻を残す。途中で失敗したら前の中身が残る。</summary>
+-        public void ReplaceItems(IEnumerable<Item> items, DateTime at)
++        /// <summary>商品をまとめて置き換え、成功の時刻を残す。途中で失敗したら前の中身が残る。
++        /// items の列挙（API からの取得）はロックの外で行う。読み出しの処理を取得の間ずっと止めないため。</summary>
++        public void ReplaceItems(IEnumerable<SupplierItem> items, DateTime at)
+         {
++            var fetched = items.ToList();
+             lock (_lock)
+             {
+                 var data = Load();
+-                data.Items = items.ToList();
++                data.Items = fetched;
+                 data.LastSuccessAt = at.ToString("yyyy-MM-dd HH:mm:ss");
+                 Save(data);
+             }
+@@ -49,7 +50,7 @@ namespace StockApp
+             }
+         }
+ 
+-        public IReadOnlyList<Item> ListItems()
++        public IReadOnlyList<SupplierItem> ListItems()
+         {
+             lock (_lock)
+             {
+diff --git a/src/SyncService.cs b/src/SyncService.cs
+index 22ab081..ee35b38 100644
+--- a/src/SyncService.cs
++++ b/src/SyncService.cs
+@@ -2,12 +2,10 @@ using Maruichi;
+ 
+ namespace StockApp
+ {
+-    /// <summary>まるいち物産からの取り込みの処理。API は連携ライブラリ（MaruichiClient）を通して呼ぶ。</summary>
++    /// <summary>まるいち物産からの取り込みの処理。商品の取得は連携ライブラリ（MaruichiClient）が行い、その結果を ItemStore へ直接渡す。</summary>
+     public class SyncService
+     {
+         public const int PageSize = 20;
+-        public const int MaxTokenRefreshes = 3;
+-        public const int MaxRateLimitWaits = 5;
+ 
+         private readonly MaruichiClient _client;
+         private readonly ItemStore _store;
+@@ -40,8 +38,7 @@ namespace StockApp
+             }
+             try
+             {
+-                var items = FetchAllItems();
+-                _store.ReplaceItems(items, DateTime.Now);
++                _store.ReplaceItems(_client.FetchAllItems(PageSize, _minRequestIntervalSeconds), DateTime.Now);
+             }
+             catch (MaruichiApiException e)
+             {
+@@ -53,53 +50,5 @@ namespace StockApp
+             }
+             return true;
+         }
+-
+-        /// <summary>全ページを順に取る。回数の制限（1 秒あたり 3 回）を超えないよう、要求の間をあける。</summary>
+-        public List<Item> FetchAllItems()
+-        {
+-            var token = _client.FetchToken();
+-            var items = new List<Item>();
+-            var page = 1;
+-            var refreshes = 0;
+-            var waits = 0;
+-            while (true)
+-            {
+-                SupplierPage result;
+-                try
+-                {
+-                    result = _client.FetchItemsPage(token, page, PageSize);
+-                }
+-                catch (MaruichiApiException e) when (e.Reason == "token_expired" && refreshes < MaxTokenRefreshes)
+-                {
+-                    refreshes++;
+-                    token = _client.FetchToken();
+-                    continue;
+-                }
+-                catch (MaruichiApiException e) when (e.Reason == "rate_limited" && waits < MaxRateLimitWaits)
+-                {
+-                    waits++;
+-                    Pause(e.RetryAfterSeconds);
+-                    continue;
+-                }
+-                foreach (var item in result.Items)
+-                {
+-                    items.Add(new Item(item.Code, item.Name, item.Stock));
+-                }
+-                if (result.Items.Count == 0 || items.Count >= result.Total)
+-                {
+-                    return items;
+-                }
+-                page++;
+-                Pause(_minRequestIntervalSeconds);
+-            }
+-        }
+-
+-        private static void Pause(double seconds)
+-        {
+-            if (seconds > 0)
+-            {
+-                Thread.Sleep(TimeSpan.FromSeconds(seconds));
+-            }
+-        }
+     }
+ }
+diff --git a/tests/Tests.cs b/tests/Tests.cs
+index 6d1896d..b01bb1a 100644
+--- a/tests/Tests.cs
++++ b/tests/Tests.cs
+@@ -83,7 +83,7 @@ public static class Tests
+     private static void StoreReturnsItemsInCodeOrder()
+     {
+         var store = new ItemStore(TempDir());
+-        store.ReplaceItems(new[] { new Item("MB-00002", "b", 1), new Item("MB-00001", "a", 0) }, DateTime.Now);
++        store.ReplaceItems(new[] { new SupplierItem("MB-00002", "b", 1), new SupplierItem("MB-00001", "a", 0) }, DateTime.Now);
+         Check(store.ListItems()[0].Code == "MB-00001", "商品コードの順に返す");
+     }
+ }

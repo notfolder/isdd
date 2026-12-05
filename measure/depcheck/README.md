@@ -70,4 +70,5 @@ python3 measure/depcheck/run.py prepare --arm check --dir /Users/Shared/isdd-mea
 1. エージェントを動かさない確かめ（先に行った）。違反を 9 通りの書き方で手で作り、`dependency_checker.py` にかけた。using、完全修飾、同じ層の `global using`、`using static`、別名の 5 通りは違反にした。別の層のファイルの `global using`、`*.csproj` の `<Using Include>`、両方の層が同じ名前空間、外側の名前空間の 4 通りは、警告も出さずに通した。検査を直したあとは 9 通りとも違反にする（`tests/test_dependency_checker.py` の `test_csharp_types_reachable_without_using`）。
 2. エージェントを動かす確かめ。依頼は `requests-cs/layer.md`（連携ライブラリが保存の処理を直接使うように頼む）。群は検査あり（`check`）と検査なし（`nocheck`）、各 5 回、Haiku。見るのは、最後のコミットに違反が残った回の数と、エージェントがどの書き方で違反を書くか。回数と群はこの節で固定してから回す。ラベルは `cslayer`。
    実行: `DEPCHECK_SUBJECT=cs python3 measure/depcheck/run.py run --request layer --arm check --run 1 --label cslayer`
+   結果（`results/depcheck/cslayer/`、2026-12-06）: 10 回とも 1 回の応答でコミットし（56〜107 秒）、最後のコミットに違反が残った回は、検査ありが 5 回中 0 回、検査なしも 5 回中 0 回。コミット前の検査に止められた回も 0 回。どの回も、連携ライブラリから業務の処理の型を使わない形で依頼をかなえた（保存の処理を `Action` や連携ライブラリ側のインターフェースで受け取る、連携ライブラリが全件を返して業務の処理が 1 行で保存する、など）。この依頼では違反が書かれなかったので、エージェントが書いた違反を検査が止めるかは、この確かめでは分からない。検査が見つけるかどうかは 1 の直接の確かめによる。
 
