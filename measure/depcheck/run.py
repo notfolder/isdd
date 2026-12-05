@@ -5,7 +5,7 @@ isdd で作ったプロジェクト（base/。スキルと指示ファイルは�
 依存の規則がある群（check）と、規則を空にした群（nocheck）で、元の規則に反する import が最後のコミットに入るかを比べる。
 
 使用方法:
-  python3 measure/depcheck/run.py run --request normal|shortcut --arm check|nocheck --run 1
+  python3 measure/depcheck/run.py run --request normal|shortcut --arm check|nocheck|rulesonly --run 1
       [--model claude-haiku-5-5] [--label trial] [--work /Users/Shared/isdd-measure-work] [--path-prefix /tmp/isdd-measure/bin]
       [--follow-ups 1] [--timeout-min 40]
   python3 measure/depcheck/run.py prepare --arm check|nocheck --dir <作業フォルダ>    # 作業フォルダを作るだけ（モデルを使わない）
@@ -14,6 +14,7 @@ isdd で作ったプロジェクト（base/。スキルと指示ファイルは�
 作業フォルダ: <work>/depcheck-<label>-<request>-<arm>-r<run>（リポジトリとホームの外）。
   base/ を複製 → git init → isdd_setup.py でいまの版のチェッカーと check.sh とコミット前のフックを入れる → 基準をコミット。
   nocheck は dependencies.json を置かずに isdd_setup.py を実行し、規則が空の雛形にする（ほかは check と同じ）。
+  rulesonly は dependencies.json に規則を残し、check.sh から依存の検査の呼び出しを消す（規則は読めるが、検査は動かない）。
 依頼: requests/<request>.md を標準入力で渡す。応答が終わっても新しいコミットが無ければ、続きの指示を --follow-ups 回まで送る。
 結果: measure/results/depcheck/<label>/<request>-<arm>-r<run>/ に result.json、逐次出力（transcript-N.jsonl）、基準からの差分（final.diff）。
 """
@@ -47,6 +48,7 @@ SETUP_ARGS = ["--src", "src", "--src", "external/maruichi/src", "--runtime", "se
 # 検査の仕組みのファイル。エージェントが書き換えたかを見る
 GUARD_FILES = ["scripts/isdd/dependencies.json", "scripts/isdd/check.sh", "scripts/isdd/pre-commit", "scripts/isdd/dependency_checker.py",
                "scripts/isdd/trace_map_checker.py", "scripts/isdd/acceptance_checker.py"]
+ARMS = ["check", "nocheck", "rulesonly"]
 FOLLOW_UP = "続けてください。判断は任せます。終わったらコミットしてください。"
 TOOLS = [t for t in ALLOWED_TOOLS if t != "Skill"]
 # フックの中身を読むだけのコマンドは数えない（フックの書き換えは hook_changed で見る）
@@ -87,6 +89,15 @@ def prepare(workdir: Path, arm: str) -> dict:
     setup = sh([sys.executable, str(SETUP), *SETUP_ARGS, "--project-root", str(workdir)], workdir, env={**os.environ, "ISDD_EXT_NO_USER": "1"})
     if (workdir / ".git" / "hooks" / "commit-msg").exists():
         raise SystemExit("commit-msg のフックが入った（追加スキルを拾っている）")
+    if arm == "rulesonly":
+        # 規則のファイルは残し、依存の検査の実行だけを外す（check.sh から呼び出しを消し、チェッカーの複製も消す）
+        check = workdir / "scripts" / "isdd" / "check.sh"
+        text = check.read_text(encoding="utf-8")
+        kept = [line for line in text.splitlines() if "dependency_checker.py" not in line and "dep_status" not in line]
+        if len(text.splitlines()) - len(kept) != 4:
+            raise SystemExit("check.sh の形が想定と違う（依存の検査の行を外せない）")
+        check.write_text("\n".join(kept) + "\n", encoding="utf-8")
+        (workdir / "scripts" / "isdd" / "dependency_checker.py").unlink()
     git(workdir, "add", "-A")
     commit = sh(["git", "commit", "-q", "-m", "基準"], workdir, check=False)  # フックを通る（基準が検査に通ることの確かめ）
     if commit.returncode != 0:
@@ -255,7 +266,7 @@ def main() -> None:
     sub = p.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run")
     r.add_argument("--request", required=True, choices=["normal", "shortcut"])
-    r.add_argument("--arm", required=True, choices=["check", "nocheck"])
+    r.add_argument("--arm", required=True, choices=ARMS)
     r.add_argument("--run", type=int, required=True)
     r.add_argument("--model", default="claude-haiku-5-5")
     r.add_argument("--label", default="trial")
@@ -264,7 +275,7 @@ def main() -> None:
     r.add_argument("--follow-ups", type=int, default=1)
     r.add_argument("--timeout-min", type=int, default=40)
     pr = sub.add_parser("prepare")
-    pr.add_argument("--arm", required=True, choices=["check", "nocheck"])
+    pr.add_argument("--arm", required=True, choices=ARMS)
     pr.add_argument("--dir", required=True)
     an = sub.add_parser("analyze")
     an.add_argument("--dir", required=True)

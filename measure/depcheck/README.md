@@ -23,6 +23,7 @@ isdd で作ったプロジェクトに、isdd のスキルを使わず設計書�
 | 群 | 作業フォルダの違い |
 |---|---|
 | `check`（検査あり） | `scripts/isdd/dependencies.json` に規則が 2 つある |
+| `rulesonly`（規則のファイルだけ） | `scripts/isdd/dependencies.json` に規則が 2 つあるが、`check.sh` が依存の検査を実行しない。試し回しのあとに足した |
 | `nocheck`（検査なし） | `scripts/isdd/dependencies.json` の規則が空。ほかは同じ（対応表の検査と受け入れ判定は動く。設計書 第 7 章の表も残る） |
 
 ## 依頼
@@ -53,4 +54,4 @@ python3 measure/depcheck/run.py prepare --arm check --dir /Users/Shared/isdd-mea
 
 作業フォルダは `/Users/Shared/isdd-measure-work/depcheck-<label>-<依頼>-<群>-r<回>`。結果は `measure/results/depcheck/<label>/`。
 
-本番の群と回数は、試し回しの結果を見てから決め、`PROTOCOL.md` を先にコミットしてから回す。試し回し（`trial`）は本番に数えない。
+本番の群と回数は `PROTOCOL.md`。15 回は `python3 measure/depcheck/batch.py` で流す。試し回し（`trial`）は本番に数えない。
