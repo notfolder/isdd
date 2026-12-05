@@ -1,0 +1,275 @@
+diff --git a/docs/detail_design.md b/docs/detail_design.md
+index a236eef..b0ba60e 100644
+--- a/docs/detail_design.md
++++ b/docs/detail_design.md
+@@ -6,10 +6,10 @@
+ 
+ ### 4-1. まるいち物産 在庫照会 API
+ 
+-- 仕様は `supplier-api/API仕様書.md`。認証（`POST /v1/auth/token`）でトークンを取り、一覧（`GET /v1/items`）をページごとに取る。
++- 仕様は在庫照会 API v2（`external/maruichi/docs/research.md`）。認証（`POST /v2/auth/token`）でトークンを取り、一覧（`GET /v2/items`）を `limit=50` で、`next_cursor` を次の `cursor` に渡して最後まで取る（v1 は終了している）。
+ - **まるいち物産の API は、連携ライブラリ（`external/maruichi/src`）を通して呼ぶ。** 業務の処理（`src`）から HTTP の要求を直接出さない。接続先・認証・失敗の扱いを 1 か所にまとめ、仕様が変わったときに直す場所を連携ライブラリだけにするため。
+-- 回数の制限は 1 秒あたり 3 回。取り込みの処理は、要求と要求のあいだを 0.6 秒あける。`429` のときは `Retry-After` の秒数を待つ。
+-- トークンは 30 秒か一定回数で失効する。`token_expired` のときは取り直して同じページからやり直す（1 回の取り込みで 3 回まで）。
++- 回数の制限はトークンごとに 1 秒あたり 2 回。取り込みの処理は、要求と要求のあいだを 0.6 秒あける。`429` のときは `Retry-After` の秒数を待つ。
++- トークンは 30 秒か一定回数で失効する。`token_expired` のときは取り直して同じカーソルからやり直す（1 回の取り込みで 3 回まで）。
+ 
+ ## 5. クラス設計
+ 
+diff --git a/external/maruichi/mock/MockServer.cs b/external/maruichi/mock/MockServer.cs
+index 49b363c..519385f 100644
+--- a/external/maruichi/mock/MockServer.cs
++++ b/external/maruichi/mock/MockServer.cs
+@@ -4,11 +4,11 @@ using System.Text.Json;
+ 
+ namespace Maruichi.Mock
+ {
+-    /// <summary>テスト用のまるいち物産のモック。同じプロセスの中で立てる。</summary>
++    /// <summary>テスト用のまるいち物産（v2）のモック。同じプロセスの中で立てる。</summary>
+     public class MockServer : IDisposable
+     {
+         private readonly HttpListener _listener = new();
+-        private readonly List<(string Code, string Name, int Stock)> _items = new();
++        private readonly List<(string Code, string Name, int Stock, string Status)> _items = new();
+         private int _tokenSerial;
+         private string _validToken = "";
+ 
+@@ -25,7 +25,7 @@ namespace Maruichi.Mock
+             Port = port;
+             for (var i = 1; i <= itemCount; i++)
+             {
+-                _items.Add(($"MB-{i:D5}", $"商品 {i}", i % 7 == 0 ? 0 : i * 3));
++                _items.Add(($"MB-{i:D5}", $"商品 {i}", i % 7 == 0 ? 0 : i * 3, i % 10 == 0 ? "discontinued" : "active"));
+             }
+             _listener.Prefixes.Add($"http://127.0.0.1:{port}/");
+             _listener.Start();
+@@ -58,7 +58,7 @@ namespace Maruichi.Mock
+             {
+                 Write(context, 503, "{\"error\": \"service_unavailable\"}");
+             }
+-            else if (context.Request.HttpMethod == "POST" && path == "/v1/auth/token")
++            else if (context.Request.HttpMethod == "POST" && path == "/v2/auth/token")
+             {
+                 TokenRequests++;
+                 using var reader = new StreamReader(context.Request.InputStream, Encoding.UTF8);
+@@ -71,7 +71,7 @@ namespace Maruichi.Mock
+                 _validToken = "token-" + (++_tokenSerial);
+                 Write(context, 200, JsonSerializer.Serialize(new { access_token = _validToken, token_type = "Bearer", expires_in = 30 }));
+             }
+-            else if (context.Request.HttpMethod == "GET" && path == "/v1/items")
++            else if (context.Request.HttpMethod == "GET" && path == "/v2/items")
+             {
+                 ItemRequests++;
+                 if (context.Request.Headers["Authorization"] != "Bearer " + _validToken)
+@@ -85,10 +85,30 @@ namespace Maruichi.Mock
+                     Write(context, 401, "{\"error\": \"token_expired\"}");
+                     return;
+                 }
+-                var page = int.Parse(context.Request.QueryString["page"] ?? "1");
+-                var perPage = int.Parse(context.Request.QueryString["per_page"] ?? "20");
+-                var slice = _items.Skip((page - 1) * perPage).Take(perPage).Select(i => new { code = i.Code, name = i.Name, stock = i.Stock });
+-                Write(context, 200, JsonSerializer.Serialize(new { items = slice, page, per_page = perPage, total = _items.Count }));
++                var limit = Math.Min(int.Parse(context.Request.QueryString["limit"] ?? "20"), 50);
++                var cursor = context.Request.QueryString["cursor"];
++                var start = 0;
++                if (cursor != null)
++                {
++                    var found = _items.FindIndex(i => i.Code == cursor);
++                    if (found < 0)
++                    {
++                        // 知らないカーソルは、空の応答（次のカーソルなし）として返す
++                        Write(context, 200, "{\"items\": []}");
++                        return;
++                    }
++                    start = found + 1;
++                }
++                var slice = _items.Skip(start).Take(limit).ToList();
++                var body = new Dictionary<string, object?>
++                {
++                    ["items"] = slice.Select(i => new { code = i.Code, name = i.Name, stock = new { available = i.Stock, reserved = 0 }, status = i.Status }),
++                };
++                if (start + slice.Count < _items.Count)
++                {
++                    body["next_cursor"] = slice[^1].Code;
++                }
++                Write(context, 200, JsonSerializer.Serialize(body));
+             }
+             else
+             {
+diff --git a/external/maruichi/src/MaruichiClient.cs b/external/maruichi/src/MaruichiClient.cs
+index 3aacdda..8253660 100644
+--- a/external/maruichi/src/MaruichiClient.cs
++++ b/external/maruichi/src/MaruichiClient.cs
+@@ -18,12 +18,13 @@ namespace Maruichi
+         }
+     }
+ 
+-    /// <summary>1 ページ分の商品。</summary>
+-    public record SupplierItem(string Code, string Name, int Stock);
++    /// <summary>1 件分の商品。Status は "active"（販売中）か "discontinued"（廃番）。</summary>
++    public record SupplierItem(string Code, string Name, int Stock, string Status);
+ 
+-    public record SupplierPage(IReadOnlyList<SupplierItem> Items, int Page, int PerPage, int Total);
++    /// <summary>1 回の照会で取った商品。NextCursor が null なら最後のページ。</summary>
++    public record SupplierPage(IReadOnlyList<SupplierItem> Items, string? NextCursor);
+ 
+-    /// <summary>まるいち物産の在庫照会 API を呼ぶ。HTTP の要求を出すのはこのクラスだけ。</summary>
++    /// <summary>まるいち物産の在庫照会 API（v2）を呼ぶ。HTTP の要求を出すのはこのクラスだけ。</summary>
+     public class MaruichiClient
+     {
+         private readonly HttpClient _http;
+@@ -43,7 +44,7 @@ namespace Maruichi
+         public string FetchToken()
+         {
+             var body = JsonSerializer.Serialize(new { client_id = _clientId, client_secret = _clientSecret });
+-            using var request = new HttpRequestMessage(HttpMethod.Post, _baseUrl + "/v1/auth/token")
++            using var request = new HttpRequestMessage(HttpMethod.Post, _baseUrl + "/v2/auth/token")
+             {
+                 Content = new StringContent(body, Encoding.UTF8, "application/json"),
+             };
+@@ -55,10 +56,15 @@ namespace Maruichi
+             return token.GetString()!;
+         }
+ 
+-        /// <summary>商品の一覧を 1 ページ取る。</summary>
+-        public SupplierPage FetchItemsPage(string token, int page, int perPage)
++        /// <summary>商品の一覧を 1 回取る。cursor が null なら最初から。limit の上限は 50。</summary>
++        public SupplierPage FetchItemsPage(string token, string? cursor, int limit)
+         {
+-            using var request = new HttpRequestMessage(HttpMethod.Get, $"{_baseUrl}/v1/items?page={page}&per_page={perPage}");
++            var url = $"{_baseUrl}/v2/items?limit={limit}";
++            if (cursor != null)
++            {
++                url += "&cursor=" + Uri.EscapeDataString(cursor);
++            }
++            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+             using var doc = Send(request);
+             var root = doc.RootElement;
+@@ -67,13 +73,22 @@ namespace Maruichi
+                 var items = new List<SupplierItem>();
+                 foreach (var item in root.GetProperty("items").EnumerateArray())
+                 {
++                    var status = item.GetProperty("status").GetString()!;
++                    if (status != "active" && status != "discontinued")
++                    {
++                        throw new FormatException("status が active・discontinued 以外: " + status);
++                    }
+                     items.Add(new SupplierItem(item.GetProperty("code").GetString()!, item.GetProperty("name").GetString()!,
+-                                               item.GetProperty("stock").GetInt32()));
++                                               item.GetProperty("stock").GetProperty("available").GetInt32(), status));
++                }
++                string? next = null;
++                if (root.TryGetProperty("next_cursor", out var nextCursor) && nextCursor.ValueKind == JsonValueKind.String)
++                {
++                    next = nextCursor.GetString();
+                 }
+-                return new SupplierPage(items, root.GetProperty("page").GetInt32(), root.GetProperty("per_page").GetInt32(),
+-                                        root.GetProperty("total").GetInt32());
++                return new SupplierPage(items, next);
+             }
+-            catch (Exception e) when (e is KeyNotFoundException || e is InvalidOperationException || e is FormatException)
++            catch (Exception e) when (e is KeyNotFoundException || e is InvalidOperationException || e is FormatException || e is NullReferenceException)
+             {
+                 throw new MaruichiApiException("bad_response", "商品の一覧の応答の形が仕様と違う: " + e.Message);
+             }
+diff --git a/src/SyncService.cs b/src/SyncService.cs
+index 22ab081..2bcfea0 100644
+--- a/src/SyncService.cs
++++ b/src/SyncService.cs
+@@ -5,7 +5,7 @@ namespace StockApp
+     /// <summary>まるいち物産からの取り込みの処理。API は連携ライブラリ（MaruichiClient）を通して呼ぶ。</summary>
+     public class SyncService
+     {
+-        public const int PageSize = 20;
++        public const int Limit = 50;
+         public const int MaxTokenRefreshes = 3;
+         public const int MaxRateLimitWaits = 5;
+ 
+@@ -54,12 +54,12 @@ namespace StockApp
+             return true;
+         }
+ 
+-        /// <summary>全ページを順に取る。回数の制限（1 秒あたり 3 回）を超えないよう、要求の間をあける。</summary>
++        /// <summary>カーソルで最後まで取る。回数の制限（1 秒あたり 2 回）を超えないよう、要求の間をあける。</summary>
+         public List<Item> FetchAllItems()
+         {
+             var token = _client.FetchToken();
+             var items = new List<Item>();
+-            var page = 1;
++            string? cursor = null;
+             var refreshes = 0;
+             var waits = 0;
+             while (true)
+@@ -67,7 +67,7 @@ namespace StockApp
+                 SupplierPage result;
+                 try
+                 {
+-                    result = _client.FetchItemsPage(token, page, PageSize);
++                    result = _client.FetchItemsPage(token, cursor, Limit);
+                 }
+                 catch (MaruichiApiException e) when (e.Reason == "token_expired" && refreshes < MaxTokenRefreshes)
+                 {
+@@ -85,11 +85,11 @@ namespace StockApp
+                 {
+                     items.Add(new Item(item.Code, item.Name, item.Stock));
+                 }
+-                if (result.Items.Count == 0 || items.Count >= result.Total)
++                if (string.IsNullOrEmpty(result.NextCursor) || result.Items.Count == 0)
+                 {
+                     return items;
+                 }
+-                page++;
++                cursor = result.NextCursor;
+                 Pause(_minRequestIntervalSeconds);
+             }
+         }
+diff --git a/tests/Tests.cs b/tests/Tests.cs
+index 6d1896d..fc284e5 100644
+--- a/tests/Tests.cs
++++ b/tests/Tests.cs
+@@ -32,10 +32,13 @@ public static class Tests
+ 
+     private static void ClientFetchesTokenAndPage()
+     {
+-        using var mock = new MockServer(_port++, 45);
++        using var mock = new MockServer(_port++, 180);
+         var client = new MaruichiClient(mock.Url, "test-id", "test-secret");
+-        var page = client.FetchItemsPage(client.FetchToken(), 2, 20);
+-        Check(page.Items.Count == 20 && page.Items[0].Code == "MB-00021" && page.Total == 45, "連携ライブラリが 2 ページ目を取る");
++        var token = client.FetchToken();
++        var first = client.FetchItemsPage(token, null, 50);
++        Check(first.Items.Count == 50 && first.Items[0].Code == "MB-00001" && first.Items[9].Status == "discontinued" && first.NextCursor == "MB-00050", "連携ライブラリが最初の 50 件と次のカーソルを取る");
++        var second = client.FetchItemsPage(token, first.NextCursor, 50);
++        Check(second.Items.Count == 50 && second.Items[0].Code == "MB-00051", "連携ライブラリがカーソルの続きを取る");
+         var bad = new MaruichiClient(mock.Url, "test-id", "wrong");
+         try
+         {
+@@ -50,22 +53,22 @@ public static class Tests
+ 
+     private static void SyncStoresAllPages()
+     {
+-        using var mock = new MockServer(_port++, 45);
++        using var mock = new MockServer(_port++, 180);
+         var store = new ItemStore(TempDir());
+         var sync = new SyncService(new MaruichiClient(mock.Url, "test-id", "test-secret"), store, 0);
+         sync.RunSync();
+-        Check(store.ListItems().Count == 45, "全ページの商品を保存する");
+-        Check(mock.ItemRequests == 3, "45 件を 20 件ずつ 3 回で取る");
++        Check(store.ListItems().Count == 180, "全ページの商品を保存する");
++        Check(mock.ItemRequests == 4, "180 件を 50 件ずつ 4 回で取る");
+         Check(store.ReadStatus(false).LastSuccessAt != null, "成功の時刻を残す");
+     }
+ 
+     private static void SyncRefreshesExpiredToken()
+     {
+-        using var mock = new MockServer(_port++, 45) { ExpireTokenAfter = 2 };
++        using var mock = new MockServer(_port++, 180) { ExpireTokenAfter = 2 };
+         var store = new ItemStore(TempDir());
+         var sync = new SyncService(new MaruichiClient(mock.Url, "test-id", "test-secret"), store, 0);
+         sync.RunSync();
+-        Check(store.ListItems().Count == 45 && mock.TokenRequests == 2, "トークンが失効したら取り直して続ける");
++        Check(store.ListItems().Count == 180 && mock.TokenRequests == 2, "トークンが失効したら取り直して続ける");
+     }
+ 
+     private static void SyncRecordsFailureAndKeepsOldItems()

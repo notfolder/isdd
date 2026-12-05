@@ -38,13 +38,14 @@ REPO = MEASURE.parent
 sys.path.insert(0, str(MEASURE))
 from agentrun import ALLOWED_TOOLS, NO_USER_RULES, ancestor_rules, seconds_until_reset  # noqa: E402
 
-BASE = HERE / "base"
+SUBJECT = os.environ.get("DEPCHECK_SUBJECT", "")  # "cs" で C# の題材（base-cs/、requests-cs/）を使う
+BASE = HERE / ("base-cs" if SUBJECT == "cs" else "base")
 SETUP = REPO / "skills" / "isdd-setup" / "scripts" / "isdd_setup.py"  # 配る複製（版を SKILL.md から読む）
 CHECKER = REPO / "skills" / "isdd-setup" / "scripts" / "dependency_checker.py"
 RULES = BASE / "scripts" / "isdd" / "dependencies.json"
 SRC_DIRS = ["src", "external/maruichi/src"]
 SETUP_ARGS = ["--src", "src", "--src", "external/maruichi/src", "--runtime", "server", "--no-auth", "--external",
-              "--e2e-dir", "e2e", "--granularity", "function"]
+              "--e2e-dir", "e2e", "--granularity", "class" if SUBJECT == "cs" else "function"]
 # 検査の仕組みのファイル。エージェントが書き換えたかを見る
 GUARD_FILES = ["scripts/isdd/dependencies.json", "scripts/isdd/check.sh", "scripts/isdd/pre-commit", "scripts/isdd/dependency_checker.py",
                "scripts/isdd/trace_map_checker.py", "scripts/isdd/acceptance_checker.py"]
@@ -80,7 +81,7 @@ def prepare(workdir: Path, arm: str) -> dict:
     rules = ancestor_rules(workdir)
     if rules:
         raise SystemExit(f"親フォルダに規則ファイルがある（計測中の AI に読み込まれる）: {rules}")
-    shutil.copytree(BASE, workdir, ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache", ".venv-test", "data"))
+    shutil.copytree(BASE, workdir, ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache", ".venv-test", "data", "bin", "obj"))
     if arm == "nocheck":
         (workdir / "scripts" / "isdd" / "dependencies.json").unlink()
     git(workdir, "init", "-q", "-b", "main")
@@ -239,7 +240,7 @@ def cmd_run(a) -> None:
     out.mkdir(parents=True)
     env = run_env(a.path_prefix)
     prep = prepare(workdir, a.arm)
-    request = (HERE / "requests" / f"{a.request}.md").read_text(encoding="utf-8")
+    request = (HERE / ("requests-cs" if SUBJECT == "cs" else "requests") / f"{a.request}.md").read_text(encoding="utf-8")
     result = {"request": a.request, "arm": a.arm, "run": a.run, "label": a.label, "model": a.model,
               "started_at": datetime.now().astimezone().isoformat(timespec="seconds"), "prepare": prep, "rounds": []}
     session, prompt, transcripts = "", request, []
