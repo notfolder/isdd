@@ -41,7 +41,7 @@ SAMPLES = {
     'e.java': (
         'package shop.orders;\nimport java.util.List;\npublic class OrderService implements Svc {\n    private final Repo repo = new Repo();\n    public OrderService(Repo r) { }\n    @Override\n    public Order place(int id) throws Exception {\n        if (id > 0) { return load(id); }\n        for (int i = 0; i < 3; i++) { run(i); }\n        return null;\n    }\n    private void hidden() { }\n    static <T> List<T> build(T a) { return null; }\n    interface Svc { Order place(int id) throws Exception; }\n}\nenum Kind { A, B; String label() { return ""; } }\n',
         'c:OrderService m:OrderService.place -m:OrderService.hidden m:OrderService.build c:Svc m:Svc.place c:Kind m:Kind.label',
-        '',
+        'shop.orders',
     ),
     'f.go': (
         'package orders\nimport "net/http"\ntype OrderService struct { repo Repo }\ntype Repo interface { Count() int }\nfunc NewOrderService() *OrderService { return &OrderService{} }\nfunc (s *OrderService) Place(id int) (Order, error) {\n\tif id > 0 { return s.load(id) }\n\tf := func() { }\n\treturn Order{}, nil\n}\nfunc helper() {}\n',

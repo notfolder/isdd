@@ -174,6 +174,50 @@ class DependencyCheckerTest(TempDirMixin, unittest.TestCase):
         code, out = self.sources("lib")
         self.assertEqual(code, 0, out)
 
+    # 手で書いた違反で見つかった見逃しの回帰（Java・Kotlin・Go・Rust・PHP・Dart）
+    def test_import_forms_found_by_hand_written_violations(self):
+        def check(label, rules, files, srcs, expect=1):
+            import shutil
+            for d in ("src", "lib", "internal"):
+                shutil.rmtree(self.tmp / d, ignore_errors=True)
+            self.rules(rules)
+            for name, body in files.items():
+                write(self.tmp, name, body)
+            code, out = self.sources(*srcs)
+            self.assertEqual(code, expect, label + "\n" + out)
+        # Java: ソースの根が src/main/java でも、パッケージの宣言から引く。同じパッケージを別のフォルダが宣言していても引く
+        J = "src/main/java/app"
+        jr = [{"from": J + "/infra", "deny": [J + "/service"]}]
+        jsvc = {J + "/service/SyncService.java": "package app.service;\npublic class SyncService { public static void run() {} }\n"}
+        for label, body in (("import", "package app.infra;\nimport app.service.SyncService;\npublic class Client { SyncService s; }\n"),
+                            ("wildcard", "package app.infra;\nimport app.service.*;\npublic class Client { }\n"),
+                            ("static", "package app.infra;\nimport static app.service.SyncService.run;\npublic class Client { }\n"),
+                            ("qualified", "package app.infra;\npublic class Client { app.service.SyncService s; }\n"),
+                            ("same package", "package app.service;\npublic class Client { SyncService s; }\n")):
+            check("Java " + label, jr, dict(jsvc, **{J + "/infra/Client.java": body}), ["src"])
+        # Kotlin・PHP: 同じパッケージ（名前空間）の関数だけを呼ぶ
+        K = "src/main/kotlin/app"
+        check("Kotlin same package function", [{"from": K + "/infra", "deny": [K + "/service"]}],
+              {K + "/service/Sync.kt": "package app.service\nfun makeSync(): Int = 1\n", K + "/infra/Client.kt": "package app.service\nclass Client { val i = makeSync() }\n"}, ["src"])
+        pr = [{"from": "src/Infra", "deny": ["src/Service"]}]
+        psvc = {"src/Service/SyncService.php": "<?php\nnamespace App\\Service;\nclass SyncService { }\n"}
+        check("PHP leading backslash", pr, dict(psvc, **{"src/Infra/Client.php": "<?php\nnamespace App\\Infra;\nclass Client { function go() { return new \\App\\Service\\SyncService(); } }\n"}), ["src"])
+        check("PHP require_once", pr, dict(psvc, **{"src/Infra/Client.php": "<?php\nnamespace App\\Infra;\nrequire_once __DIR__ . '/../Service/SyncService.php';\nclass Client { }\n"}), ["src"])
+        # Go: ドット import
+        check("Go dot import", [{"from": "internal/infra", "deny": ["internal/service"]}],
+              {"go.mod": "module example.com/app\n", "internal/service/sync.go": "package service\n\nfunc Run() {}\n",
+               "internal/infra/client.go": 'package infra\n\nimport . "example.com/app/internal/service"\n\nfunc Go() { Run() }\n'}, ["internal"])
+        # Rust: 波かっこ、別名、super を重ねる、use を書かない完全修飾
+        rr = [{"from": "src/infra", "deny": ["src/service"]}]
+        rsvc = {"Cargo.toml": "[package]\nname = \"app\"\n", "src/main.rs": "mod service;\nmod infra;\n", "src/service/mod.rs": "pub struct SyncService;\npub fn run() {}\n", "src/infra/mod.rs": "pub mod client;\n"}
+        for label, body in (("braces", "use crate::{service::SyncService, infra};\n"), ("alias", "use crate::service as svc;\n"),
+                            ("super super", "use super::super::service::run;\n"), ("qualified", "pub fn go() { crate::service::run(); }\n")):
+            check("Rust " + label, rr, dict(rsvc, **{"src/infra/client.rs": body}), ["src"])
+        check("Rust own layer", rr, dict(rsvc, **{"src/infra/client.rs": "use crate::{infra, std_like};\n// crate::service::run\n"}), ["src"], expect=0)
+        # Dart: 自分のパッケージを package: で指す import
+        check("Dart package import", [{"from": "lib/infra", "deny": ["lib/service"]}],
+              {"pubspec.yaml": "name: app\n", "lib/service/sync.dart": "class SyncService {}\n", "lib/infra/client.dart": "import 'package:app/service/sync.dart';\n"}, ["lib"])
+
     # C#: using を書かずに届く型（同じ名前空間、外側の名前空間、別のファイルの global using、*.csproj の Using）を、型名の出現で引く
     def test_csharp_types_reachable_without_using(self):
         self.rules([{"from": "ext", "deny": ["src"]}])

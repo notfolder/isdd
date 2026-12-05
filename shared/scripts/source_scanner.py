@@ -382,7 +382,7 @@ LANGS: Dict[str, _Lang] = {
     'java': _Lang(
         _rx(r'(?<![\w.])(?P<kw>class|interface|enum|record)\s+(?P<name>\w+)'),
         (), (_JAVA_LIKE_METHOD,),
-        _rx(r'^\s*package\s+(?P<name>[\w.]+)\s*;'),
+        _rx(r'^\s*package\s+(?P<name>[\w.]+)'),
         _rx(r'\bprivate\b'), None,
     ),
     'kotlin': _Lang(

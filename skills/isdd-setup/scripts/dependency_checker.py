@@ -32,8 +32,8 @@ Dependency Checker Script
 判定:
   違反があれば終了コード 1。規則が無い、または違反が無ければ 0。
   依存の読み方（言語ごとに 1 つ）:
-    Python（ast）、TypeScript / JavaScript、Java、Go … import をファイルパスに解決する。
-    C#、Kotlin、Scala、PHP … import（using / import / use）と、コードの中の「名前空間.」の出現を、
+    Python（ast）、TypeScript / JavaScript、Go … import をファイルパスに解決する。
+    C#、Java、Kotlin、Scala、PHP … import（using / import / use）と、コードの中の「名前空間.」の出現を、
         プロジェクトのファイルが宣言している名前空間・パッケージの索引で引く。
     Swift、Ruby … プロジェクトのファイルが定義している型の名前の索引を作り、ほかのファイルでの型名の出現で引く
         （同じモジュールの中や自動読み込みでは import が書かれないため）。import / require も読む。
@@ -48,6 +48,7 @@ Dependency Checker Script
   読み取れない書き方（近似）:
     extension のメンバーだけを使う書き方（Swift）、文字列から型を引く書き方（Ruby の const_get）、
     同じ名前のメソッドがプロジェクトにあるグローバル関数の呼び出し（Swift、Ruby。グローバル関数の呼び出しは、名前の出現で引く）。
+    まとめのファイル（再 export。Dart の export、TypeScript の index、Python の __init__）を経由して届く、その先のファイルへの依存。
     Rust の mod の入れ子、マクロが作る import、1 つのファイルに複数の名前空間を書いた C# の 2 つ目以降。
     C# の using を書かずに届く型（同じ名前空間、外側の名前空間、global using、*.csproj の Using）は、型名の出現で引く。
 """
@@ -73,8 +74,8 @@ TS_IMPORT_PATTERN = re.compile(
 )
 JAVA_IMPORT_PATTERN = re.compile(r'^\s*import\s+(?:static\s+)?([\w.]+)(?:\.\*)?\s*;', re.MULTILINE)
 GO_IMPORT_BLOCK = re.compile(r'^import\s*\((.*?)\)', re.MULTILINE | re.DOTALL)
-GO_IMPORT_SINGLE = re.compile(r'^import\s+(?:\w+\s+)?"([^"]+)"', re.MULTILINE)
-GO_IMPORT_IN_BLOCK = re.compile(r'(?:^|\s)(?:\w+\s+)?"([^"]+)"')
+GO_IMPORT_SINGLE = re.compile(r'^import\s+(?:[\w.]+\s+)?"([^"]+)"', re.MULTILINE)
+GO_IMPORT_IN_BLOCK = re.compile(r'(?:^|\s)(?:[\w.]+\s+)?"([^"]+)"')
 
 class Dependency:
     """1 つの依存。プロジェクト内に解決できたときは targets に相対パスが入る（名前空間や型名は複数のファイルを指すことがある）"""
@@ -125,6 +126,7 @@ class Resolver:
         if root not in self.roots:
             self.roots.append(root)
         self.go_module = self._read_go_module()
+        self.dart_package, self.dart_root = self._read_dart_package()
 
     def _read_go_module(self) -> Optional[str]:
         gomod = self.root / 'go.mod'
@@ -132,6 +134,15 @@ class Resolver:
             return None
         m = re.search(r'^module\s+(\S+)', gomod.read_text(encoding='utf-8', errors='replace'), re.MULTILINE)
         return m.group(1) if m else None
+
+    def _read_dart_package(self) -> Tuple[Optional[str], Path]:
+        for base in [self.root] + [r for r in self.roots if r != self.root] + [r.parent for r in self.roots]:
+            spec = base / 'pubspec.yaml'
+            if spec.is_file():
+                m = re.search(r'^name:\s*[\'"]?([\w-]+)', spec.read_text(encoding='utf-8', errors='replace'), re.MULTILINE)
+                if m:
+                    return m.group(1), base
+        return None, self.root
 
     def _rel(self, path: Path) -> Optional[str]:
         try:
@@ -218,18 +229,19 @@ class Resolver:
 
 
 # import を名前空間・パッケージの索引で引く言語（区切りの文字）
-NAMESPACE_LANGS = {'csharp': '.', 'kotlin': '.', 'scala': '.', 'php': '\\'}
+NAMESPACE_LANGS = {'csharp': '.', 'java': '.', 'kotlin': '.', 'scala': '.', 'php': '\\'}
 # 型の名前の出現で引く言語
 TYPE_NAME_LANGS = {'swift', 'ruby'}
 # deny の名前を、コードの中の出現でも探す言語
 NAME_OCCURRENCE_LANGS = {'csharp', 'java', 'kotlin', 'scala', 'php', 'swift', 'ruby', 'rust', 'dart', 'c'}
 IMPORT_PATTERNS = {
     'csharp': re.compile(r'^[ \t]*(?:global[ \t]+)?using[ \t]+(?:static[ \t]+)?(?:\w+[ \t]*=[ \t]*)?([\w.]+)[ \t]*;', re.MULTILINE),
+    'java': re.compile(r'^[ \t]*import[ \t]+(?:static[ \t]+)?([\w.]+)', re.MULTILINE),
     'kotlin': re.compile(r'^[ \t]*import[ \t]+([\w.]+)', re.MULTILINE),
     'scala': re.compile(r'^[ \t]*import[ \t]+([\w.]+)', re.MULTILINE),
     'php': re.compile(r'^[ \t]*use[ \t]+(?:function[ \t]+|const[ \t]+)?\\?([\w\\]+)', re.MULTILINE),
     'swift': re.compile(r'^[ \t]*(?:@\w+[ \t]+)?import[ \t]+(?:(?:class|struct|enum|protocol|func|var|let|typealias)[ \t]+)?([\w.]+)', re.MULTILINE),
-    'rust': re.compile(r'^[ \t]*(?:pub(?:\([^)]*\))?[ \t]+)?use[ \t]+((?:::)?[\w:]+)', re.MULTILINE),
+    'rust': re.compile(r'^[ \t]*(?:pub(?:\([^)]*\))?[ \t]+)?use[ \t]+([^;]+);', re.MULTILINE),
 }
 SWIFT_TYPEALIAS = re.compile(r'^[ \t]*(?:(?:public|internal|private|fileprivate|open)[ \t]+)?typealias[ \t]+(\w+)', re.MULTILINE)
 GLOBAL_USING = re.compile(r'^[ \t]*global[ \t]+using[ \t]+([\w.]+)[ \t]*;', re.MULTILINE)
@@ -239,6 +251,7 @@ QUOTED_IMPORT_PATTERNS = {
     'dart': re.compile(r'^[ \t]*(?:import|export|part)[ \t]+[\'"]([^\'"]+)[\'"]'),
     'c': re.compile(r'^[ \t]*#[ \t]*include[ \t]*[<"]([^>"]+)[>"]'),
     'ruby': re.compile(r'^[ \t]*(require_relative|require|load)[ \t]*\(?[ \t]*[\'"]([^\'"]+)[\'"]'),
+    'php': re.compile(r'^[ \t]*(?:require|include)(?:_once)?[ \t]*\(?[ \t]*(?:(?:__DIR__|dirname\(__FILE__\))[ \t]*\.[ \t]*)?[\'"]([^\'"]+)[\'"]'),
 }
 
 
@@ -251,6 +264,7 @@ class NameIndex:
         self.types_in_ns: Dict[Tuple[str, str], Set[str]] = {}
         self.scans: Dict[str, 'source_scanner.Scan'] = {}
         self.functions: Dict[str, Set[str]] = {}           # 型に属さない関数（グローバル関数）の名前 → 定義しているファイル
+        self.functions_in_ns: Dict[Tuple[str, str], Set[str]] = {}
         self.method_names: Set[str] = set()                # 型の中のメソッドの名前（グローバル関数と同じ名前なら、呼び出しを見分けられない）
         self.global_ns: Set[str] = set()                   # C# の global using と、プロジェクトの設定の Using で、どのファイルにも届く名前空間
 
@@ -261,6 +275,7 @@ class NameIndex:
         for d in scan.defs:
             if d.kind == 'function' and d.public:
                 self.functions.setdefault(d.name, set()).add(rel)
+                self.functions_in_ns.setdefault((scan.namespace, d.name), set()).add(rel)
             elif d.kind == 'method':
                 self.method_names.add(d.name)
             if d.kind == 'class':
@@ -338,6 +353,35 @@ def _resolve_file(root: Path, resolver: 'Resolver', file: Path, spec: str, exts:
     return None
 
 
+def _expand_rust_use(spec: str) -> List[str]:
+    """use a::{b::C, d::{e, f}} as x を、a::b::C、a::d::e、a::d::f に展開する"""
+    spec = ''.join(re.sub(r'\s+as\s+\w+', '', spec).split())
+    m = re.search(r'\{', spec)
+    if not m:
+        return [spec]
+    depth, end = 0, len(spec)
+    for i in range(m.start(), len(spec)):
+        depth += spec[i] == '{'
+        depth -= spec[i] == '}'
+        if depth == 0:
+            end = i
+            break
+    prefix, inner = spec[:m.start()], spec[m.start() + 1:end]
+    parts, depth, start = [], 0, 0
+    for i, ch in enumerate(inner):
+        depth += ch == '{'
+        depth -= ch == '}'
+        if ch == ',' and depth == 0:
+            parts.append(inner[start:i])
+            start = i + 1
+    parts.append(inner[start:])
+    out: List[str] = []
+    for part in parts:
+        if part:
+            out.extend(_expand_rust_use(prefix + ('' if part == 'self' else part)))
+    return out
+
+
 def _resolve_rust(resolver: 'Resolver', file: Path, spec: str) -> Optional[str]:
     parts = [p for p in spec.split('::') if p]
     if not parts or parts[0] not in ('crate', 'super', 'self'):
@@ -346,9 +390,15 @@ def _resolve_rust(resolver: 'Resolver', file: Path, spec: str) -> Optional[str]:
         crate = next((d for d in [file.parent] + list(file.parents) if (d / 'Cargo.toml').is_file()), None)
         base = (crate / 'src') if crate is not None else file.parent
     else:
-        base = file.parent if parts[0] == 'self' or file.name in ('mod.rs', 'lib.rs', 'main.rs') else file.parent
-        if parts[0] == 'super':
-            base = base if file.name not in ('mod.rs', 'lib.rs', 'main.rs') else base.parent
+        # self はこのモジュール、super は 1 つ外のモジュール（super を重ねるたびに 1 つ外へ）
+        base = file.parent
+        supers = 0
+        while supers < len(parts) and parts[supers] == 'super':
+            supers += 1
+        if supers:
+            for _ in range(supers - (0 if file.name in ('mod.rs', 'lib.rs', 'main.rs') else 1)):
+                base = base.parent
+            parts = parts[supers - 1:]
     rest = parts[1:]
     for cut in range(len(rest), 0, -1):
         for cand in (base.joinpath(*rest[:cut]).with_suffix('.rs'), base.joinpath(*rest[:cut], 'mod.rs')):
@@ -362,7 +412,7 @@ def extract_named(file: Path, rel: str, content: str, resolver: 'Resolver', inde
     lang = source_scanner.lang_of(file.suffix)
     if lang is None and source_scanner.tree_sitter_registered(file.suffix):
         return _extract_tree_sitter(file, rel, content, index)
-    if lang in (None, 'python', 'ts', 'java', 'go'):
+    if lang in (None, 'python', 'ts', 'go'):
         return None
     scan = index.scans.get(rel) or source_scanner.scan(content, file.suffix)
     code = scan.code
@@ -376,8 +426,11 @@ def extract_named(file: Path, rel: str, content: str, resolver: 'Resolver', inde
             if lang in NAMESPACE_LANGS:
                 targets = index.resolve_qualified(raw, sep)
             elif lang == 'rust':
-                found = _resolve_rust(resolver, file, raw)
-                targets = [found] if found else []
+                # 波かっこで並べた相手は、1 つずつ別の依存にする（層の違う相手が混ざるため）
+                for path in _expand_rust_use(raw):
+                    found = _resolve_rust(resolver, file, path)
+                    deps.append(Dependency(path, _lineno(code, m.start()), targets=[found] if found and found != rel else []))
+                continue
             else:   # swift: モジュール名と同じ名前のディレクトリがソースの根にあれば、プロジェクト内
                 found = next((resolver._rel(b / raw) for b in resolver.roots + [resolver.root / 'Sources'] if (b / raw).is_dir()), None)
                 targets = [found] if found else []
@@ -392,7 +445,14 @@ def extract_named(file: Path, rel: str, content: str, resolver: 'Resolver', inde
                 continue
             spec = m.group(m.lastindex)
             if lang == 'dart':
-                found = None if spec.startswith(('dart:', 'package:')) else _resolve_file(resolver.root, resolver, file, spec, ())
+                own = resolver.dart_package
+                if own and spec.startswith(f'package:{own}/'):   # 自分のパッケージを package: で指す import は lib/ の下
+                    cand = resolver.dart_root / 'lib' / spec[len(f'package:{own}/'):]
+                    found = resolver._rel(cand) if cand.is_file() else None
+                else:
+                    found = None if spec.startswith(('dart:', 'package:')) else _resolve_file(resolver.root, resolver, file, spec, ())
+            elif lang == 'php':
+                found = _resolve_file(resolver.root, resolver, file, spec.lstrip('/'), ())
             elif lang == 'c':
                 found = _resolve_file(resolver.root, resolver, file, spec, ())
             else:
@@ -404,7 +464,7 @@ def extract_named(file: Path, rel: str, content: str, resolver: 'Resolver', inde
         for ns in index.namespaces:
             if ns == own or sep not in ns and lang != 'php' and len(ns) < 4:
                 continue
-            for m in re.finditer(r'(?<![\w.\\])' + re.escape(ns) + re.escape(sep) + r'(\w+)', code):
+            for m in re.finditer((r'(?:(?<![\w\\])|(?<=(?<!\w)\\))' if lang == 'php' else r'(?<![\w.\\])') + re.escape(ns) + re.escape(sep) + r'(\w+)', code):
                 if any(a <= m.start() < b for a, b in import_spans) or re.match(r'[ \t]*(?:namespace|package)\b', code[code.rfind('\n', 0, m.start()) + 1:m.start()]):
                     continue
                 targets = index.resolve_qualified(m.group(0), sep)
@@ -427,6 +487,24 @@ def extract_named(file: Path, rel: str, content: str, resolver: 'Resolver', inde
             m = re.search(r'(?<![\w.\\])' + re.escape(name) + r'(?!\w)', code)
             if m:
                 deps.append(Dependency(name, _lineno(code, m.start()), targets=sorted(files)))
+        # 同じ名前空間のグローバル関数（Kotlin のトップレベルの関数、PHP の関数）の呼び出し
+        covered = {t for d in deps for t in d.targets}
+        for (ns, name), files in sorted(index.functions_in_ns.items()):
+            if ns != own or rel in files or name in index.method_names or len(name) < 4 or set(files) <= covered:
+                continue
+            if not all(source_scanner.lang_of(Path(f).suffix) == lang for f in files):
+                continue
+            m = re.search(r'(?<![\w.:$>\\])' + re.escape(name) + r'[ \t]*\(', code)
+            if m and not re.search(r'\b(?:fun|function|def)[ \t]+$', code[max(0, m.start() - 12):m.start()]):
+                deps.append(Dependency(name, _lineno(code, m.start()), targets=sorted(files)))
+    if lang == 'rust':
+        # use を書かずに crate::a::b と書く使い方
+        for m in re.finditer(r'(?<![\w:])crate::[\w:]+', code):
+            if any(a <= m.start() < b for a, b in import_spans):
+                continue
+            found = _resolve_rust(resolver, file, m.group(0))
+            if found and found != rel:
+                deps.append(Dependency(m.group(0), _lineno(code, m.start()), targets=[found]))
     if lang in TYPE_NAME_LANGS:
         mine = {d.name for d in scan.defs if d.kind == 'class'}
         for name, files in index.types.items():
@@ -498,11 +576,6 @@ def extract_dependencies(file: Path, rel: str, content: str, resolver: Resolver)
                 continue
             lineno = content.count('\n', 0, m.start()) + 1
             deps.append(Dependency(spec, lineno, resolver.ts(file, spec)))
-        return deps
-    if ext == '.java':
-        for m in JAVA_IMPORT_PATTERN.finditer(content):
-            lineno = content.count('\n', 0, m.start()) + 1
-            deps.append(Dependency(m.group(1), lineno, resolver.java(m.group(1))))
         return deps
     if ext == '.go':
         specs: List[Tuple[str, int]] = []
