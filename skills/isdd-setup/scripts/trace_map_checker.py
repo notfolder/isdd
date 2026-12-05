@@ -134,6 +134,8 @@ class CodeSymbols:
         self.known: Set[str] = set()
         # 記号を抽出しない言語のファイルの中身（名前がファイルにあるかを見る）
         self.file_text: Dict[str, str] = {}
+        # 定義も実行文も無いファイル（空の __init__.py、再公開だけのファイルなど）。対応表に載せなくても警告しない
+        self.no_code: Set[str] = set()
         # テストファイルとその記号（DS-TS の行だけが指せる）
         self.test_files: Set[str] = set()
         self.test_symbols: Dict[str, str] = {}
@@ -197,13 +199,13 @@ def _walk_sources(root: Path, dirs: List[Path], excludes: Sequence[str] = ()):
                 rel = path.resolve().relative_to(root).as_posix()
             except ValueError:
                 rel = path.as_posix()
-            if path.name == '__init__.py' and not content.strip():
-                continue
             yield path, rel, lang, content
 
 
 def _extract(rel: str, lang: str, content: str, out: CodeSymbols) -> None:
     out.files.add(rel)
+    if source_scanner.has_no_code(content, lang):
+        out.no_code.add(rel)
     if lang not in SYMBOL_LANGS:
         out.file_only.add(rel)
         out.file_text[rel] = content
@@ -466,7 +468,7 @@ class TraceMapChecker:
                     self.errors.append(f"対応表 {lineno} 行目: コードに存在しない修飾名です（改名・削除の見落とし）: {qualified}")
 
         for rel in sorted(code.files):
-            if rel not in mapped_names:
+            if rel not in mapped_names and rel not in code.no_code:
                 self.unregistered.append(rel)
                 self.warnings.append(f"対応表に未登録のファイル: {rel}（DS-MD の行を追加するか、設計書に設計要素を追加する）")
         for qualified, kind in sorted(code.symbols.items()):

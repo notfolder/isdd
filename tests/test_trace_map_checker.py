@@ -345,5 +345,39 @@ class TraceMapCheckerTest(TempDirMixin, unittest.TestCase):
         self.assertEqual(code, 0, out)
 
 
+class NoCodeFileTest(TempDirMixin, unittest.TestCase):
+    """定義も実行文も無いファイル（空、宣言と import・再公開だけ）は、対応表に載せるものが無いので未登録の警告を出さない"""
+
+    def setUp(self):
+        super().setUp()
+        write(self.tmp, "docs/detail_design.md", DESIGN)
+        write(self.tmp, "src/hello.py", CODE)
+        write(self.tmp, "docs/trace_map.md", MAP)
+
+    def check(self):
+        return run_script("trace_map_checker.py", ["docs/detail_design.md", "docs/trace_map.md", "src", "--strict"], cwd=self.tmp)
+
+    def test_declaration_only_files_are_not_warned(self):
+        write(self.tmp, "src/__init__.py", '"""パッケージ"""\nfrom .hello import HelloPrinter\n__all__ = ["HelloPrinter"]\n')
+        write(self.tmp, "src/doc.go", "// Package src の説明\npackage src\n")
+        write(self.tmp, "src/mod.rs", "pub mod hello;\npub use hello::{A, B};\n")
+        write(self.tmp, "src/index.ts", "export * from './hello';\nexport { A } from './a';\n")
+        write(self.tmp, "src/AssemblyInfo.cs", 'using System.Runtime.CompilerServices;\n[assembly: InternalsVisibleTo("Tests")]\n')
+        write(self.tmp, "src/hello.h", "#pragma once\n#include <stdio.h>\n")
+        code, out = self.check()
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("未登録のファイル", out)
+
+    def test_files_with_code_are_still_warned(self):
+        cases = {"src/a.go": "package src\nvar N = 1\n", "src/b.rs": "pub mod hello;\nconst N: u32 = 1;\n",
+                 "src/c.ts": "import { a } from './a';\na();\n", "src/d.py": "from .hello import HelloPrinter\nHelloPrinter().print_hello()\n",
+                 "src/e.ts": "export const x = 1;\n"}
+        for name, body in cases.items():
+            write(self.tmp, name, body)
+        code, out = self.check()
+        for name in cases:
+            self.assertIn(f"未登録のファイル: {name}", out)
+
+
 if __name__ == "__main__":
     unittest.main()

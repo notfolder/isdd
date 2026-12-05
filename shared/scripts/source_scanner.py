@@ -593,6 +593,42 @@ def _ts_blank_comments_and_strings(content: str, root) -> str:
     return data.decode('utf-8', errors='replace')
 
 
+_DECLARATION_ONLY = re.compile(
+    r'^[ \t]*(?:'
+    r'(?:pub(?:\([^)\n]*\))?[ \t]+)?(?:package|namespace|mod|use|import|using|library|part)\b[^;{}\n]*(?:\{[^{}]*\}[^;{}\n]*)?'
+    r'|export[ \t]+(?:type[ \t]+)?(?:\*|\{[^{}]*\})[^;{}\n]*'
+    r'|\#[ \t]*(?:include|pragma|ifndef|define|endif|import)\b[^\n]*'
+    r'|\[assembly:[^\]\n]*\]'
+    r');?[ \t]*$', re.M)
+
+
+def has_no_code(content: str, ext: str) -> bool:
+    """定義も実行文も無いファイルか（空、コメントだけ、パッケージ・名前空間の宣言と import・再公開だけ）。
+    Python の空の __init__.py、Go の doc.go、Rust の mod.rs、TypeScript の再公開だけの index.ts など。対応表に載せるものが無い"""
+    lang = lang_of(ext)
+    if lang is None:
+        return not content.strip()
+    if lang == 'python':
+        try:
+            body = ast.parse(content).body
+        except SyntaxError:
+            return False
+        for node in body:
+            if isinstance(node, (ast.Import, ast.ImportFrom)):
+                continue
+            if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
+                continue
+            if isinstance(node, ast.Assign) and all(isinstance(t, ast.Name) and t.id == '__all__' for t in node.targets):
+                continue
+            return False
+        return True
+    result = scan(content, ext)
+    if result is None or result.defs:
+        return False
+    rest = _DECLARATION_ONLY.sub('', result.code)
+    return not rest.strip(' \t\r\n;{}')
+
+
 def tree_sitter_registered(ext: str) -> bool:
     """scripts/isdd/tree_sitter.json に登録した拡張子か"""
     return lang_of(ext) is None and ext.lower() in tree_sitter_config()[1]
