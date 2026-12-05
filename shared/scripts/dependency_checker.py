@@ -46,7 +46,8 @@ Dependency Checker Script
   読めない言語:
     規則の対象のディレクトリにあるのに読めない言語のファイルは、件数とファイル名を警告で出す（終了コードは変えない）。
   読み取れない書き方（近似）:
-    型を使わずに、ほかの層の関数だけを呼ぶ・extension のメンバーだけを使う書き方（Swift、Ruby）。文字列から型を引く書き方（Ruby の const_get）。
+    extension のメンバーだけを使う書き方（Swift）、文字列から型を引く書き方（Ruby の const_get）、
+    同じ名前のメソッドがプロジェクトにあるグローバル関数の呼び出し（Swift、Ruby。グローバル関数の呼び出しは、名前の出現で引く）。
     Rust の mod の入れ子、マクロが作る import、1 つのファイルに複数の名前空間を書いた C# の 2 つ目以降。
     C# の using を書かずに届く型（同じ名前空間、外側の名前空間、global using、*.csproj の Using）は、型名の出現で引く。
 """
@@ -249,6 +250,8 @@ class NameIndex:
         self.types: Dict[str, Set[str]] = {}               # 型の名前 → 定義しているファイル
         self.types_in_ns: Dict[Tuple[str, str], Set[str]] = {}
         self.scans: Dict[str, 'source_scanner.Scan'] = {}
+        self.functions: Dict[str, Set[str]] = {}           # 型に属さない関数（グローバル関数）の名前 → 定義しているファイル
+        self.method_names: Set[str] = set()                # 型の中のメソッドの名前（グローバル関数と同じ名前なら、呼び出しを見分けられない）
         self.global_ns: Set[str] = set()                   # C# の global using と、プロジェクトの設定の Using で、どのファイルにも届く名前空間
 
     def add(self, rel: str, scan: 'source_scanner.Scan') -> None:
@@ -256,6 +259,10 @@ class NameIndex:
         if scan.namespace:
             self.namespaces.setdefault(scan.namespace, set()).add(rel)
         for d in scan.defs:
+            if d.kind == 'function' and d.public:
+                self.functions.setdefault(d.name, set()).add(rel)
+            elif d.kind == 'method':
+                self.method_names.add(d.name)
             if d.kind == 'class':
                 self.types.setdefault(d.name, set()).add(rel)
                 self.types_in_ns.setdefault((scan.namespace, d.name), set()).add(rel)
@@ -427,6 +434,18 @@ def extract_named(file: Path, rel: str, content: str, resolver: 'Resolver', inde
                 continue
             m = re.search(r'(?<![\w.])' + re.escape(name) + r'(?!\w)', code)
             if m:
+                deps.append(Dependency(name, _lineno(code, m.start()), targets=sorted(files)))
+        # 型を使わずに、ほかのファイルのグローバル関数だけを呼ぶ依存。同じ名前のメソッドがプロジェクトにあるときと、
+        # 「.名前」の形（メソッドの呼び出し）は、どちらを呼んでいるか見分けられないので引かない
+        covered = {t for d in deps for t in d.targets}
+        call = r'[ \t]*\(' if lang == 'swift' else r'(?![\w?!]|[ \t]*=(?!=)|:)'
+        for name, files in sorted(index.functions.items()):
+            if rel in files or name in index.method_names or len(name) < 4 or set(files) <= covered:
+                continue
+            if not all(source_scanner.lang_of(Path(f).suffix) == lang for f in files):
+                continue
+            m = re.search(r'(?<![\w.:@$])' + re.escape(name) + call, code)
+            if m and not re.search(r'\b(?:func|def)[ \t]+$', code[max(0, m.start() - 12):m.start()]):
                 deps.append(Dependency(name, _lineno(code, m.start()), targets=sorted(files)))
     return deps
 

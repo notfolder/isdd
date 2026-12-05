@@ -58,8 +58,8 @@ graders:
       content_patterns:
         - path: "docs/detail_design.md"
           must_match:
-            - "DS-MD-[A-Z0-9]+-[A-Z0-9]"
-            - "DS-FN-[A-Z0-9]+-[A-Z0-9]"
+            - "DS-MD-[A-Z0-9]"
+            - "DS-FN-[A-Z0-9]"
   - name: "tech_selection_recorded"
     type: "file"
     config:

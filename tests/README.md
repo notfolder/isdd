@@ -57,6 +57,7 @@
 | `allow` は `from` 自身と allow 以外のプロジェクト内への依存を違反にし、外部モジュールは制限しない | dependency_checker | `test_python_allow_limits_project_imports_only` |
 | TypeScript の相対 import、Go のモジュールパス。読めない言語のファイルは違反にせず警告する | dependency_checker | `test_typescript_relative_import_is_resolved`、`test_go_module_import_is_resolved`、`test_unknown_language_is_warned_not_failed` |
 | C#・Kotlin・PHP は名前空間・パッケージで、Swift・Ruby は型名の出現で、Rust・Dart・C は import のパスで、プロジェクト内の依存を決める | dependency_checker | `test_csharp_namespace_is_resolved_to_project_files`、`test_kotlin_and_php_packages_are_resolved`、`test_swift_type_name_is_resolved_to_project_files`、`test_ruby_constant_is_resolved_without_require`、`test_rust_dart_and_c_imports_are_resolved_to_files` |
+| Swift・Ruby は、ほかのファイルが定義するグローバル関数（型に属さない関数）の呼び出しも、名前の出現で引く。同じ名前のメソッドがプロジェクトにある関数、非公開の関数、「.名前」の形、4 文字未満の名前は引かない | dependency_checker | `test_global_function_call_is_resolved_to_project_files` |
 | C# は、using を書かずに届く型（同じ名前空間、外側の名前空間、名前空間の無い型、別のファイルの `global using`、`*.csproj` の `<Using Include>`）を、型名の出現で引く。Kotlin・Scala・PHP は同じ名前空間（パッケージ）の型を引く | dependency_checker | `test_csharp_types_reachable_without_using` |
 | `deny` の外部の名前は、名前空間でも型名でも書け、import が無くてもコード中の出現で拾う。コメントと文字列の中、プロジェクト内のパスと同じ語は拾わない | dependency_checker | `test_csharp_external_deny_by_namespace_and_type_name`、`test_project_path_in_deny_is_not_matched_as_a_name` |
 | 判定できない依存（同じ名前空間を規則の違うディレクトリが持つ）は警告で、違反にしない | dependency_checker | `test_namespace_shared_by_layers_is_ambiguous_warning` |

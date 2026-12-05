@@ -151,6 +151,29 @@ class DependencyCheckerTest(TempDirMixin, unittest.TestCase):
         self.assertIn("判定できない依存 1 件", out)
         self.assertIn("層ごとに分けてください", out)
 
+    # Swift・Ruby: 型を使わずに、ほかの層のグローバル関数だけを呼ぶ依存を、関数の名前の出現で引く
+    def test_global_function_call_is_resolved_to_project_files(self):
+        self.rules([{"from": "Sources/App/Infra", "deny": ["Sources/App/Service"]}])
+        write(self.tmp, "Sources/App/Service/Sync.swift", "func makeSync() -> Int { 1 }\nprivate func hiddenSync() -> Int { 2 }\nfinal class Runner { func loadAll() { } }\nfunc loadAll() { }\n")
+        write(self.tmp, "Sources/App/Infra/Client.swift", "struct Client {\n    let i = makeSync()\n}\n")
+        code, out = self.sources("Sources")
+        self.assertEqual(code, 1, out)
+        self.assertIn("Client.swift:2 → Sources/App/Service/Sync.swift", out)
+        # メソッドの呼び出し、同じ名前のメソッドがある関数、非公開の関数、文字列とコメント、呼び出しでない出現は引かない
+        write(self.tmp, "Sources/App/Infra/Client.swift",
+              "struct Client {\n    let makeSync = 1  // makeSync()\n    func go(x: Other) { x.makeSync(); loadAll(); _ = \"makeSync()\"; hiddenSync() }\n}\n")
+        code, out = self.sources("Sources")
+        self.assertEqual(code, 0, out)
+        self.rules([{"from": "lib/infra", "deny": ["lib/service"]}])
+        write(self.tmp, "lib/service/sync.rb", "def make_sync\n  1\nend\n")
+        write(self.tmp, "lib/infra/client.rb", "class Client\n  def go\n    make_sync\n  end\nend\n")
+        code, out = self.sources("lib")
+        self.assertEqual(code, 1, out)
+        self.assertIn("lib/infra/client.rb:3 → lib/service/sync.rb", out)
+        write(self.tmp, "lib/infra/client.rb", "class Client\n  def go(other)\n    make_sync = 2 # make_sync\n    other.make_sync\n    :make_sync\n    { make_sync: 1 }\n  end\nend\n")
+        code, out = self.sources("lib")
+        self.assertEqual(code, 0, out)
+
     # C#: using を書かずに届く型（同じ名前空間、外側の名前空間、別のファイルの global using、*.csproj の Using）を、型名の出現で引く
     def test_csharp_types_reachable_without_using(self):
         self.rules([{"from": "ext", "deny": ["src"]}])
