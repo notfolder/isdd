@@ -43,12 +43,13 @@ Dependency Checker Script
     （暗黙の using、標準ライブラリに入っている型、自動で読み込まれるライブラリを拾うため）。
   判定できない依存（警告。終了コードは変えない）:
     依存先の名前空間や型名を、規則で扱いの違う複数のディレクトリが持っているとき。層ごとに名前空間・型名を分ける。
+    依存先が、依存してはいけない先のファイルを再公開しているまとめのファイルのとき（Dart の export、TypeScript の export … from、
+    Python の __init__.py の import）。そこから何を使っているかは読まない。
   読めない言語:
     規則の対象のディレクトリにあるのに読めない言語のファイルは、件数とファイル名を警告で出す（終了コードは変えない）。
   読み取れない書き方（近似）:
     extension のメンバーだけを使う書き方（Swift）、文字列から型を引く書き方（Ruby の const_get）、
     同じ名前のメソッドがプロジェクトにあるグローバル関数の呼び出し（Swift、Ruby。グローバル関数の呼び出しは、名前の出現で引く）。
-    まとめのファイル（再 export。Dart の export、TypeScript の index、Python の __init__）を経由して届く、その先のファイルへの依存。
     Rust の mod の入れ子、マクロが作る import、1 つのファイルに複数の名前空間を書いた C# の 2 つ目以降。
     C# の using を書かずに届く型（同じ名前空間、外側の名前空間、global using、*.csproj の Using）は、型名の出現で引く。
 """
@@ -108,6 +109,30 @@ def _under(path: str, prefix: str) -> bool:
     return path == prefix or path.startswith(prefix + '/')
 
 
+def _strip_jsonc(text: str) -> str:
+    """JSON のコメント（// と /* */）と末尾のコンマを外す。文字列の中は触らない"""
+    out: List[str] = []
+    i, n = 0, len(text)
+    while i < n:
+        ch = text[i]
+        if ch == '"':
+            j = i + 1
+            while j < n and text[j] != '"':
+                j += 2 if text[j] == '\\' else 1
+            out.append(text[i:j + 1])
+            i = j + 1
+        elif text.startswith('//', i):
+            while i < n and text[i] != '\n':
+                i += 1
+        elif text.startswith('/*', i):
+            end = text.find('*/', i + 2)
+            i = n if end < 0 else end + 2
+        else:
+            out.append(ch)
+            i += 1
+    return re.sub(r',(\s*[}\]])', r'\1', ''.join(out))
+
+
 class Resolver:
     """import をプロジェクト内のファイルパスに解決する"""
 
@@ -127,6 +152,8 @@ class Resolver:
             self.roots.append(root)
         self.go_module = self._read_go_module()
         self.dart_package, self.dart_root = self._read_dart_package()
+        self.ts_bases: List[Path] = []   # tsconfig の baseUrl（ここからの書き方は、外部のパッケージより先に解決される）
+        self.ts_paths = self._read_ts_paths()
 
     def _read_go_module(self) -> Optional[str]:
         gomod = self.root / 'go.mod'
@@ -181,12 +208,14 @@ class Resolver:
                 elif target.with_suffix('.py').is_file():
                     resolved = self._rel(target.with_suffix('.py'))
                 raw = '.' * node.level + mod
-                if resolved is None and target.is_dir() is False:
-                    # from . import x の x がモジュールのこともある
+                if not mod:
+                    # from . import x、from .. import x の x が、モジュールかパッケージのこともある
                     for alias in node.names:
                         sub = target / (alias.name + '.py')
                         if sub.is_file():
-                            out.append((raw + '.' + alias.name, self._rel(sub)))
+                            out.append((raw + alias.name, self._rel(sub)))
+                        elif (target / alias.name).is_dir():
+                            out.append((raw + alias.name, self._rel(target / alias.name)))
                     if out:
                         return out
                 out.append((raw, resolved))
@@ -202,12 +231,38 @@ class Resolver:
                     out.append((mod, resolved))
         return out
 
-    def ts(self, file: Path, spec: str) -> Optional[str]:
-        if not spec.startswith('.'):
-            return None
-        target = (file.parent / spec).resolve()
+    def _read_ts_paths(self) -> List[Tuple[str, str, Path]]:
+        """tsconfig.json / jsconfig.json の paths（別名）を、(別名の先頭, 別名の末尾, 置き換え先) の並びで返す"""
+        out: List[Tuple[str, str, Path]] = []
+        for name in ('tsconfig.json', 'jsconfig.json'):
+            conf = self.root / name
+            if not conf.is_file():
+                continue
+            try:
+                data = json.loads(_strip_jsonc(conf.read_text(encoding='utf-8', errors='replace')))
+            except ValueError:
+                continue
+            options = data.get('compilerOptions', {}) if isinstance(data, dict) else {}
+            base = (self.root / str(options.get('baseUrl', '.'))).resolve()
+            if options.get('baseUrl') and base not in self.ts_bases:
+                self.ts_bases.append(base)
+            paths = options.get('paths', {})
+            for alias, targets in (paths.items() if isinstance(paths, dict) else []):
+                head, star, tail = alias.partition('*')
+                for target in (targets if isinstance(targets, list) else []):
+                    out.append((head, tail if star else None, base / str(target)))
+        return out
+
+    def _ts_file(self, target: Path) -> Optional[str]:
         if target.is_file():
             return self._rel(target)
+        # ESM の書き方（./sync.js と書いて sync.ts を指す）
+        for js, alts in (('.js', ('.ts', '.tsx')), ('.jsx', ('.tsx',)), ('.mjs', ('.mts',)), ('.cjs', ('.cts',))):
+            if target.name.endswith(js):
+                for alt in alts:
+                    cand = target.with_name(target.name[:-len(js)] + alt)
+                    if cand.is_file():
+                        return self._rel(cand)
         for suffix in TS_INDEX_CANDIDATES:
             cand = Path(str(target) + suffix)
             if cand.is_file():
@@ -215,6 +270,24 @@ class Resolver:
         if target.is_dir():
             return self._rel(target)
         return None
+
+    def ts(self, file: Path, spec: str) -> Optional[str]:
+        if not spec.startswith('.'):
+            for head, tail, target in self.ts_paths:
+                if tail is None:
+                    if spec == head:
+                        return self._ts_file(target)
+                elif spec.startswith(head) and spec.endswith(tail) and len(spec) >= len(head) + len(tail):
+                    middle = spec[len(head):len(spec) - len(tail)] if tail else spec[len(head):]
+                    found = self._ts_file(Path(str(target).replace('*', middle)))
+                    if found:
+                        return found
+            for base in self.ts_bases:
+                found = self._ts_file(base / spec)
+                if found:
+                    return found
+            return None
+        return self._ts_file((file.parent / spec).resolve())
 
     def java(self, dotted: str) -> Optional[str]:
         return self._find(dotted, ('.java', '.kt'))
@@ -568,12 +641,23 @@ def extract_dependencies(file: Path, rel: str, content: str, resolver: Resolver)
             if isinstance(node, (ast.Import, ast.ImportFrom)):
                 for raw, resolved in resolver.python(file, node):
                     deps.append(Dependency(raw, getattr(node, 'lineno', 0), resolved))
+            elif isinstance(node, ast.Call) and node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
+                # 文字列で書く import（importlib.import_module("a.b")、__import__("a.b")）
+                func = node.func
+                name = func.attr if isinstance(func, ast.Attribute) else getattr(func, 'id', '')
+                target = node.args[0].value
+                if name in ('import_module', '__import__') and re.fullmatch(r'[A-Za-z_][\w.]*', target):
+                    deps.append(Dependency(target, getattr(node, 'lineno', 0), resolver._find(target, PY_EXTS)))
         return deps
     if ext in TS_EXTS:
+        scan = source_scanner.scan(content, ext)
+        code = scan.code if scan is not None else content
         for m in TS_IMPORT_PATTERN.finditer(content):
             spec = next((g for g in m.groups() if g), None)
             if not spec:
                 continue
+            if code[m.start():m.start() + 6] != content[m.start():m.start() + 6]:
+                continue   # コメントか文字列の中
             lineno = content.count('\n', 0, m.start()) + 1
             deps.append(Dependency(spec, lineno, resolver.ts(file, spec)))
         return deps
@@ -605,11 +689,65 @@ class Result:
         self.checked = 0
 
 
+TS_REEXPORT = re.compile(r"""(?<![\w$.])export\s+(?:type\s+)?(?:\*(?:\s+as\s+\w+)?|\{[^}]*\})\s*from\s*['"]([^'"]+)['"]""")
+DART_REEXPORT = re.compile(r"""^[ \t]*export[ \t]+['"]([^'"]+)['"]""", re.MULTILINE)
+
+
+def _direct_reexports(root: Path, resolver: Resolver, rel: str) -> List[str]:
+    """まとめのファイルが再公開しているプロジェクト内のファイル（Dart の export、TypeScript の export … from、Python の __init__.py の import）"""
+    path = root / rel
+    if path.is_dir():
+        path = path / '__init__.py'
+    if not path.is_file():
+        return []
+    try:
+        content = path.read_text(encoding='utf-8')
+    except (UnicodeDecodeError, OSError):
+        return []
+    ext = path.suffix.lower()
+    found: List[Optional[str]] = []
+    if ext in TS_EXTS:
+        scan = source_scanner.scan(content, ext)
+        code = scan.code if scan is not None else content
+        found = [resolver.ts(path, m.group(1)) for m in TS_REEXPORT.finditer(content) if code[m.start():m.start() + 6] == content[m.start():m.start() + 6]]
+    elif ext == '.dart':
+        scan = source_scanner.scan(content, ext)
+        code = scan.code if scan is not None else content
+        for m in DART_REEXPORT.finditer(content):
+            if code[m.start():m.end()].strip().startswith('export'):
+                spec = m.group(1)
+                own = resolver.dart_package
+                if own and spec.startswith(f'package:{own}/'):
+                    cand = resolver.dart_root / 'lib' / spec[len(f'package:{own}/'):]
+                    found.append(resolver._rel(cand) if cand.is_file() else None)
+                elif not spec.startswith(('dart:', 'package:')):
+                    found.append(_resolve_file(root, resolver, path, spec, ()))
+    elif path.name == '__init__.py':
+        found = [d.targets[0] for d in (extract_dependencies(path, resolver._rel(path) or rel, content, resolver) or []) if d.targets]
+    return sorted({f for f in found if f})
+
+
+def reexported_files(root: Path, resolver: Resolver, rel: str, cache: Dict[str, List[str]]) -> List[str]:
+    """rel が直接・間接に再公開しているファイル（rel 自身を除く）"""
+    seen: Set[str] = set()
+    queue = [rel]
+    while queue and len(seen) < 200:
+        cur = queue.pop()
+        if cur not in cache:
+            cache[cur] = _direct_reexports(root, resolver, cur)
+        for nxt in cache[cur]:
+            if nxt != rel and nxt not in seen:
+                seen.add(nxt)
+                queue.append(nxt)
+    return sorted(seen)
+
+
 def check(root: Path, rules: List[dict], source_dirs: List[Path]) -> Result:
     """規則に照らして、違反・判定できない依存・読めない言語のファイルを返す"""
     resolver = Resolver(root, source_dirs)
     index = build_index(root, source_dirs)
     result = Result()
+    reexport_cache: Dict[str, List[str]] = {}
     for path, rel in _walk(root, source_dirs):
         applicable = [r for r in rules if _under(rel, str(r.get('from', '')))]
         if not applicable:
@@ -637,6 +775,18 @@ def check(root: Path, rules: List[dict], source_dirs: List[Path]) -> Result:
             reported: Set[str] = set()
             for dep in deps:
                 shown = dep.raw if not dep.is_project or len(dep.targets) > 1 else dep.targets[0]
+                # まとめのファイル（再公開）を経由して、依存してはいけない先に届くかもしれない依存。何を使ったかは読めないので警告にする
+                for target in dep.targets:
+                    if _under(target, src_dir) or any(_under(target, e) for e in denies):
+                        continue
+                    if allows and not any(_under(target, a) for a in allows):
+                        continue
+                    via = reexported_files(root, resolver, target, reexport_cache)
+                    bad = [v for v in via if any(_under(v, e) for e in denies)
+                           or (allows and not _under(v, src_dir) and not any(_under(v, a) for a in allows))]
+                    if bad:
+                        result.ambiguous.append(f"{rel}:{dep.lineno} → {target} は、{src_dir} から依存してはいけない先のファイルを再公開しています"
+                                                f"（{', '.join(bad[:3])}）。そこから何を使っているかは判定できません。再公開された先のものを使っているなら、規則に沿って直してください{tag}")
                 for entry in denies:
                     if dep.is_project:
                         under = [t for t in dep.targets if _under(t, entry)]

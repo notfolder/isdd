@@ -218,6 +218,67 @@ class DependencyCheckerTest(TempDirMixin, unittest.TestCase):
         check("Dart package import", [{"from": "lib/infra", "deny": ["lib/service"]}],
               {"pubspec.yaml": "name: app\n", "lib/service/sync.dart": "class SyncService {}\n", "lib/infra/client.dart": "import 'package:app/service/sync.dart';\n"}, ["lib"])
 
+    # 手で書いた違反で見つかった見逃しと誤検出の回帰（TypeScript・Python）
+    def test_typescript_and_python_import_forms(self):
+        import shutil
+
+        def check(label, rules, files, expect):
+            for d in ("src",):
+                shutil.rmtree(self.tmp / d, ignore_errors=True)
+            self.rules(rules)
+            for name, body in files.items():
+                write(self.tmp, name, body)
+            code, out = self.sources("src")
+            self.assertEqual(code, expect, label + "\n" + out)
+            return out
+        tr = [{"from": "src/infra", "deny": ["src/service"]}]
+        tbase = {"src/service/sync.ts": "export class SyncService {}\n",
+                 "tsconfig.json": '{\n  // 別名\n  "compilerOptions": { "baseUrl": ".", "paths": { "@/*": ["src/*"], "@service/*": ["src/service/*"], } }\n}\n'}
+        for label, body, expect in (
+                ("ESM の .js", "import { SyncService } from '../service/sync.js'\n", 1),
+                ("paths @/", "import { SyncService } from '@/service/sync'\n", 1),
+                ("paths @service/", "import { SyncService } from '@service/sync'\n", 1),
+                ("コメントと文字列", "// import { S } from '../service/sync'\nexport const s = \"import x from '../service/sync'\"\n/* require('../service/sync') */\n", 0),
+                ("外部のパッケージ", "import React from 'react'\nimport x from '@scope/pkg'\n", 0)):
+            check("TS " + label, tr, dict(tbase, **{"src/infra/client.ts": body}), expect)
+        (self.tmp / "tsconfig.json").unlink()
+        # tsconfig が無ければ、外部のパッケージと同じ名前の自分のファイルがあっても、外部として扱う
+        check("TS 外部と同じ名前のファイル", [{"from": "src/infra", "deny": ["src/react.ts"]}],
+              {"src/react.ts": "export const x = 1\n", "src/infra/client.ts": "import React from 'react'\n"}, 0)
+        pr = [{"from": "src/app/infra", "deny": ["src/app/service"]}]
+        pbase = {"src/app/__init__.py": "", "src/app/service/__init__.py": "", "src/app/service/sync.py": "class SyncService:\n    pass\n", "src/app/infra/__init__.py": ""}
+        for label, body, expect in (
+                ("from .. import パッケージ", "from .. import service\n", 1),
+                ("importlib", "import importlib\nm = importlib.import_module('app.service.sync')\n", 1),
+                ("__import__", "m = __import__('app.service.sync')\n", 1),
+                ("外部の import_module", "import importlib\nm = importlib.import_module('json')\nn = importlib.import_module(name)\n", 0)):
+            check("Python " + label, pr, dict(pbase, **{"src/app/infra/client.py": body}), expect)
+
+    # 依存してはいけない先のファイルを再公開しているまとめのファイルを import したら、違反にせず警告を出す
+    def test_reexporting_file_is_ambiguous_warning(self):
+        import shutil
+
+        def check(label, rules, files, warnings):
+            for d in ("src", "lib"):
+                shutil.rmtree(self.tmp / d, ignore_errors=True)
+            self.rules(rules)
+            for name, body in files.items():
+                write(self.tmp, name, body)
+            code, out = self.sources("src" if any(n.startswith("src/") for n in files) else "lib")
+            self.assertEqual(code, 0, label + "\n" + out)
+            self.assertEqual(out.count("再公開しています"), warnings, label + "\n" + out)
+        tr = [{"from": "src/infra", "deny": ["src/service"]}]
+        check("TS 2 段", tr, {"src/service/sync.ts": "export class S {}\n", "src/a.ts": "export * from './b'\n", "src/b.ts": "export { S } from './service/sync'\n",
+                              "src/infra/client.ts": "import { S } from '../a'\n"}, 1)
+        check("TS 関係ないまとめ", tr, {"src/util.ts": "export const x = 1\n", "src/a.ts": "export * from './util'\n", "src/infra/client.ts": "import { x } from '../a'\n"}, 0)
+        check("TS allow", [{"from": "src/infra", "allow": ["src/shared"]}],
+              {"src/service/sync.ts": "export class S {}\n", "src/shared/index.ts": "export * from '../service/sync'\n", "src/infra/client.ts": "import { S } from '../shared'\n"}, 1)
+        check("Python __init__", [{"from": "src/app/infra", "deny": ["src/app/service"]}],
+              {"src/app/__init__.py": "from .service.sync import SyncService\n", "src/app/service/__init__.py": "", "src/app/service/sync.py": "class SyncService:\n    pass\n",
+               "src/app/infra/__init__.py": "", "src/app/infra/client.py": "from app import SyncService\n"}, 1)
+        check("Dart export", [{"from": "lib/infra", "deny": ["lib/service"]}],
+              {"pubspec.yaml": "name: app\n", "lib/service/sync.dart": "class SyncService {}\n", "lib/all.dart": "export 'service/sync.dart';\n", "lib/infra/client.dart": "import '../all.dart';\n"}, 1)
+
     # C#: using を書かずに届く型（同じ名前空間、外側の名前空間、別のファイルの global using、*.csproj の Using）を、型名の出現で引く
     def test_csharp_types_reachable_without_using(self):
         self.rules([{"from": "ext", "deny": ["src"]}])
