@@ -190,8 +190,11 @@ graph LR
 | rq_integrity_checker.py | 要件定義書の RQ-* 内部整合性を検証（BK マッピング・フォーマット） | spec・逆引き。各スキルの同梱版を実行する |
 | rq_ds_link_checker.py | 要件 ID（RQ-*）と設計 ID（DS-*）の対応を、設計書の「要件と設計の対応表」の章だけから検証。問題があれば終了コード 1 | spec・build・逆引き。各スキルの同梱版を実行する |
 | trace_map_checker.py | 詳細設計書・対応表・コードの 3 者を突合し、壊れた参照（エラー）と未登録（警告）を検出。第 7 章の「実現する設計 ID」と 8-2 の E2E シナリオ（`DS-TS` → テスト関数）も確かめる。粒度は `function` / `class` | isdd-setup がプロジェクトの `scripts/isdd/` に複製し、`check.sh` から実行する |
-| dependency_checker.py | 設計書第 7 章の依存の規則（`scripts/isdd/dependencies.json`）に反する import を検出（Python・TypeScript / JavaScript・Java・Go） | 同上。`check.sh` が対応表チェックに続けて実行する |
+| dependency_checker.py | 設計書第 7 章の依存の規則（`scripts/isdd/dependencies.json`）に反する依存を検出（Python・TypeScript / JavaScript・Java・Kotlin・Scala・C#・Go・Rust・PHP・Dart・Swift・Ruby・C / C++。言語ごとの読み方は `trace-map-rules.md`）。判定できない依存は違反にせず警告にする。`--guard` は、進行中の変更の登録が無い規則の書き換えをコミット前に止める | 同上。`check.sh` が対応表チェックに続けて実行する |
 | acceptance_checker.py | 受け入れ判定。E2E の結果（JUnit XML、`e2e/results/`）を対応表の `DS-TS` 行と突き合わせ、要件定義書 第 7 章の「検証する要件ID」をたどって要件ごとの実装済み判定の表を出す。既定は警告だけ、`--strict` で不合格・未実行・要再実行を失敗扱い | 同上。`check.sh` が依存チェックに続けて実行する |
+| source_scanner.py | ソースから関数・クラスの定義、名前空間、テストファイルかどうかを読む。対応表チェックと依存チェックが共有する。同梱の処理で関数まで読めない言語は、プロジェクトが `scripts/isdd/tree_sitter.json` に登録したときだけ tree-sitter で読む | 同上。チェッカーが読み込む |
+| e2e_isolated.py | git に入るファイルだけを一時フォルダへ複製し、`.env` の無い状態で mock モードの E2E を実行する。実行の記録を `e2e/results/isolated_run.json` に残す | isdd-setup が、外部連携があるときだけ `scripts/isdd/` に複製する。設計書 8-4 の実行コマンドから呼ぶ |
+| tree_sitter_probe.py | tree-sitter の言語のパッケージが、対応表チェックに使えるか（定義を拾う問い合わせ `tags.scm` を持つか）を、パッケージを入れずに調べる | spec・逆引き。tree-sitter を使うかを聞く前に、同梱版を実行する |
 | unittest_junit.py | 標準ライブラリだけで unittest を実行して JUnit XML を書く（pytest が無い Python の E2E 用） | 同上。設計書 8-4 の実行コマンドから呼ぶ |
 | implementation_completeness_checker.py | E2E・README・docs/trace_map.md の存在を機械確認。docker compose と「初期ユーザー」は completeness.json に応じて要求 | 同上（`python3 scripts/isdd/implementation_completeness_checker.py .`） |
 | isdd_setup.py | コード用チェッカーを scripts/isdd/ に複製して版を VERSION に記録し、check.sh・pre-commit・completeness.json・dependencies.json（雛形）を生成し、以前の版が AGENTS.md と CLAUDE.md に追記した規則を消す。作業の決まりを使うときは commit-msg フック（issue 番号の無いコミットを拒否）も作る | isdd-setup に同梱 |
@@ -344,7 +347,7 @@ gh skill publish ./skills --dry-run
 ### 本番公開
 
 ```bash
-gh skill publish ./skills --tag v2.8.2
+gh skill publish ./skills --tag v2.9.0
 ```
 
 ---
@@ -391,6 +394,23 @@ bash install.sh
 - `skills/` の各スキルを、このリポジトリの `.agents/skills/<スキル>/` に過不足なくコピーする（OpenCode・Codex・Copilot・Gemini CLI 向け）。旧版の `isdd-common` と、v2.0 系のスキル（v2.1 で isdd-spec・isdd-build にまとめた 8 本）があれば消す。
 - `.claude/skills` から `../.agents/skills` へのシンボリックリンクを作る（Claude Code 向け）。
 - コピーした `.agents/skills/isdd-*/` と `.claude/` は `.gitignore` で追跡しない。`.agents/skills/mermaid-syntax-skill/` は、このリポジトリで文書の mermaid 図を書くときのために外部（re2zero/deepin-skills）から入れたスキルで、isdd としては配布しない。
+
+### v2.8.2 から更新する
+
+```bash
+# 全スキルを更新する（版を固定して入れた場合は、下の入れ直しを使う）
+gh skill update --all
+# 版を固定して入れ直す（--agent と --scope は最初に導入したときと同じ値にする）
+gh skill install notfolder/isdd --all --pin v2.9.0 --force
+```
+
+スキルの数と使い方は変わらない。更新後、各プロジェクトで `isdd-setup` を再実行する。再実行のあと、次の 3 つに当たるプロジェクトでは `bash scripts/isdd/check.sh --strict` が止まる。どれも、出力に次にすることが書いてある。
+
+| 当たるプロジェクト | 出る警告・違反 | すること |
+|---|---|---|
+| 外部連携がある | 「E2E を認証情報の無い複製で回した記録（`e2e/results/isolated_run.json`）が無い」 | mock モードの E2E を `python3 scripts/isdd/e2e_isolated.py --carry <git に入れない依存のフォルダ> --env <名前>=<値> -- <これまでの実行コマンド>` で回し直す。エージェントに実装後レビューを頼めば、エージェントが回し直す |
+| 同梱の処理で関数まで読めない言語（Vue、シェル、Lua など）のソースがある | 「tree-sitter を使うかの決定が記録されていない」 | 使わないなら `scripts/isdd/tree_sitter.json` に `{"unused": [".sh"]}` のように書く。使うなら isdd-spec（変更フロー）で設計の判断として決める |
+| 依存の規則（`scripts/isdd/dependencies.json`）がある | これまで見逃していた依存の違反（特に Java・C#・Kotlin・PHP・Rust・Dart）、「判定できない依存」の警告 | 違反はコードを規則に沿って直す。規則のほうを変えるなら isdd-spec で設計を見直す |
 
 ### v2.8.1 から更新する
 
@@ -676,6 +696,21 @@ MIT License です。全文は [LICENSE](LICENSE) にあります。スキル、
 - `measure/` の結果フォルダに残る計測題材のソース（各フォルダの `LICENSE` や `COPYING`）
 
 ## 変更履歴
+
+### v2.9.0
+
+- **対応表と依存の検査が読む言語を増やした。** ソースを読む処理を 1 つ（`source_scanner.py`）にまとめ、C#・Java・Kotlin・Swift・TypeScript / JavaScript・Go・Rust・PHP・C / C++・Dart・Scala・Ruby の関数とクラスまで読む。Python は今までどおり `ast` で読む。
+- **依存の検査を、読む 13 言語すべてで直した。** 名前空間・パッケージと型名から索引を作って依存を引く。言語ごとに違反を 6〜15 通り（合わせて 120 通り）書いて検査にかけ、見逃し（Java はソースの根が `src/main/java` だと 1 つも見つけられなかった、など）と誤検出（TypeScript のコメントの中の import、など）を直した。公開されているプロジェクトにもかけて、誤って引く依存を直した。判定できない依存は違反にせず警告にする。再公開しているまとめのファイル（Dart の `export`、TypeScript の `export … from`、Python の `__init__.py`）経由の依存も警告にする。見つけられない書き方は `shared/scripts/dependency_checker.py` の先頭に書いてある。
+- **依存の規則の書き換えを、コミット前に止める。** 進行中の変更の登録（`docs/active_change`）が無いのに、`scripts/isdd/dependencies.json` か設計書 第 7 章の依存の規則の表が書き換えられていると、pre-commit が止める。依存の検査の評価（Haiku、C# の題材）で、最後のコミットに違反が残ったのは、検査ありで 5 回中 0 回、検査なしで 5 回中 3 回だった。
+- **同梱の処理で関数まで読めない言語で、tree-sitter を選べる。** 設計の判断（逆引きはインタビュー）で、使うかを聞く。聞く前に、言語のパッケージが使えるかを `tree_sitter_probe.py` で調べ、使えなければ問いを出さずに「使わない」と決めて伝える。決定は `scripts/isdd/tree_sitter.json` に書く（使うなら版を固定、使わないなら `unused`）。関数まで読めない言語のソースがあるのに決定が無いと、対応表チェックが警告する。
+- **mock モードの E2E を、認証情報の無い複製で回す。** 外部連携があるとき、`isdd-setup` が `scripts/isdd/e2e_isolated.py` を置く。git に入るファイルだけを一時フォルダへ複製して実行するので、実物の外部システムを呼ぶテストは失敗する。実行の記録（`e2e/results/isolated_run.json`）が無いか、結果が記録より新しいと、受け入れ判定が警告する。以前の版で作ったプロジェクトを更新したあとの実装後レビュー（Haiku、5 回）で、5 回とも複製で回し直して記録を残した。
+- **実装後レビューで、E2E のテストコードを設計書 8-2 のシナリオと照らす。** E2E が終了コードしか確かめていない場面で、食い違いを伝えたのは、変更前 5 回中 2 回、変更後 5 回中 5 回。
+- **受け入れ判定が読める結果を増やした。** NUnit 3 形式を読む。時刻帯の無い時刻を協定世界時で書く実行器（.NET の JUnit 形式の出力、bats）の結果を、古い結果と読み違えていたのを直した。
+- **テストファイルの見分けを増やした。** `*.bats`、`*_test.sh`、`*_spec.lua`、`*_test.lua`、`*_test.exs` と、中のテストの印（`#[test]`、`@Test`、`[Fact]`、`it(`、シェルと Lua の `test_` で始まる関数の定義など）で数える。定義も実行文も無いファイルには、対応表への未登録の警告を出さない。
+- 設計書 8-4 に、XML の出力に要る別の部品（jest-junit、go-junit-report、JunitXml.TestLogger など）の名前を書くようにした（C# の通しの場面で、設計書に無い部品として実装が止まった回が 5 回中 1 回あった。直したあとの 5 回では 0 回）。
+- 言語を変えた通しの場面（設計から実装後レビューまで。Haiku、各 5 回）で、全項目が合格した回は、Python 4、シェル 4、C 4、C# 4、TypeScript 4、Swift 5、Ruby 4、Lua（tree-sitter）3。回数が少ないので、言語のあいだに差があるとは言えない。
+- `evals/run-claude-code.py` に、場面が前提にする道具をエージェントと採点の PATH に渡す指定（`--path-prepend`）を足し、`program` の採点の出力の全文を残すようにした。
+- 以前の版から更新したプロジェクトで `check.sh --strict` が止まる場合は、「v2.8.2 から更新する」に書いた。
 
 ### v2.8.2
 
