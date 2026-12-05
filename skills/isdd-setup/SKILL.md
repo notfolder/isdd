@@ -25,7 +25,7 @@ isdd は特定のエージェントに依存しない。`AGENTS.md`・`CLAUDE.md
 | ファイル | 役割 |
 |---|---|
 | `scripts/isdd_setup.py` | 導入を行うスクリプト |
-| `scripts/trace_map_checker.py` | 対応表チェッカー（プロジェクトの `scripts/isdd/` に複製する） |
+| `scripts/trace_map_checker.py`、`scripts/source_scanner.py` | 対応表チェッカーと、ソースを読む共通の処理（プロジェクトの `scripts/isdd/` に複製する） |
 | `scripts/dependency_checker.py` | 依存チェッカー（同上。設計書第 7 章の依存の規則で import を確かめる） |
 | `scripts/acceptance_checker.py` | 受け入れ判定のチェッカー（同上。E2E の結果を読む） |
 | `scripts/implementation_completeness_checker.py` | 実装完了チェッカー（同上） |

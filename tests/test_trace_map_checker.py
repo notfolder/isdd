@@ -121,12 +121,78 @@ class TraceMapCheckerTest(TempDirMixin, unittest.TestCase):
         code, out = self.run_checker(MAP + extra)
         self.assertEqual(code, 0, out)
 
-    def test_file_only_language_is_not_checked_for_symbols(self):
-        write(self.tmp, "docs/detail_design.md", DESIGN + "| `DS-MD-SVC-FT-PRINT-HELLO` | cs |\n| `DS-CL-SVC-FT-PRINT-HELLO` | cs |\n")
-        write(self.tmp, "src/Svc.cs", "public class Svc { }\n")
-        extra = "| `DS-MD-SVC-FT-PRINT-HELLO` | `src/Svc.cs` | |\n| `DS-CL-SVC-FT-PRINT-HELLO` | `src/Svc.cs::Svc` | |\n"
-        code, out = self.run_checker(MAP + extra)
+    CS_DESIGN = DESIGN + "| `DS-MD-SVC-FT-PRINT-HELLO` | cs |\n| `DS-CL-SVC-FT-PRINT-HELLO` | cs |\n| `DS-FN-RUN-FT-PRINT-HELLO` | cs |\n"
+    CS_CODE = """
+        namespace App.Services
+        {
+            // public class Ghost { public void Nope() { } }
+            public class Svc
+            {
+                public void Run(int id)
+                {
+                    if (id > 0) { Helper(); }
+                }
+                private void Helper() { }
+            }
+        }
+        """
+    CS_MAP = ("| `DS-MD-SVC-FT-PRINT-HELLO` | `src/Svc.cs` | |\n| `DS-CL-SVC-FT-PRINT-HELLO` | `src/Svc.cs::Svc` | |\n"
+              "| `DS-FN-RUN-FT-PRINT-HELLO` | `src/Svc.cs::Svc.Run` | |\n")
+
+    # trace-map-rules.md「言語ごとの確認の深さ」: C# もクラス・メソッドまで読む
+    def test_csharp_symbols_are_checked(self):
+        write(self.tmp, "docs/detail_design.md", self.CS_DESIGN)
+        write(self.tmp, "src/Svc.cs", self.CS_CODE)
+        code, out = self.run_checker(MAP + self.CS_MAP)
         self.assertEqual(code, 0, out)
+        code, out = self.run_checker(MAP + self.CS_MAP.replace("Svc.Run`", "Svc.Start`"), strict=False)
+        self.assertEqual(code, 1, out)
+        self.assertIn("存在しない修飾名", out)
+        write(self.tmp, "src/Svc.cs", self.CS_CODE.replace("private void Helper() { }", "private void Helper() { }\n        public void Extra() { }"))
+        code, out = self.run_checker(MAP + self.CS_MAP)
+        self.assertEqual(code, 1, out)
+        self.assertIn("未登録のメソッド: src/Svc.cs::Svc.Extra", out)
+        self.assertNotIn("Ghost", out)
+
+    # 非公開の関数は未登録の警告を出さない。対応表に書いてあれば存在を確かめる
+    def test_private_member_is_not_warned_but_can_be_mapped(self):
+        write(self.tmp, "docs/detail_design.md", self.CS_DESIGN + "| `DS-FN-HELPER-FT-PRINT-HELLO` | cs |\n")
+        write(self.tmp, "src/Svc.cs", self.CS_CODE)
+        code, out = self.run_checker(MAP + self.CS_MAP, strict=False)
+        self.assertNotIn("Helper", out)
+        code, out = self.run_checker(MAP + self.CS_MAP + "| `DS-FN-HELPER-FT-PRINT-HELLO` | `src/Svc.cs::Svc.Helper` | |\n")
+        self.assertEqual(code, 0, out)
+
+    def test_plain_method_name_is_still_accepted_for_java(self):
+        write(self.tmp, "docs/detail_design.md", self.CS_DESIGN)
+        write(self.tmp, "src/Svc.java", "public class Svc {\n    public void run(int id) {\n        if (id > 0) { return; }\n    }\n}\n")
+        java_map = ("| `DS-MD-SVC-FT-PRINT-HELLO` | `src/Svc.java` | |\n| `DS-CL-SVC-FT-PRINT-HELLO` | `src/Svc.java::Svc` | |\n"
+                    "| `DS-FN-RUN-FT-PRINT-HELLO` | `src/Svc.java::run` | |\n")
+        code, out = self.run_checker(MAP + java_map)
+        self.assertEqual(code, 0, out)
+
+    def test_csharp_test_function_can_be_mapped(self):
+        write(self.tmp, "docs/detail_design.md", DESIGN + "### 8-2. E2E テストのシナリオ\n| `DS-TS-ORDER-E2E` | シナリオ |\n")
+        write(self.tmp, "e2e/OrderTests.cs", "public class OrderTests\n{\n    [Test]\n    public void CancelOrder()\n    {\n    }\n}\n")
+        write(self.tmp, "docs/trace_map.md", MAP + "| `DS-TS-ORDER-E2E` | `e2e/OrderTests.cs::OrderTests.CancelOrder` | |\n")
+        args = ["docs/detail_design.md", "docs/trace_map.md", "src", "--tests", "e2e", "--strict"]
+        code, out = run_script("trace_map_checker.py", args, cwd=self.tmp)
+        self.assertEqual(code, 0, out)
+        write(self.tmp, "docs/trace_map.md", MAP + "| `DS-TS-ORDER-E2E` | `e2e/OrderTests.cs::OrderTests.Missing` | |\n")
+        code, out = run_script("trace_map_checker.py", args, cwd=self.tmp)
+        self.assertEqual(code, 1, out)
+        self.assertIn("テストに存在しない修飾名", out)
+
+    def test_file_only_language_checks_name_in_file(self):
+        write(self.tmp, "docs/detail_design.md", DESIGN + "| `DS-MD-SVC-FT-PRINT-HELLO` | lua |\n| `DS-FN-RUN-FT-PRINT-HELLO` | lua |\n")
+        write(self.tmp, "src/svc.lua", "function run_all()\nend\n")
+        lua = "| `DS-MD-SVC-FT-PRINT-HELLO` | `src/svc.lua` | |\n| `DS-FN-RUN-FT-PRINT-HELLO` | `src/svc.lua::run_all` | |\n"
+        code, out = self.run_checker(MAP + lua)
+        self.assertEqual(code, 0, out)
+        self.assertIn("確認対象外 1 件", out)
+        code, out = self.run_checker(MAP + lua.replace("run_all`", "run`"), strict=False)
+        self.assertEqual(code, 1, out)
+        self.assertIn("存在しない修飾名", out)
 
     def run_with_change(self, trace_map: str, change_design: str, strict: bool = True):
         write(self.tmp, ".history/20260508-add-bye/change_detail_design.md", change_design)

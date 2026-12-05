@@ -50,6 +50,7 @@ from typing import Optional
 RUNTIMES = ("container", "cli", "server", "desktop", "library", "unspecified")
 
 CHECKER_FILES = (
+    "source_scanner.py",
     "trace_map_checker.py",
     "dependency_checker.py",
     "acceptance_checker.py",

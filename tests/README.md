@@ -40,7 +40,11 @@
 | 粒度 `class` では、クラスかファイルが登録済みなら公開関数を未登録と扱わない。設計書の `DS-FN` は粒度にかかわらず要る | trace_map_checker | `test_class_granularity_accepts_unmapped_methods` |
 | 第 7 章の「実現する設計 ID」（`DS-MD` と同じ行の ID）は対応表に要る | trace_map_checker | `test_code_realized_id_on_ds_md_row_must_be_mapped` |
 | E2E シナリオ（`DS-TS`）はテスト関数に結ぶ。テストファイルを指せるのは `DS-TS` の行だけ。テストディレクトリがあるのに 8-2 の `DS-TS` が無ければ警告 | trace_map_checker | `test_ds_ts_row_points_to_test_function`、`test_non_ts_row_must_not_point_to_test_file` |
-| 言語ごとの確認の深さ（TS のアロー関数、記号を取れない言語はファイルの存在だけ） | trace_map_checker | `test_typescript_arrow_function_is_symbol`、`test_file_only_language_is_not_checked_for_symbols` |
+| 言語ごとの確認の深さ: 波かっこの言語と Ruby はクラス・関数・メソッドまで読む（1 行に型とメンバーが並ぶ書き方、複数行の引数、コメントと文字列の中の宣言、拡張とトレイトの実装を含む） | source_scanner | `test_source_scanner.py` の言語ごとのテスト |
+| TS のアロー関数は関数。C# などのクラス・メソッドも、改名を見落とすとエラー、足して登録しなければ警告。非公開の関数は警告を出さず、対応表に書けば存在を確かめる | trace_map_checker | `test_typescript_arrow_function_is_symbol`、`test_csharp_symbols_are_checked`、`test_private_member_is_not_warned_but_can_be_mapped` |
+| 以前の版が受け付けていた、Java・TypeScript のメソッドの「ファイル::関数名」の行はエラーにしない | trace_map_checker | `test_plain_method_name_is_still_accepted_for_java` |
+| C# などのテスト関数を `DS-TS` の行が指せる。存在しないテスト関数はエラー | trace_map_checker | `test_csharp_test_function_can_be_mapped` |
+| 記号を抽出しない言語は、名前がファイルの中にあれば確認対象外、無ければエラー | trace_map_checker | `test_file_only_language_checks_name_in_file` |
 | 走査の範囲は `--src`（ディレクトリかファイル）と `--exclude`（相対パスのグロブ）で決める。範囲の外は未登録にならない | trace_map_checker、dependency_checker | `test_source_file_as_scope_limits_scan`、`test_exclude_glob_skips_files`、`test_source_file_as_scope_checks_only_that_file` |
 | エラーと警告があるときは「直し方」を出す（設計書に無い DS-ID は設計書を書き足さず isdd-spec へ、未登録は設計書の DS-ID で登録するか isdd-spec へ、改名は対応表も直す、コードに ID を書かない）。合格なら出さない。規則を指示ファイルに書かないので、チェッカーの出力で伝える（2026-12-02） | trace_map_checker | `test_unknown_ds_id_shows_fix_hint`、`test_unregistered_function_shows_fix_hint`、`test_renamed_function_shows_fix_hint`、`test_passing_map_shows_no_fix_hint` |
 
