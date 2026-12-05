@@ -1,0 +1,41 @@
+<testsuites id="" name="" tests="3" failures="1" skipped="1" errors="0" time="0.208667">
+<testsuite name="pw/order.spec.js" timestamp="2030-01-01T15:00:08.908Z" hostname="host" tests="3" failures="1" skipped="1" time="0.003" errors="0">
+<testcase name="order › cancel order" classname="pw/order.spec.js" time="0.002">
+</testcase>
+<testcase name="order › failing order" classname="pw/order.spec.js" time="0.001">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|../js/test-results/pw-order-order-failing-order/error-context.md]]
+]]>
+</system-out>
+<failure message="expect(received).toBe(expected) // Object.is equality" type="expect.toBe">
+<![CDATA[  pw/order.spec.js:4:3 › order › failing order ─────────────────────────────────────────────────────
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 2
+    Received: 1
+
+      2 | test.describe('order', () => {
+      3 |   test('cancel order', async () => { expect(1).toBe(1); });
+    > 4 |   test('failing order', async () => { expect(1).toBe(2); });
+        |                                                 ^
+      5 |   test.skip('skipped order', async () => {});
+      6 | });
+      7 |
+        at /work/pw/order.spec.js:4:49
+
+    Error Context: test-results/pw-order-order-failing-order/error-context.md
+]]>
+</failure>
+</testcase>
+<testcase name="order › skipped order" classname="pw/order.spec.js">
+<properties>
+<property name="skip" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+</testsuite>
+</testsuites>

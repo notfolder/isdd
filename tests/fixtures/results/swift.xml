@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<testsuites>
+<testsuite name="TestResults" errors="0" tests="3" failures="1" time="0.215175375">
+<testcase classname="AppTests.OrderTests" name="testSkippedOrder" time="0.071718708">
+</testcase>
+<testcase classname="AppTests.OrderTests" name="testFailingOrder" time="0.07172575">
+<failure message="failure"></failure>
+</testcase>
+<testcase classname="AppTests.OrderTests" name="testCancelOrder" time="0.071730917">
+</testcase>
+</testsuite>
+</testsuites>

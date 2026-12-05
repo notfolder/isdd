@@ -183,7 +183,7 @@
 
 - E2E の実行コマンドを書く。isdd-build と tasks.md はこのコマンドをそのまま使う（例: コンテナなら `docker compose run --rm <テストサービス名> <テストコマンド>`、CLI なら `python3 -m pytest e2e` のような形）
 - テスト資産はプロジェクトルートの `e2e` 配下に置く。8-2 の各 `DS-TS-*` は、実装時に対応表の `DS-TS` の行でテスト関数（`e2e/...::関数名`）に結ぶ。対応表に無い `DS-TS` は対応表チェッカーが警告する
-- E2E の実行コマンドは、結果を JUnit XML でプロジェクトルートの `e2e/results/` に出す（例: pytest なら `--junitxml=e2e/results/e2e.xml`、pytest が無い Python なら `python3 scripts/isdd/unittest_junit.py -s e2e -o e2e/results/e2e.xml`、jest なら jest-junit、go test なら go-junit-report）。受け入れ判定がこの XML を対応表の `DS-TS` 行と突き合わせる（判定と照合の仕方は trace-map-rules.md の「受け入れ判定（acceptance_checker.py）」）。8-4 には、出力先と、使うテスト実行系の照合の単位（pytest・go test・JUnit（Java）は関数単位、jest 系はファイル単位）を書く。実行しないテストは skip にせず、この実行コマンドで全部実行する（skipped が 1 件でもあると未実行と判定されるため）
+- E2E の実行コマンドは、結果を JUnit XML か NUnit 3 形式の XML でプロジェクトルートの `e2e/results/` に出す（例: pytest なら `--junitxml=e2e/results/e2e.xml`、pytest が無い Python なら `python3 scripts/isdd/unittest_junit.py -s e2e -o e2e/results/e2e.xml`、jest なら jest-junit で `JEST_JUNIT_ADD_FILE_ATTRIBUTE=true`、vitest と Playwright は付属の junit の出力、go test なら go-junit-report、NUnit と Unity Test Framework は NUnit 3 形式、Swift は `swift test --parallel --xunit-output`）。受け入れ判定がこの XML を対応表の `DS-TS` 行と突き合わせる（判定と照合の仕方は trace-map-rules.md の「受け入れ判定（acceptance_checker.py）」）。8-4 には、出力先と、使うテスト実行系の照合の単位（pytest・go test・JUnit（Java）・NUnit・XCTest は関数単位、jest・vitest・Playwright はファイル単位）を書く。実行しないテストは skip にせず、この実行コマンドで全部実行する（skipped が 1 件でもあると未実行と判定されるため）
 - 外部連携がある場合、外部モックは `external/[システム名]/mock/` を正本とし、`e2e` 側はシンボリックリンクで参照する（Git 管理下に置く）。モードの切り替えはテスト実行コマンドで行う（コンテナなら docker compose プロファイルも）
 - 外部連携がある場合、モック方式（固定レスポンスファイル / ローカル HTTP サーバー / 既存のモックサーバーツール / 検証用の DB）と選んだ理由、ユーザー承認の記録を書き、モックを `DS-TS-*` で設計する
 - テスト環境を作るスクリプトは原則 bash で書き、複雑な処理はプロジェクトの言語か Python を使う

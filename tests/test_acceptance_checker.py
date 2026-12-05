@@ -3,6 +3,7 @@
 import os
 import time
 import unittest
+from pathlib import Path
 
 from helpers import TempDirMixin, run_script, write
 
@@ -72,6 +73,73 @@ def junit(cases, timestamp="2030-01-01T00:00:00"):
             inner = '<skipped message="s"/>'
         body += f'<testcase classname="{classname}" name="{name}" time="0.1">{inner}</testcase>'
     return f'<?xml version="1.0"?><testsuites><testsuite name="pytest" timestamp="{timestamp}" tests="{len(cases)}">{body}</testsuite></testsuites>'
+
+
+REAL_RESULTS = Path(__file__).resolve().parent / "fixtures" / "results"
+
+
+class RealFrameworkOutputTest(TempDirMixin, unittest.TestCase):
+    """各テストの実行器が実際に出した結果のファイル（tests/fixtures/results/）で、対応表の行に結べることを確かめる。
+
+    どの結果も、合格 1 本・不合格 1 本・飛ばした 1 本を含む（Swift は飛ばしたテストを合格と区別せずに出す）。
+    """
+
+    def verdicts(self, result_name, rows, tests_dir="e2e"):
+        write(self.tmp, "docs/requirements.md", REQ)
+        write(self.tmp, "docs/detail_design.md", DESIGN)
+        ids = ("DS-TS-ORDER-E2E", "DS-TS-CANCEL-E2E", "DS-TS-RESPONSE-TIME")
+        write(self.tmp, "docs/trace_map.md", "| DS-ID | 修飾名 | 備考 |\n|---|---|---|\n"
+              + "".join(f"| `{ds}` | `{q}` | |\n" for ds, q in zip(ids, rows)))
+        for q in rows:
+            write(self.tmp, q.split("::")[0], "\n")
+        write(self.tmp, "e2e/results/result.xml", (REAL_RESULTS / result_name).read_text(encoding="utf-8"))
+        code, out = run_script("acceptance_checker.py",
+                               ["docs/requirements.md", "docs/detail_design.md", "docs/trace_map.md",
+                                "--junit", "e2e/results/*.xml", "--tests", tests_dir], cwd=self.tmp)
+        self.assertEqual(code, 0, out)
+        return out
+
+    def assert_verdicts(self, out, order, cancel, response):
+        self.assertIn(f"DS-TS-ORDER-E2E: {order}", out)
+        self.assertIn(f"DS-TS-CANCEL-E2E: {cancel}", out)
+        self.assertIn(f"DS-TS-RESPONSE-TIME: {response}", out)
+
+    # NUnit 3 形式（NUnit、Unity Test Framework）。引数付きのテストはメソッド名で結ぶ
+    def test_nunit3_format(self):
+        out = self.verdicts("nunit3.xml", ["e2e/OrderTests.cs::OrderTests.CancelOrder", "e2e/OrderTests.cs::OrderTests.FailingOrder",
+                                           "e2e/OrderTests.cs::OrderTests.WithParam"])
+        self.assert_verdicts(out, "合格", "不合格", "合格")
+        out = self.verdicts("nunit3.xml", ["e2e/OrderTests.cs::OrderTests.SkippedOrder", "e2e/OrderTests.cs", "e2e/Other.cs"])
+        self.assert_verdicts(out, "未実行", "不合格", "未実行")
+
+    # .NET の JUnit 形式: classname は名前空間で、フォルダと一致しない。ファイルの行はクラス名で結ぶ
+    def test_dotnet_junit_logger(self):
+        out = self.verdicts("dotnet-junit.xml", ["e2e/OrderTests.cs::OrderTests.CancelOrder", "e2e/OrderTests.cs",
+                                                 "e2e/OrderTests.cs::OrderTests.WithParam"])
+        self.assert_verdicts(out, "合格", "不合格", "合格")
+
+    # vitest と Playwright は classname にテストファイルのパスを入れる
+    def test_vitest_and_playwright_file_rows(self):
+        out = self.verdicts("vitest.xml", ["e2e/order.vi.test.mjs", "e2e/other.test.mjs", "e2e/order.vi.test.mjs"])
+        self.assert_verdicts(out, "不合格", "未実行", "不合格")
+        out = self.verdicts("playwright.xml", ["pw/order.spec.js", "pw/other.spec.js", "pw/order.spec.js"], tests_dir="pw")
+        self.assert_verdicts(out, "不合格", "未実行", "不合格")
+
+    # jest-junit: file 属性を出す設定なら結べる。既定の出力にはファイルが無いので結べず、設定の直し方を案内する
+    def test_jest_junit_with_and_without_file_attribute(self):
+        rows = ["e2e/order.test.js", "e2e/other.test.js", "e2e/order.test.js"]
+        out = self.verdicts("jest-file.xml", rows)
+        self.assert_verdicts(out, "不合格", "未実行", "不合格")
+        self.assertNotIn("JEST_JUNIT_ADD_FILE_ATTRIBUTE", out)
+        out = self.verdicts("jest-default.xml", rows)
+        self.assert_verdicts(out, "未実行", "未実行", "未実行")
+        self.assertIn("JEST_JUNIT_ADD_FILE_ATTRIBUTE=true", out)
+
+    def test_swift_xctest_xunit_output(self):
+        out = self.verdicts("swift.xml", ["Tests/AppTests/OrderTests.swift::OrderTests.testCancelOrder",
+                                          "Tests/AppTests/OrderTests.swift::OrderTests.testFailingOrder",
+                                          "Tests/AppTests/OrderTests.swift"], tests_dir="Tests")
+        self.assert_verdicts(out, "合格", "不合格", "不合格")
 
 
 class AcceptanceCheckerTest(TempDirMixin, unittest.TestCase):

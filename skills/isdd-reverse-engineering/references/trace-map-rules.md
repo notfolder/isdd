@@ -101,9 +101,9 @@ python3 scripts/isdd/acceptance_checker.py docs/requirements.md docs/detail_desi
   | 合格 | 結んだ testcase が全部通った |
 
   `DS-TS` は、1 行でも不合格なら不合格、次に 1 行でも未実行なら未実行、次に 1 行でも要再実行なら要再実行、全行が合格のときだけ合格（1 行の合格で、結果の無い行やスキップした行を隠さない）。同じ testcase が複数の XML にあれば timestamp の新しいほうだけを使う（古い結果に別の実行の XML を足しても、古い結果は要再実行のまま）。実行しないテストは skip にせず、実行するか、対応表の行から外す。
-- 照合: 対応表の `e2e/test_x.py::test_y` は、testcase の名前（pytest のパラメータ `[...]`、go のサブテスト `/...` を除いた部分）が `test_y` で、ファイルが分かる形式（pytest の classname、`file` 属性）ならファイルも一致するもの。`e2e/.../OrderTest.java::OrderTest.testCancel` は classname の末尾のクラス名とメソッド名。テストファイルだけを指す行は、そのファイルの testcase 全部。jest 系はファイル単位の行で結ぶ。
+- 照合: 対応表の `e2e/test_x.py::test_y` は、testcase の名前（pytest のパラメータ `[...]`、go のサブテスト `/...` を除いた部分）が `test_y` で、ファイルが分かる形式（pytest の classname、`file` 属性）ならファイルも一致するもの。`e2e/.../OrderTest.java::OrderTest.testCancel` は classname の末尾のクラス名とメソッド名（NUnit の引数 `(...)` は除く）。テストファイルだけを指す行は、そのファイルの testcase 全部（`file` 属性、classname のファイルのパス、ファイル名と同じクラス名のどれかで決める）。jest・vitest・Playwright はファイル単位の行で結ぶ。ファイルが分からない結果しか無いときは、チェッカーが出し方を案内する。
 - 要件ごとの判定: `RQ-FT`・`RQ-UI`・`RQ-EX`・`RQ-NF`・`RQ-DT`・`RQ-OP` のすべてを表に出す。それを確かめる `RQ-TS` → `DS-TS`（か第 11 章の `DS-TS` への直接の対応）の結果をまとめ、全部合格なら「実装済み」、1 件でも不合格なら「不合格」、1 件でも実行されていなければ「未検証」。テストの経路が無い `RQ-NF`・`RQ-DT`・`RQ-OP` は、設計書 8-5 の表にあれば「確認済み（手動）」（確認結果が「確認済み」で確認日がある）か「未確認（手動）」、8-5 にも無ければ「検証方法なし」。除外要件（11-1）も対象に残す（設計を吸収先にまとめても、要件を確かめる義務は残るため。isdd-spec の requirement-exclusion.md）。Markdown の表で出す。`--strict` では、出力の末尾に「最終報告に貼る部分」（未マッピング一覧の表と、この表の合格以外の行）も出す。
-- E2E の実行コマンド（8-4）は JUnit XML を `e2e/results/` に出す。pytest が無い Python なら、`isdd-setup` が複製する `scripts/isdd/unittest_junit.py`（標準ライブラリだけで unittest を実行して XML を書く）を使う。テストディレクトリが無いときは判定を省く（E2E の有無は `implementation_completeness_checker.py` が確かめる）。
+- E2E の実行コマンド（8-4）は JUnit XML か NUnit 3 形式の XML を `e2e/results/` に出す。pytest が無い Python なら、`isdd-setup` が複製する `scripts/isdd/unittest_junit.py`（標準ライブラリだけで unittest を実行して XML を書く）を使う。テストディレクトリが無いときは判定を省く（E2E の有無は `implementation_completeness_checker.py` が確かめる）。
 - 終了コード: 既定では警告だけで 0。`--strict` では、不合格・未実行・要再実行の `DS-TS` か、未検証・不合格の要件が 1 件でもあれば 1。「未確認（手動）」と「検証方法なし」は表と件数に出すだけで終了コードを変えない（人しかできない確認を、チェッカーを通すために「確認済み」と書かせないため。残っている件数はユーザーに示す）。XML が 1 つも無ければ「未実行」として扱う。pre-commit は `--strict` を付けないので止まらない。
 
 ## 依存の規則（dependency_checker.py）
