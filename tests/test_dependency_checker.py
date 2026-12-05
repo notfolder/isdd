@@ -84,12 +84,128 @@ class DependencyCheckerTest(TempDirMixin, unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertIn("internal/ui/ui.go:5 → internal/db", out)
 
-    def test_unknown_language_is_not_checked(self):
+    def sources(self, *src):
+        return run_script("dependency_checker.py", ["scripts/isdd/dependencies.json"] + list(src), cwd=self.tmp)
+
+    # 読めない言語は違反にせず、規則の対象にあることを警告する
+    def test_unknown_language_is_warned_not_failed(self):
         self.rules([{"from": "src", "deny": ["anything"]}])
-        write(self.tmp, "src/main.rs", "use anything::x;\n")
+        write(self.tmp, "src/main.lua", "local x = require('anything')\n")
         code, out = self.run_checker()
         self.assertEqual(code, 0, out)
         self.assertIn("読めない言語のファイル 1 件", out)
+        self.assertIn("依存を読めない言語のファイルが 1 件あります", out)
+        self.assertIn("src/main.lua", out)
+
+    # C#: using と「名前空間.型名」を、ファイルが宣言している名前空間の索引で引く
+    def test_csharp_namespace_is_resolved_to_project_files(self):
+        self.rules([{"from": "src/Ui", "allow": ["src/Service"], "reason": "画面層は業務層だけ"}])
+        write(self.tmp, "src/Infra/OrderRepository.cs", "namespace App.Infra\n{\n    public class OrderRepository { public void Save() { } }\n}\n")
+        write(self.tmp, "src/Service/OrderService.cs", "using App.Infra;\nnamespace App.Service\n{\n    public class OrderService { }\n}\n")
+        write(self.tmp, "src/Ui/OrderPage.cs", "using System;\nusing App.Service;\nnamespace App.Ui\n{\n    public class OrderPage { }\n}\n")
+        code, out = self.run_checker()
+        self.assertEqual(code, 0, out)
+        write(self.tmp, "src/Ui/OrderPage.cs", "using App.Infra;\nnamespace App.Ui\n{\n    public class OrderPage { }\n}\n")
+        code, out = self.run_checker()
+        self.assertEqual(code, 1, out)
+        self.assertIn("src/Ui/OrderPage.cs:1 → src/Infra/OrderRepository.cs", out)
+        write(self.tmp, "src/Ui/OrderPage.cs", "namespace App.Ui\n{\n    // App.Infra.OrderRepository はコメント\n    public class OrderPage\n    {\n"
+                                          "        void Go() { new App.Infra.OrderRepository().Save(); }\n    }\n}\n")
+        code, out = self.run_checker()
+        self.assertEqual(code, 1, out)
+        self.assertIn("src/Ui/OrderPage.cs:6 → src/Infra/OrderRepository.cs", out)
+
+    # 外部の禁止先は、名前空間（using）でも型名（コードの中の出現）でも書ける。暗黙の using で using が無くても拾う
+    def test_csharp_external_deny_by_namespace_and_type_name(self):
+        self.rules([{"from": "src", "deny": ["System.Net.Http", "HttpClient"]}])
+        write(self.tmp, "src/Sync.cs", "using System.Net.Http.Headers;\nnamespace App\n{\n    public class Sync { }\n}\n")
+        code, out = self.run_checker()
+        self.assertEqual(code, 1, out)
+        self.assertIn("src/Sync.cs:1 → System.Net.Http.Headers", out)
+        write(self.tmp, "src/Sync.cs", "namespace App\n{\n    public class Sync\n    {\n        // HttpClient はコメント\n"
+                                       "        string s = \"HttpClient\";\n        void Go() { var c = new HttpClient(); }\n    }\n}\n")
+        code, out = self.run_checker()
+        self.assertEqual(code, 1, out)
+        self.assertIn("src/Sync.cs:7 → HttpClient", out)
+        self.assertEqual(out.count("依存してはいけない先です"), 1, out)
+        write(self.tmp, "src/Sync.cs", "namespace App\n{\n    public class Sync { void Go() { var c = new MyHttpClientFactory(); } }\n}\n")
+        code, out = self.run_checker()
+        self.assertEqual(code, 0, out)
+
+    # 禁止先がプロジェクト内のパスのとき、その語がコードに出てきても違反にしない
+    def test_project_path_in_deny_is_not_matched_as_a_name(self):
+        self.rules([{"from": "external/crm/src", "deny": ["src"]}])
+        write(self.tmp, "src/App.cs", "namespace App { public class Main { } }\n")
+        write(self.tmp, "external/crm/src/Client.cs", "namespace Crm { public class Client { string src = \"\"; } }\n")
+        code, out = self.sources("src", "external/crm/src")
+        self.assertEqual(code, 0, out)
+
+    # 同じ名前空間を、規則で扱いの違うディレクトリが使っていると判定できない。警告にして違反にしない
+    def test_namespace_shared_by_layers_is_ambiguous_warning(self):
+        self.rules([{"from": "src/Ui", "deny": ["src/Infra"]}])
+        write(self.tmp, "src/Infra/Repo.cs", "namespace App\n{\n    public class Repo { }\n}\n")
+        write(self.tmp, "src/Service/Svc.cs", "namespace App\n{\n    public class Svc { }\n}\n")
+        write(self.tmp, "src/Ui/Page.cs", "using App;\nnamespace App.Ui\n{\n    public class Page { }\n}\n")
+        code, out = self.run_checker()
+        self.assertEqual(code, 0, out)
+        self.assertIn("判定できない依存 1 件", out)
+        self.assertIn("層ごとに分けてください", out)
+
+    # Swift: 同じモジュールの中は import が無いので、定義された型の名前の出現で引く
+    def test_swift_type_name_is_resolved_to_project_files(self):
+        self.rules([{"from": "Sources/App/Service", "deny": ["Sources/App/Infra", "URLSession"]}])
+        write(self.tmp, "Sources/App/Infra/StockClient.swift", "import Foundation\nstruct StockClient {\n    func fetch() { _ = URLSession.shared }\n}\n")
+        write(self.tmp, "Sources/App/Service/SyncService.swift", "import Foundation\nfinal class SyncService {\n    func run() { }\n}\n")
+        code, out = self.sources("Sources")
+        self.assertEqual(code, 0, out)
+        write(self.tmp, "Sources/App/Service/SyncService.swift", "final class SyncService {\n    let client = StockClient()\n    func run() { _ = URLSession.shared }\n}\n")
+        code, out = self.sources("Sources")
+        self.assertEqual(code, 1, out)
+        self.assertIn("SyncService.swift:2 → Sources/App/Infra/StockClient.swift", out)
+        self.assertIn("SyncService.swift:3 → URLSession", out)
+
+    # Ruby: 自動読み込みで require が無くても、定数の名前の出現で引く
+    def test_ruby_constant_is_resolved_without_require(self):
+        self.rules([{"from": "app/services", "deny": ["app/clients", "Faraday", "net/http"]}])
+        write(self.tmp, "app/clients/stock_client.rb", "class StockClient\n  def fetch\n    Faraday.get('x')\n  end\nend\n")
+        write(self.tmp, "app/services/sync_service.rb", "class SyncService\n  def run\n    # StockClient と Faraday はコメント\n  end\nend\n")
+        code, out = self.sources("app")
+        self.assertEqual(code, 0, out)
+        write(self.tmp, "app/services/sync_service.rb", "require 'net/http'\nclass SyncService\n  def run\n    StockClient.new.fetch\n    Faraday.get('y')\n  end\nend\n")
+        code, out = self.sources("app")
+        self.assertEqual(code, 1, out)
+        self.assertIn("sync_service.rb:1 → net/http", out)
+        self.assertIn("sync_service.rb:4 → app/clients/stock_client.rb", out)
+        self.assertIn("sync_service.rb:5 → Faraday", out)
+
+    def test_kotlin_and_php_packages_are_resolved(self):
+        self.rules([{"from": "src/ui", "deny": ["src/infra", "okhttp3", "GuzzleHttp"]}])
+        write(self.tmp, "src/infra/Repo.kt", "package app.infra\n\nclass Repo\n")
+        write(self.tmp, "src/ui/Page.kt", "package app.ui\n\nimport app.infra.Repo\nimport okhttp3.OkHttpClient\n\nclass Page\n")
+        write(self.tmp, "src/infra/Repo.php", "<?php\nnamespace App\\Infra;\n\nclass Repo { }\n")
+        write(self.tmp, "src/ui/Page.php", "<?php\nnamespace App\\Ui;\n\nuse App\\Infra\\Repo;\nuse GuzzleHttp\\Client;\n\nclass Page { }\n")
+        code, out = self.run_checker()
+        self.assertEqual(code, 1, out)
+        for expected in ("src/ui/Page.kt:3 → src/infra/Repo.kt", "src/ui/Page.kt:4 → okhttp3.OkHttpClient",
+                         "src/ui/Page.php:4 → src/infra/Repo.php", "src/ui/Page.php:5 → GuzzleHttp"):
+            self.assertIn(expected, out)
+
+    def test_rust_dart_and_c_imports_are_resolved_to_files(self):
+        self.rules([{"from": "src/ui", "deny": ["src/infra", "reqwest"]}, {"from": "lib/ui", "deny": ["lib/infra", "package:http"]},
+                    {"from": "c/ui", "deny": ["c/infra", "curl/curl.h"]}])
+        write(self.tmp, "Cargo.toml", "[package]\nname = \"app\"\n")
+        write(self.tmp, "src/infra/repo.rs", "pub struct Repo;\n")
+        write(self.tmp, "src/ui/page.rs", "use crate::infra::repo::Repo;\nuse reqwest::Client;\npub fn show() {}\n")
+        write(self.tmp, "lib/infra/repo.dart", "class Repo {}\n")
+        write(self.tmp, "lib/ui/page.dart", "import '../infra/repo.dart';\nimport 'package:http/http.dart';\nclass Page {}\n")
+        write(self.tmp, "c/infra/repo.h", "int repo_save(void);\n")
+        write(self.tmp, "c/ui/page.c", "#include \"../infra/repo.h\"\n#include <curl/curl.h>\nint show(void) { return 0; }\n")
+        code, out = self.sources("src", "lib", "c")
+        self.assertEqual(code, 1, out)
+        for expected in ("src/ui/page.rs:1 → src/infra/repo.rs", "src/ui/page.rs:2 → reqwest::Client",
+                         "lib/ui/page.dart:1 → lib/infra/repo.dart", "lib/ui/page.dart:2 → package:http/http.dart",
+                         "c/ui/page.c:1 → c/infra/repo.h", "c/ui/page.c:2 → curl/curl.h"):
+            self.assertIn(expected, out)
 
 
 if __name__ == "__main__":

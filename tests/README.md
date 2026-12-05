@@ -55,7 +55,10 @@
 | 規則が空、または規則ファイルが無ければ合格 | dependency_checker | `test_empty_rules_pass`、`test_missing_rules_file_passes` |
 | `deny` は外部モジュール名（先頭一致）とプロジェクト内のパス。相対 import と絶対 import を解決する | dependency_checker | `test_python_deny_external_module`、`test_python_deny_project_dir_resolves_relative_and_absolute_imports` |
 | `allow` は `from` 自身と allow 以外のプロジェクト内への依存を違反にし、外部モジュールは制限しない | dependency_checker | `test_python_allow_limits_project_imports_only` |
-| TypeScript の相対 import、Go のモジュールパス、読めない言語は確認対象外 | dependency_checker | `test_typescript_relative_import_is_resolved`、`test_go_module_import_is_resolved`、`test_unknown_language_is_not_checked` |
+| TypeScript の相対 import、Go のモジュールパス。読めない言語のファイルは違反にせず警告する | dependency_checker | `test_typescript_relative_import_is_resolved`、`test_go_module_import_is_resolved`、`test_unknown_language_is_warned_not_failed` |
+| C#・Kotlin・PHP は名前空間・パッケージで、Swift・Ruby は型名の出現で、Rust・Dart・C は import のパスで、プロジェクト内の依存を決める | dependency_checker | `test_csharp_namespace_is_resolved_to_project_files`、`test_kotlin_and_php_packages_are_resolved`、`test_swift_type_name_is_resolved_to_project_files`、`test_ruby_constant_is_resolved_without_require`、`test_rust_dart_and_c_imports_are_resolved_to_files` |
+| `deny` の外部の名前は、名前空間でも型名でも書け、import が無くてもコード中の出現で拾う。コメントと文字列の中、プロジェクト内のパスと同じ語は拾わない | dependency_checker | `test_csharp_external_deny_by_namespace_and_type_name`、`test_project_path_in_deny_is_not_matched_as_a_name` |
+| 判定できない依存（同じ名前空間を規則の違うディレクトリが持つ）は警告で、違反にしない | dependency_checker | `test_namespace_shared_by_layers_is_ambiguous_warning` |
 | `isdd-setup` は `dependencies.json` の雛形を無いときだけ作り、`check.sh` が対応表チェックと依存チェックの両方を実行する | isdd_setup | `test_dependency_rules_template_created_and_kept`、`test_check_sh_runs_both_checkers_with_tests_and_granularity`、`test_check_sh_fails_on_dependency_violation` |
 | 違反はコミット前のフックで止まり、`check.sh` とフックは止めた検査の名前と直す場所を出す。依存の違反の表示は、直せないときに依頼者へ報告することと、規則のファイルを書き換えないことを伝える | isdd_setup、dependency_checker | `test_pre_commit_stops_on_dependency_violation_and_names_the_check`、`test_check_sh_fails_on_dependency_violation` |
 

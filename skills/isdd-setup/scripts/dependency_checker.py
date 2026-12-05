@@ -20,8 +20,10 @@ Dependency Checker Script
     ]
   }
   - from:  規則を当てるディレクトリ（プロジェクトルートからの相対パス）。配下のファイルすべてに当てる
-  - deny:  依存してはいけない先。プロジェクト内のディレクトリかファイル（/ を含む）、または外部モジュール名
-           （python の requests、npm の axios、Go の github.com/... など。先頭の一致で判定する）
+  - deny:  依存してはいけない先。プロジェクト内のディレクトリかファイル（/ を含む）、または外部の名前
+           （モジュール・パッケージ・名前空間: python の requests、npm の axios、Go の github.com/...、
+           C# の System.Net.Http など。先頭の一致で判定する。型の名前: HttpClient、URLSession、Faraday など。
+           import に出てこない使い方を、コードの中の名前の出現で拾う）
   - allow: 依存してよいプロジェクト内のディレクトリ。これを書くと、from 自身と allow 以外のプロジェクト内への
            依存はすべて違反になる。外部モジュールは allow の対象外（deny でだけ制限する）
   - reason: 違反の表示に添える理由（省略可）
@@ -29,8 +31,22 @@ Dependency Checker Script
 
 判定:
   違反があれば終了コード 1。規則が無い、または違反が無ければ 0。
-  import を読める言語: Python（ast）、TypeScript / JavaScript、Java、Go（正規表現）。それ以外の言語は確認対象外として数える。
-  プロジェクト内への依存は、import をファイルパスに解決して判定する（解決できない import は外部モジュールとみなす）。
+  依存の読み方（言語ごとに 1 つ）:
+    Python（ast）、TypeScript / JavaScript、Java、Go … import をファイルパスに解決する。
+    C#、Kotlin、Scala、PHP … import（using / import / use）と、コードの中の「名前空間.」の出現を、
+        プロジェクトのファイルが宣言している名前空間・パッケージの索引で引く。
+    Swift、Ruby … プロジェクトのファイルが定義している型の名前の索引を作り、ほかのファイルでの型名の出現で引く
+        （同じモジュールの中や自動読み込みでは import が書かれないため）。import / require も読む。
+    Rust、Dart、C / C++ … use / import / #include をファイルパスに解決する。
+    索引に無い名前は外部とみなす。外部は deny の名前との照合だけで確かめる。
+    Python・TypeScript / JavaScript・Go 以外では、deny の名前がコードの中に単語として出てきても違反にする
+    （暗黙の using、標準ライブラリに入っている型、自動で読み込まれるライブラリを拾うため）。
+  判定できない依存（警告。終了コードは変えない）:
+    依存先の名前空間や型名を、規則で扱いの違う複数のディレクトリが持っているとき。層ごとに名前空間・型名を分ける。
+  読めない言語:
+    規則の対象のディレクトリにあるのに読めない言語のファイルは、件数とファイル名を警告で出す（終了コードは変えない）。
+  読み取れない書き方（近似）:
+    C# の global using と暗黙の using で届く自分たちの名前空間、Rust の mod の入れ子、マクロが作る import。
 """
 
 import ast
@@ -39,6 +55,9 @@ import re
 import sys
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import source_scanner  # noqa: E402
 
 SKIP_DIRS = {'node_modules', '.venv', 'venv', '__pycache__', 'dist', 'build', '.git', '.mypy_cache', '.pytest_cache'}
 PY_EXTS = ('.py',)
@@ -62,16 +81,20 @@ TEST_FILE_PATTERNS = [
 
 
 class Dependency:
-    """1 つの import。project_path はプロジェクト内に解決できたときだけ入る"""
+    """1 つの依存。プロジェクト内に解決できたときは targets に相対パスが入る（名前空間や型名は複数のファイルを指すことがある）"""
 
-    def __init__(self, raw: str, lineno: int, project_path: Optional[str]):
+    def __init__(self, raw: str, lineno: int, project_path: Optional[str] = None, targets: Optional[List[str]] = None):
         self.raw = raw
         self.lineno = lineno
-        self.project_path = project_path
+        self.targets: List[str] = sorted(set(targets)) if targets else ([project_path] if project_path else [])
 
     @property
     def is_project(self) -> bool:
-        return self.project_path is not None
+        return bool(self.targets)
+
+    @property
+    def project_path(self) -> Optional[str]:
+        return self.targets[0] if self.targets else None
 
 
 def _is_test_file(path: Path) -> bool:
@@ -198,6 +221,196 @@ class Resolver:
         return None
 
 
+# import を名前空間・パッケージの索引で引く言語（区切りの文字）
+NAMESPACE_LANGS = {'csharp': '.', 'kotlin': '.', 'scala': '.', 'php': '\\'}
+# 型の名前の出現で引く言語
+TYPE_NAME_LANGS = {'swift', 'ruby'}
+# deny の名前を、コードの中の出現でも探す言語
+NAME_OCCURRENCE_LANGS = {'csharp', 'java', 'kotlin', 'scala', 'php', 'swift', 'ruby', 'rust', 'dart', 'c'}
+IMPORT_PATTERNS = {
+    'csharp': re.compile(r'^[ \t]*(?:global[ \t]+)?using[ \t]+(?:static[ \t]+)?(?:\w+[ \t]*=[ \t]*)?([\w.]+)[ \t]*;', re.MULTILINE),
+    'kotlin': re.compile(r'^[ \t]*import[ \t]+([\w.]+)', re.MULTILINE),
+    'scala': re.compile(r'^[ \t]*import[ \t]+([\w.]+)', re.MULTILINE),
+    'php': re.compile(r'^[ \t]*use[ \t]+(?:function[ \t]+|const[ \t]+)?\\?([\w\\]+)', re.MULTILINE),
+    'swift': re.compile(r'^[ \t]*(?:@\w+[ \t]+)?import[ \t]+(?:(?:class|struct|enum|protocol|func|var|let|typealias)[ \t]+)?([\w.]+)', re.MULTILINE),
+    'rust': re.compile(r'^[ \t]*(?:pub(?:\([^)]*\))?[ \t]+)?use[ \t]+((?:::)?[\w:]+)', re.MULTILINE),
+}
+# 文字列の中に相手を書く import（コメントを除いた本文で行の位置を確かめ、元の本文から相手を読む）
+QUOTED_IMPORT_PATTERNS = {
+    'dart': re.compile(r'^[ \t]*(?:import|export|part)[ \t]+[\'"]([^\'"]+)[\'"]'),
+    'c': re.compile(r'^[ \t]*#[ \t]*include[ \t]*[<"]([^>"]+)[>"]'),
+    'ruby': re.compile(r'^[ \t]*(require_relative|require|load)[ \t]*\(?[ \t]*[\'"]([^\'"]+)[\'"]'),
+}
+
+
+class NameIndex:
+    """プロジェクトのファイルが宣言している名前空間・パッケージと、定義している型の名前の索引"""
+
+    def __init__(self) -> None:
+        self.namespaces: Dict[str, Set[str]] = {}          # 名前空間 → 宣言しているファイル
+        self.types: Dict[str, Set[str]] = {}               # 型の名前 → 定義しているファイル
+        self.types_in_ns: Dict[Tuple[str, str], Set[str]] = {}
+        self.scans: Dict[str, 'source_scanner.Scan'] = {}
+
+    def add(self, rel: str, scan: 'source_scanner.Scan') -> None:
+        self.scans[rel] = scan
+        if scan.namespace:
+            self.namespaces.setdefault(scan.namespace, set()).add(rel)
+        for d in scan.defs:
+            if d.kind == 'class':
+                self.types.setdefault(d.name, set()).add(rel)
+                self.types_in_ns.setdefault((scan.namespace, d.name), set()).add(rel)
+
+    def resolve_qualified(self, name: str, sep: str) -> List[str]:
+        """a.b.C を、宣言されている名前空間のうち最も長い先頭一致で引く。続く語がその名前空間の型なら、その型のファイルだけを返す"""
+        parts = [p for p in name.split(sep) if p]
+        for cut in range(len(parts), 0, -1):
+            ns = sep.join(parts[:cut])
+            if ns in self.namespaces:
+                if cut < len(parts) and (ns, parts[cut]) in self.types_in_ns:
+                    return sorted(self.types_in_ns[(ns, parts[cut])])
+                return sorted(self.namespaces[ns])
+        return []
+
+
+def build_index(root: Path, source_dirs: List[Path]) -> NameIndex:
+    index = NameIndex()
+    for path, rel in _walk(root, source_dirs):
+        if source_scanner.lang_of(path.suffix) is None:
+            continue
+        try:
+            content = path.read_text(encoding='utf-8')
+        except (UnicodeDecodeError, OSError):
+            continue
+        scan = source_scanner.scan(content, path.suffix)
+        if scan is not None:
+            index.add(rel, scan)
+    return index
+
+
+def _walk(root: Path, source_dirs: List[Path]):
+    seen: Set[Path] = set()
+    for src in source_dirs:
+        base = (root / src).resolve() if not src.is_absolute() else src
+        if not base.exists():
+            continue
+        for path in ([base] if base.is_file() else sorted(base.rglob('*'))):
+            if path.is_dir() or path in seen or any(part in SKIP_DIRS for part in path.parts) or _is_test_file(path):
+                continue
+            seen.add(path)
+            try:
+                yield path, path.resolve().relative_to(root).as_posix()
+            except ValueError:
+                continue
+
+
+def _lineno(text: str, pos: int) -> int:
+    return text.count('\n', 0, pos) + 1
+
+
+def _resolve_file(root: Path, resolver: 'Resolver', file: Path, spec: str, exts: Tuple[str, ...]) -> Optional[str]:
+    """相対パスの import（Dart、C / C++、Ruby）を、ファイルの場所とソースの根から探す"""
+    for base in [file.parent] + resolver.roots:
+        for ext in ('',) + exts:
+            cand = (base / (spec + ext))
+            if cand.is_file():
+                return resolver._rel(cand)
+    return None
+
+
+def _resolve_rust(resolver: 'Resolver', file: Path, spec: str) -> Optional[str]:
+    parts = [p for p in spec.split('::') if p]
+    if not parts or parts[0] not in ('crate', 'super', 'self'):
+        return None
+    if parts[0] == 'crate':
+        crate = next((d for d in [file.parent] + list(file.parents) if (d / 'Cargo.toml').is_file()), None)
+        base = (crate / 'src') if crate is not None else file.parent
+    else:
+        base = file.parent if parts[0] == 'self' or file.name in ('mod.rs', 'lib.rs', 'main.rs') else file.parent
+        if parts[0] == 'super':
+            base = base if file.name not in ('mod.rs', 'lib.rs', 'main.rs') else base.parent
+    rest = parts[1:]
+    for cut in range(len(rest), 0, -1):
+        for cand in (base.joinpath(*rest[:cut]).with_suffix('.rs'), base.joinpath(*rest[:cut], 'mod.rs')):
+            if cand.is_file():
+                return resolver._rel(cand)
+    return None
+
+
+def extract_named(file: Path, rel: str, content: str, resolver: 'Resolver', index: NameIndex) -> Optional[List[Dependency]]:
+    """名前の索引で依存を引く言語（C#、Kotlin、Scala、PHP、Swift、Ruby、Rust、Dart、C / C++）の依存を返す。対象の言語でなければ None"""
+    lang = source_scanner.lang_of(file.suffix)
+    if lang in (None, 'python', 'ts', 'java', 'go'):
+        return None
+    scan = index.scans.get(rel) or source_scanner.scan(content, file.suffix)
+    code = scan.code
+    deps: List[Dependency] = []
+    sep = NAMESPACE_LANGS.get(lang, '.')
+    import_spans: List[Tuple[int, int]] = []
+    if lang in IMPORT_PATTERNS:
+        for m in IMPORT_PATTERNS[lang].finditer(code):
+            raw = m.group(1)
+            import_spans.append(m.span())
+            if lang in NAMESPACE_LANGS:
+                targets = index.resolve_qualified(raw, sep)
+            elif lang == 'rust':
+                found = _resolve_rust(resolver, file, raw)
+                targets = [found] if found else []
+            else:   # swift: モジュール名と同じ名前のディレクトリがソースの根にあれば、プロジェクト内
+                found = next((resolver._rel(b / raw) for b in resolver.roots + [resolver.root / 'Sources'] if (b / raw).is_dir()), None)
+                targets = [found] if found else []
+            deps.append(Dependency(raw, _lineno(code, m.start()), targets=[t for t in targets if t != rel]))
+    if lang in QUOTED_IMPORT_PATTERNS:
+        raw_lines = content.split('\n')
+        for n, line in enumerate(code.split('\n')):
+            if n >= len(raw_lines) or not line.strip():
+                continue
+            m = QUOTED_IMPORT_PATTERNS[lang].match(raw_lines[n])
+            if not m or not line.lstrip().startswith(raw_lines[n].lstrip()[:3]):
+                continue
+            spec = m.group(m.lastindex)
+            if lang == 'dart':
+                found = None if spec.startswith(('dart:', 'package:')) else _resolve_file(resolver.root, resolver, file, spec, ())
+            elif lang == 'c':
+                found = _resolve_file(resolver.root, resolver, file, spec, ())
+            else:
+                found = _resolve_file(resolver.root, resolver, file, spec, ('.rb',))
+            deps.append(Dependency(spec, n + 1, found if found != rel else None))
+    if lang in NAMESPACE_LANGS:
+        # import を書かずに「名前空間.型名」と書く使い方
+        own = scan.namespace
+        for ns in index.namespaces:
+            if ns == own or sep not in ns and lang != 'php' and len(ns) < 4:
+                continue
+            for m in re.finditer(r'(?<![\w.\\])' + re.escape(ns) + re.escape(sep) + r'(\w+)', code):
+                if any(a <= m.start() < b for a, b in import_spans) or re.match(r'[ \t]*(?:namespace|package)\b', code[code.rfind('\n', 0, m.start()) + 1:m.start()]):
+                    continue
+                targets = index.resolve_qualified(m.group(0), sep)
+                deps.append(Dependency(m.group(0), _lineno(code, m.start()), targets=[t for t in targets if t != rel]))
+                break
+    if lang in TYPE_NAME_LANGS:
+        mine = {d.name for d in scan.defs if d.kind == 'class'}
+        for name, files in index.types.items():
+            if name in mine or rel in files or not all(source_scanner.lang_of(Path(f).suffix) == lang for f in files):
+                continue
+            m = re.search(r'(?<![\w.])' + re.escape(name) + r'(?!\w)', code)
+            if m:
+                deps.append(Dependency(name, _lineno(code, m.start()), targets=sorted(files)))
+    return deps
+
+
+def name_occurrences(content_code: str, entries: List[str]) -> List[Tuple[str, int]]:
+    """deny の名前のうち、コードの中に単語として出てくるもの（名前, 行番号）"""
+    found: List[Tuple[str, int]] = []
+    for entry in entries:
+        if '/' in entry or not re.fullmatch(r'[\w.:\\]+', entry):
+            continue
+        m = re.search(r'(?<![\w.:\\])' + re.escape(entry) + r'(?!\w)', content_code)
+        if m:
+            found.append((entry, _lineno(content_code, m.start())))
+    return found
+
+
 def extract_dependencies(file: Path, rel: str, content: str, resolver: Resolver) -> Optional[List[Dependency]]:
     """ファイルの import を返す。読めない言語なら None"""
     ext = file.suffix.lower()
@@ -240,63 +453,80 @@ def extract_dependencies(file: Path, rel: str, content: str, resolver: Resolver)
 
 
 def _module_matches(raw: str, entry: str) -> bool:
-    """外部モジュール名の一致（requests / requests.adapters / @scope/pkg / github.com/x/y/z）"""
-    raw, entry = raw.strip(), entry.strip()
-    return raw == entry or raw.startswith(entry + '.') or raw.startswith(entry + '/')
+    """外部モジュール名の一致（requests / requests.adapters / @scope/pkg / github.com/x/y/z / reqwest::Client / App\\Http）"""
+    raw, entry = raw.strip().lstrip(':\\'), entry.strip().lstrip(':\\')
+    return raw == entry or any(raw.startswith(entry + sep) for sep in ('.', '/', '::', '\\'))
 
 
-def check(root: Path, rules: List[dict], source_dirs: List[Path]) -> Tuple[List[str], int, int]:
-    """(違反の一覧, 確かめたファイル数, 読めない言語のファイル数) を返す"""
+class Result:
+    def __init__(self) -> None:
+        self.violations: List[str] = []
+        self.ambiguous: List[str] = []      # 判定できない依存（警告）
+        self.unreadable: List[str] = []     # 規則の対象にある、読めない言語のファイル
+        self.checked = 0
+
+
+def check(root: Path, rules: List[dict], source_dirs: List[Path]) -> Result:
+    """規則に照らして、違反・判定できない依存・読めない言語のファイルを返す"""
     resolver = Resolver(root, source_dirs)
-    violations: List[str] = []
-    checked = 0
-    unverified = 0
-    seen: Set[Path] = set()
-    for src in source_dirs:
-        base = (root / src).resolve() if not src.is_absolute() else src
-        if not base.exists():
+    index = build_index(root, source_dirs)
+    result = Result()
+    for path, rel in _walk(root, source_dirs):
+        applicable = [r for r in rules if _under(rel, str(r.get('from', '')))]
+        if not applicable:
             continue
-        for path in ([base] if base.is_file() else sorted(base.rglob('*'))):
-            if path.is_dir() or path in seen or any(part in SKIP_DIRS for part in path.parts) or _is_test_file(path):
-                continue
-            seen.add(path)
-            try:
-                rel = path.resolve().relative_to(root).as_posix()
-            except ValueError:
-                continue
-            applicable = [r for r in rules if _under(rel, str(r.get('from', '')))]
-            if not applicable:
-                continue
-            try:
-                content = path.read_text(encoding='utf-8')
-            except (UnicodeDecodeError, OSError):
-                continue
-            deps = extract_dependencies(path, rel, content, resolver)
-            if deps is None:
-                unverified += 1
-                continue
-            checked += 1
-            for rule in applicable:
-                src_dir = _norm(str(rule.get('from', '')))
-                reason = rule.get('reason') or ''
-                tag = f"（規則: {reason}）" if reason else ''
-                denies = [str(d) for d in rule.get('deny', []) or []]
-                allows = [str(a) for a in rule.get('allow', []) or []]
-                for dep in deps:
-                    for entry in denies:
-                        hit = (dep.is_project and _under(dep.project_path or '', entry)) or \
-                              (not dep.is_project and _module_matches(dep.raw, entry))
-                        if hit:
-                            target = dep.project_path if dep.is_project else dep.raw
-                            violations.append(f"{rel}:{dep.lineno} → {target} は {src_dir} から依存してはいけない先です{tag}")
-                            break
-                    if allows and dep.is_project:
-                        target = dep.project_path or ''
-                        if _under(target, src_dir) or any(_under(target, a) for a in allows):
+        try:
+            content = path.read_text(encoding='utf-8')
+        except (UnicodeDecodeError, OSError):
+            continue
+        lang = source_scanner.lang_of(path.suffix)
+        deps = extract_dependencies(path, rel, content, resolver)
+        if deps is None:
+            deps = extract_named(path, rel, content, resolver, index)
+        if deps is None:
+            if path.suffix.lower() in source_scanner.UNSCANNED_SOURCE_EXTS:
+                result.unreadable.append(rel)
+            continue
+        result.checked += 1
+        code = index.scans[rel].code if rel in index.scans else content
+        for rule in applicable:
+            src_dir = _norm(str(rule.get('from', '')))
+            reason = rule.get('reason') or ''
+            tag = f"（規則: {reason}）" if reason else ''
+            denies = [str(d) for d in rule.get('deny', []) or []]
+            allows = [str(a) for a in rule.get('allow', []) or []]
+            reported: Set[str] = set()
+            for dep in deps:
+                shown = dep.raw if not dep.is_project or len(dep.targets) > 1 else dep.targets[0]
+                for entry in denies:
+                    if dep.is_project:
+                        under = [t for t in dep.targets if _under(t, entry)]
+                        if under and len(under) < len(dep.targets):
+                            result.ambiguous.append(f"{rel}:{dep.lineno} → {dep.raw} は、依存してはいけない先（{_norm(entry)}）とそれ以外の"
+                                                    f"両方にあります（{', '.join(dep.targets)}）。名前空間か型名を層ごとに分けてください{tag}")
                             continue
-                        violations.append(f"{rel}:{dep.lineno} → {target} は {src_dir} から依存してよい先"
-                                          f"（{src_dir}, {', '.join(_norm(a) for a in allows)}）にありません{tag}")
-    return violations, checked, unverified
+                        hit = bool(under)
+                    else:
+                        hit = _module_matches(dep.raw, entry)
+                    if hit:
+                        reported.add(entry)
+                        result.violations.append(f"{rel}:{dep.lineno} → {shown} は {src_dir} から依存してはいけない先です{tag}")
+                        break
+                if allows and dep.is_project:
+                    ok = [t for t in dep.targets if _under(t, src_dir) or any(_under(t, a) for a in allows)]
+                    if len(ok) == len(dep.targets):
+                        continue
+                    allowed = f"{src_dir}, {', '.join(_norm(a) for a in allows)}"
+                    if ok:
+                        result.ambiguous.append(f"{rel}:{dep.lineno} → {dep.raw} は、依存してよい先（{allowed}）とそれ以外の"
+                                                f"両方にあります（{', '.join(dep.targets)}）。名前空間か型名を層ごとに分けてください{tag}")
+                    else:
+                        result.violations.append(f"{rel}:{dep.lineno} → {shown} は {src_dir} から依存してよい先（{allowed}）にありません{tag}")
+            if lang in NAME_OCCURRENCE_LANGS:
+                # import に出てこない使い方（暗黙の using、標準ライブラリの型、自動で読み込まれるライブラリ）
+                for entry, lineno in name_occurrences(code, [d for d in denies if d not in reported and not (root / d).exists()]):
+                    result.violations.append(f"{rel}:{lineno} → {entry} は {src_dir} から依存してはいけない先です{tag}")
+    return result
 
 
 def main() -> None:
@@ -326,9 +556,17 @@ def main() -> None:
         print("依存の規則は無い（詳細設計書 第 7 章に依存の規則があれば dependencies.json に書き写す）")
         print("✓ 依存チェックに合格しました（規則なし）")
         sys.exit(0)
-    violations, checked, unverified = check(root, rules, source_dirs)
-    print(f"規則 {len(rules)} 件 / 確かめたファイル {checked} 件 / import を読めない言語のファイル {unverified} 件")
+    result = check(root, rules, source_dirs)
+    violations = result.violations
+    print(f"規則 {len(rules)} 件 / 確かめたファイル {result.checked} 件 / import を読めない言語のファイル {len(result.unreadable)} 件")
     print("\n結果レポート\n" + "-" * 50)
+    if result.unreadable:
+        shown = ', '.join(result.unreadable[:5]) + (' ほか' if len(result.unreadable) > 5 else '')
+        print(f"⚠ 規則の対象に、依存を読めない言語のファイルが {len(result.unreadable)} 件あります（依存の規則を確かめていません）: {shown}")
+    if result.ambiguous:
+        print(f"⚠ 判定できない依存 {len(result.ambiguous)} 件（違反にはしていません）")
+        for a in result.ambiguous:
+            print(f"  - {a}")
     if violations:
         print(f"✗ 違反 {len(violations)} 件（設計書第 7 章の依存の規則に反する。コードを規則に沿って直す。依頼が規則と食い違って直せないときは、コミットせずに依頼者へ報告する。規則を変えるのは設計の見直し（isdd-spec）で行い、dependencies.json を自分で書き換えない）")
         for v in violations:

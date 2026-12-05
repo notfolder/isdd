@@ -63,6 +63,11 @@ KEYWORDS = {
 }
 
 # 関数の宣言が専用の語（fun、func、fn、def、function）で始まらない言語。制御文や式を関数と読み違えないよう、予約語を名前から外す
+# ソースだが、定義も依存も読まない言語の拡張子（対応表チェックは名前がファイルにあるかだけを見て、依存チェックは警告を出す）
+UNSCANNED_SOURCE_EXTS = {
+    '.vue', '.svelte', '.sh', '.bash', '.pl', '.pm', '.lua', '.ex', '.exs', '.erl',
+    '.hs', '.ml', '.fs', '.clj', '.cljs', '.m', '.mm', '.r', '.jl', '.groovy', '.ps1', '.vb', '.sql',
+}
 KEYWORD_LANGS = {'csharp', 'java', 'dart', 'c', 'ts'}
 # 文の終わりにセミコロンを書かない言語。宣言のあとに波かっこが来ないまま行が終われば、その宣言には本体が無い
 NEWLINE_LANGS = {'kotlin', 'swift', 'go', 'scala', 'ts'}

@@ -116,10 +116,7 @@ TEST_FILE_PATTERNS = (
 # 記号（クラス・関数・メソッド）まで抽出できる言語（読み方は source_scanner.py）
 SYMBOL_LANGS = set(source_scanner.LANG_BY_EXT)
 # 名前がファイルにあるかだけ確認する言語（記号の抽出はしない）
-FILE_ONLY_LANGS = {
-    '.vue', '.svelte', '.sh', '.bash', '.pl', '.pm', '.lua', '.ex', '.exs', '.erl',
-    '.hs', '.ml', '.fs', '.clj', '.cljs', '.m', '.mm', '.r', '.jl', '.groovy', '.ps1', '.vb', '.sql',
-}
+FILE_ONLY_LANGS = source_scanner.UNSCANNED_SOURCE_EXTS
 # 以前の版が、メソッドを「ファイル::関数名」の形でも受け付けていた言語。対応表にその形の行があれば、存在するものとして扱う
 PLAIN_METHOD_LANGS = {'ts', 'java'}
 
