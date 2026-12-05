@@ -124,6 +124,7 @@ python3 .agents/skills/isdd-reverse-engineering/scripts/isdd_settings.py
 - 外部システム連携の目的と仕様
 - データ保持期間と運用の方針
 - 非機能要件（性能目標値、同時接続数など）
+- 既存コードの言語を対応表チェックが定義まで読めないとき（Vue、Svelte、シェル、Lua、Elixir など。`references/trace-map-rules.md`「言語ごとの確認の深さ」の表）は、対応表チェックに tree-sitter を使うか。案は「使う」（その言語の tree-sitter のパッケージの名前・版・配布元の URL、要る Python の版）と「使わない」（クラスと関数の登録漏れを検査できない）。承認されたら、ステップ 7 で `scripts/isdd/tree_sitter.json` に版を固定する
 
 ## ステップ 5: 提案を直す
 
@@ -161,8 +162,6 @@ cat scripts/isdd/VERSION
 
 - ファイルが無ければ、先に `isdd-setup` を実行する。そのとき、確定した詳細設計書から読み取った実行形態・認証の有無・外部連携の有無・対応表の粒度・第 7 章の依存の規則を渡す。
 - `cat scripts/isdd/VERSION` の出力と、この SKILL.md の先頭（frontmatter）の `metadata.version` の値を比べる。VERSION が無いか違えば、両方の値を報告して `isdd-setup` を再実行する（古いチェッカーで対応表を作ると、規則の変更を見落とすため）。比べた結果は最終報告に書く。
-
-- 既存コードに、対応表チェックが定義まで読めない言語（`references/trace-map-rules.md`「言語ごとの確認の深さ」）のソースがあり、その言語の tree-sitter のパッケージに定義の問い合わせ（`tags.scm`）が入っていれば、対応表を作る前に、tree-sitter を使う案（パッケージの名前・版・配布元の URL、要る Python の版）と使わない案（クラスと関数の登録漏れを検査できない）を表にしてユーザーに聞く。承認されたら `scripts/isdd/tree_sitter.json` に版を固定する。入っていなければ聞かず、検査できないことを最終報告に書く。
 
 確定した設計 ID と既存コードのファイル・クラス・公開関数の対応を `docs/trace_map.md` に書く。
 
