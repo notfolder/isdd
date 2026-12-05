@@ -37,7 +37,7 @@ import ast
 import json
 import re
 from pathlib import Path
-from typing import Dict, List, NamedTuple, Optional, Tuple
+from typing import Dict, List, NamedTuple, Optional, Tuple, Set
 
 
 class Def(NamedTuple):
@@ -51,6 +51,7 @@ class Scan(NamedTuple):
     defs: List[Def]
     namespace: str
     code: str
+    nested: frozenset = frozenset()   # 型の内側に定義された型の名前（外側の名前を付けないと使えない）
 
 
 LANG_BY_EXT: Dict[str, str] = {
@@ -658,8 +659,9 @@ def scan(content: str, ext: str) -> Optional[Scan]:
     code = strip_code(content, lang)
     if lang == 'ruby':
         return Scan(_scan_ruby(code), '', code)
-    defs, namespace = _scan_braces(code, lang)
-    return Scan(defs, namespace, code)
+    nested: Set[str] = set()
+    defs, namespace = _scan_braces(code, lang, nested)
+    return Scan(defs, namespace, code, frozenset(nested))
 
 
 def _public_name(name: str) -> bool:
@@ -720,7 +722,7 @@ def _scan_ruby(code: str) -> List[Def]:
     return defs
 
 
-def _scan_braces(code: str, lang: str) -> Tuple[List[Def], str]:
+def _scan_braces(code: str, lang: str, nested: Optional[Set[str]] = None) -> Tuple[List[Def], str]:
     spec = LANGS[lang]
     defs: List[Def] = []
     seen = set()
@@ -749,7 +751,10 @@ def _scan_braces(code: str, lang: str) -> Tuple[List[Def], str]:
         if spec.ns_rx is not None:
             m = spec.ns_rx.search(segment)
             if m:
-                namespace = namespace or m.group('name')
+                if lang == 'scala' and namespace and m.group('name') != 'object':
+                    namespace = namespace + '.' + m.group('name')   # package a のあとに package b と重ねて書く形は a.b
+                else:
+                    namespace = namespace or m.group('name')
                 pending = ('ns', m.group('name'), True, 'ns')
                 return
         m = spec.type_rx.search(segment)
@@ -766,6 +771,8 @@ def _scan_braces(code: str, lang: str) -> Tuple[List[Def], str]:
                 pending = ('type', name, public, 'ctype')   # 波かっこが開いた時に数える（前方宣言を数えない）
             else:
                 add('class', name, '', public and owner_public)
+                if owner and nested is not None:
+                    nested.add(name)
                 pending = ('type', name, public, kw)
             return
         if lang == 'kotlin' and owner and re.search(r'\bcompanion\s+object\b', segment):

@@ -279,6 +279,33 @@ class DependencyCheckerTest(TempDirMixin, unittest.TestCase):
         check("Dart export", [{"from": "lib/infra", "deny": ["lib/service"]}],
               {"pubspec.yaml": "name: app\n", "lib/service/sync.dart": "class SyncService {}\n", "lib/all.dart": "export 'service/sync.dart';\n", "lib/infra/client.dart": "import '../all.dart';\n"}, 1)
 
+    # 実物のコードで見つかった誤りの回帰: 型の内側の型の名前、C のヘッダの宣言。Scala の重ねた package、C の extern
+    def test_nested_type_names_and_c_declarations(self):
+        import shutil
+
+        def check(label, rules, files, expect, srcs=("src",)):
+            for d in ("src", "include"):
+                shutil.rmtree(self.tmp / d, ignore_errors=True)
+            self.rules(rules)
+            for name, body in files.items():
+                write(self.tmp, name, body)
+            code, out = self.sources(*srcs)
+            self.assertEqual(code, expect, label + "\n" + out)
+        S = "src/main/scala/app"
+        sr = [{"from": S + "/infra", "deny": [S + "/service"]}]
+        # 型の内側に定義された None は、名前だけでは届かない（標準の None の使用を、依存と読まない）
+        check("Scala nested None", sr, {S + "/service/Model.scala": "package app\n\nobject Compress {\n  case object None\n}\n",
+                                        S + "/infra/Client.scala": "package app\n\nclass Client { val c: Option[Int] = None }\n"}, 0)
+        # package を重ねて書く形（app の中の infra）から、相対の名前で使う
+        check("Scala chained package", sr, {S + "/service/Sync.scala": "package app.service\n\nclass SyncService\n",
+                                            S + "/infra/Client.scala": "package app\npackage infra\n\nclass Client { val s = new service.SyncService }\n"}, 1)
+        cr = [{"from": "src/infra", "deny": ["src/service"]}]
+        csvc = {"src/service/sync.c": "int make_sync(void) { return 1; }\nstatic int hidden_sync(void) { return 2; }\n"}
+        check("C extern", cr, dict(csvc, **{"src/infra/client.c": "extern int make_sync(void);\nint go(void) { return make_sync(); }\n"}), 1)
+        # 宣言だけ（呼んでいない）と、static の関数と同じ名前の呼び出しは引かない
+        check("C declaration only", cr, dict(csvc, **{"src/infra/client.h": "int make_sync(void);\nint *make_sync (int);\n"}), 0)
+        check("C static name", cr, dict(csvc, **{"src/infra/client.c": "int go(void) { return hidden_sync(); }\n"}), 0)
+
     # C#: using を書かずに届く型（同じ名前空間、外側の名前空間、別のファイルの global using、*.csproj の Using）を、型名の出現で引く
     def test_csharp_types_reachable_without_using(self):
         self.rules([{"from": "ext", "deny": ["src"]}])

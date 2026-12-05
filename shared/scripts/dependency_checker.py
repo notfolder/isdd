@@ -38,6 +38,7 @@ Dependency Checker Script
     Swift、Ruby … プロジェクトのファイルが定義している型の名前の索引を作り、ほかのファイルでの型名の出現で引く
         （同じモジュールの中や自動読み込みでは import が書かれないため）。import / require も読む。
     Rust、Dart、C / C++ … use / import / #include をファイルパスに解決する。
+        C / C++ は、include を書かずに呼んだ、ほかのファイルの関数（static を除く）も、名前の出現で引く。
     索引に無い名前は外部とみなす。外部は deny の名前との照合だけで確かめる。
     Python・TypeScript / JavaScript・Go 以外では、deny の名前がコードの中に単語として出てきても違反にする
     （暗黙の using、標準ライブラリに入っている型、自動で読み込まれるライブラリを拾うため）。
@@ -305,6 +306,8 @@ class Resolver:
 NAMESPACE_LANGS = {'csharp': '.', 'java': '.', 'kotlin': '.', 'scala': '.', 'php': '\\'}
 # 型の名前の出現で引く言語
 TYPE_NAME_LANGS = {'swift', 'ruby'}
+# ほかのファイルが定義するグローバル関数の呼び出しを、名前の出現で引く言語（C は、include を書かずに extern で宣言して呼べる）
+FUNCTION_NAME_LANGS = {'swift', 'ruby', 'c'}
 # deny の名前を、コードの中の出現でも探す言語
 NAME_OCCURRENCE_LANGS = {'csharp', 'java', 'kotlin', 'scala', 'php', 'swift', 'ruby', 'rust', 'dart', 'c'}
 IMPORT_PATTERNS = {
@@ -338,6 +341,7 @@ class NameIndex:
         self.scans: Dict[str, 'source_scanner.Scan'] = {}
         self.functions: Dict[str, Set[str]] = {}           # 型に属さない関数（グローバル関数）の名前 → 定義しているファイル
         self.functions_in_ns: Dict[Tuple[str, str], Set[str]] = {}
+        self.top_types_in_ns: Dict[Tuple[str, str], Set[str]] = {}   # 型の内側に定義された型を除く（外側の名前を付けないと届かない）
         self.method_names: Set[str] = set()                # 型の中のメソッドの名前（グローバル関数と同じ名前なら、呼び出しを見分けられない）
         self.global_ns: Set[str] = set()                   # C# の global using と、プロジェクトの設定の Using で、どのファイルにも届く名前空間
 
@@ -354,6 +358,8 @@ class NameIndex:
             if d.kind == 'class':
                 self.types.setdefault(d.name, set()).add(rel)
                 self.types_in_ns.setdefault((scan.namespace, d.name), set()).add(rel)
+                if d.name not in scan.nested:
+                    self.top_types_in_ns.setdefault((scan.namespace, d.name), set()).add(rel)
 
     def resolve_qualified(self, name: str, sep: str) -> List[str]:
         """a.b.C を、宣言されている名前空間のうち最も長い先頭一致で引く。続く語がその名前空間の型なら、その型のファイルだけを返す"""
@@ -543,6 +549,17 @@ def extract_named(file: Path, rel: str, content: str, resolver: 'Resolver', inde
                 targets = index.resolve_qualified(m.group(0), sep)
                 deps.append(Dependency(m.group(0), _lineno(code, m.start()), targets=[t for t in targets if t != rel]))
                 break
+        if lang == 'scala' and own:
+            parts = own.split(sep)
+            for i in range(1, len(parts)):
+                outer = sep.join(parts[:i]) + sep
+                for ns in index.namespaces:
+                    if ns == own or not ns.startswith(outer):
+                        continue
+                    m = re.search(r'(?<![\w.])' + re.escape(ns[len(outer):]) + r'\.(\w+)', code)
+                    if m and not any(a <= m.start() < b for a, b in import_spans):
+                        targets = index.resolve_qualified(outer + m.group(0), sep)
+                        deps.append(Dependency(outer + m.group(0), _lineno(code, m.start()), targets=[t for t in targets if t != rel]))
         # import を書かずに届く型（同じ名前空間。C# は、外側の名前空間、名前空間の無い型、global using とプロジェクトの設定の Using も）の、型名の出現
         reach = {own}
         if lang == 'csharp':
@@ -552,7 +569,7 @@ def extract_named(file: Path, rel: str, content: str, resolver: 'Resolver', inde
             reach.update(index.global_ns)
         mine = {d.name for d in scan.defs if d.kind == 'class'}
         covered = {t for d in deps for t in d.targets}
-        for (ns, name), files in sorted(index.types_in_ns.items()):
+        for (ns, name), files in sorted(index.top_types_in_ns.items()):
             if ns not in reach or name in mine or rel in files or set(files) <= covered:
                 continue
             if not all(source_scanner.lang_of(Path(f).suffix) == lang for f in files):
@@ -586,18 +603,27 @@ def extract_named(file: Path, rel: str, content: str, resolver: 'Resolver', inde
             m = re.search(r'(?<![\w.])' + re.escape(name) + r'(?!\w)', code)
             if m:
                 deps.append(Dependency(name, _lineno(code, m.start()), targets=sorted(files)))
+    if lang in FUNCTION_NAME_LANGS:
         # 型を使わずに、ほかのファイルのグローバル関数だけを呼ぶ依存。同じ名前のメソッドがプロジェクトにあるときと、
         # 「.名前」の形（メソッドの呼び出し）は、どちらを呼んでいるか見分けられないので引かない
         covered = {t for d in deps for t in d.targets}
-        call = r'[ \t]*\(' if lang == 'swift' else r'(?![\w?!]|[ \t]*=(?!=)|:)'
+        covered_dirs = {str(Path(t).parent) for t in covered}
+        call = r'(?![\w?!]|[ \t]*=(?!=)|:)' if lang == 'ruby' else r'[ \t]*\('
         for name, files in sorted(index.functions.items()):
             if rel in files or name in index.method_names or len(name) < 4 or set(files) <= covered:
                 continue
+            if lang == 'c' and any(str(Path(f).parent) in covered_dirs for f in files):
+                continue   # 同じフォルダのヘッダを include している（include の依存として、もう数えてある）
             if not all(source_scanner.lang_of(Path(f).suffix) == lang for f in files):
                 continue
-            m = re.search(r'(?<![\w.:@$])' + re.escape(name) + call, code)
-            if m and not re.search(r'\b(?:func|def)[ \t]+$', code[max(0, m.start() - 12):m.start()]):
+            for m in re.finditer(r'(?<![\w.:@$])' + re.escape(name) + call, code):
+                before = code[code.rfind('\n', 0, m.start()) + 1:m.start()]
+                if re.search(r'\b(?:func|def)[ \t]+$', before):
+                    continue
+                if lang == 'c' and re.search(r'[\w*&>\]][ \t]*$', before) and not re.search(r'\b(?:return|else|case|do|throw|co_return|co_await|new|delete|sizeof)[ \t]*$', before):
+                    continue   # 型のあとに名前が来る形は、宣言か定義
                 deps.append(Dependency(name, _lineno(code, m.start()), targets=sorted(files)))
+                break
     return deps
 
 
