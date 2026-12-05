@@ -190,6 +190,12 @@ class DependencyCheckerTest(TempDirMixin, unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertIn("SyncService.swift:2 → Sources/App/Infra/StockClient.swift", out)
         self.assertIn("SyncService.swift:3 → URLSession", out)
+        # typealias も型の名前として引く
+        write(self.tmp, "Sources/App/Infra/StockClient.swift", "struct StockClient { }\ntypealias StockID = Int\n")
+        write(self.tmp, "Sources/App/Service/SyncService.swift", "final class SyncService {\n    let id: StockID = 1\n}\n")
+        code, out = self.sources("Sources")
+        self.assertEqual(code, 1, out)
+        self.assertIn("SyncService.swift:2 → Sources/App/Infra/StockClient.swift", out)
 
     # Ruby: 自動読み込みで require が無くても、定数の名前の出現で引く
     def test_ruby_constant_is_resolved_without_require(self):

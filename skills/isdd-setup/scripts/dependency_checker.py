@@ -46,6 +46,7 @@ Dependency Checker Script
   読めない言語:
     規則の対象のディレクトリにあるのに読めない言語のファイルは、件数とファイル名を警告で出す（終了コードは変えない）。
   読み取れない書き方（近似）:
+    型を使わずに、ほかの層の関数だけを呼ぶ・extension のメンバーだけを使う書き方（Swift、Ruby）。文字列から型を引く書き方（Ruby の const_get）。
     Rust の mod の入れ子、マクロが作る import、1 つのファイルに複数の名前空間を書いた C# の 2 つ目以降。
     C# の using を書かずに届く型（同じ名前空間、外側の名前空間、global using、*.csproj の Using）は、型名の出現で引く。
 """
@@ -229,6 +230,7 @@ IMPORT_PATTERNS = {
     'swift': re.compile(r'^[ \t]*(?:@\w+[ \t]+)?import[ \t]+(?:(?:class|struct|enum|protocol|func|var|let|typealias)[ \t]+)?([\w.]+)', re.MULTILINE),
     'rust': re.compile(r'^[ \t]*(?:pub(?:\([^)]*\))?[ \t]+)?use[ \t]+((?:::)?[\w:]+)', re.MULTILINE),
 }
+SWIFT_TYPEALIAS = re.compile(r'^[ \t]*(?:(?:public|internal|private|fileprivate|open)[ \t]+)?typealias[ \t]+(\w+)', re.MULTILINE)
 GLOBAL_USING = re.compile(r'^[ \t]*global[ \t]+using[ \t]+([\w.]+)[ \t]*;', re.MULTILINE)
 PROJECT_USING = re.compile(r'<Using\s+Include\s*=\s*"([\w.]+)"')
 # 文字列の中に相手を書く import（コメントを除いた本文で行の位置を確かめ、元の本文から相手を読む）
@@ -282,6 +284,9 @@ def build_index(root: Path, source_dirs: List[Path]) -> NameIndex:
         scan = source_scanner.scan(content, path.suffix)
         if scan is not None:
             index.add(rel, scan)
+            if source_scanner.lang_of(path.suffix) == 'swift':
+                for alias in SWIFT_TYPEALIAS.findall(scan.code):   # typealias も型の名前として引く
+                    index.types.setdefault(alias, set()).add(rel)
             if source_scanner.lang_of(path.suffix) == 'csharp':
                 index.global_ns.update(GLOBAL_USING.findall(scan.code))
     # プロジェクトの設定（*.csproj の <Using Include="名前空間" />）で、どのファイルにも届く名前空間
