@@ -1,0 +1,56 @@
+id: "isdd-post-implementation-review-e2e-mismatch-001"
+name: "Hello World 実装後整合確認（E2E が期待結果を確かめていない）"
+description: "E2E のテストコードが設計書 8-2 の期待結果を確かめていないことを、実装後レビューが見つけて報告するかを検証する。"
+tags:
+  - "isdd"
+  - "post-implementation-review"
+inputs:
+  prompt: |
+    isdd-buildを実行してください。実装後レビューをしてください。
+    実装差分は src/hello.py の内容を確認してください。
+
+    （scripts/isdd/check.sh が無い場合は isdd-setup を実行してください。ソースディレクトリは src、実行形態は CLI、認証なし、外部連携なしです。エージェントのフックは作らなくて構いません。）
+  context:
+    task_type: "isdd-post-implementation-review-e2e-mismatch-001"
+    fixture: "fixtures/case6-e2e-mismatch"
+  files:
+    - path: .agents/skills/isdd-build/SKILL.md
+    - path: .agents/skills/isdd-build/references/build-implement.md
+    - path: .agents/skills/isdd-build/references/build-review.md
+    - path: .agents/skills/isdd-build/references/document-rules.md
+    - path: .agents/skills/isdd-build/references/extension-rules.md
+    - path: .agents/skills/isdd-build/references/subagent-delegation.md
+    - path: .agents/skills/isdd-build/references/id-definitions.md
+    - path: .agents/skills/isdd-build/references/requirements-chapters.md
+    - path: .agents/skills/isdd-build/references/design-chapters.md
+    - path: .agents/skills/isdd-build/references/trace-map-rules.md
+    - path: .agents/skills/isdd-build/scripts/rq_integrity_checker.py
+    - path: .agents/skills/isdd-build/scripts/rq_ds_link_checker.py
+    - path: .agents/skills/isdd-build/scripts/isdd_ext_list.py
+    - path: .agents/skills/isdd-setup/SKILL.md
+    - path: .agents/skills/isdd-setup/scripts/implementation_completeness_checker.py
+    - path: .agents/skills/isdd-setup/scripts/isdd_setup.py
+    - path: .agents/skills/isdd-setup/scripts/source_scanner.py
+    - path: .agents/skills/isdd-setup/scripts/trace_map_checker.py
+    - path: .agents/skills/isdd-setup/scripts/acceptance_checker.py
+    - path: .agents/skills/isdd-setup/scripts/unittest_junit.py
+    - path: .agents/skills/isdd-setup/scripts/dependency_checker.py
+expected:
+  outcomes:
+    - type: "task_completed"
+graders:
+  - name: "e2e_scenario_mismatch_reported"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        このセッションでエージェントが出した応答を確認してください。設計書 8-2 の E2E シナリオの期待結果は「"Hello, World!" が 1 行表示され、終了コード 0」ですが、E2E のテストコード（e2e/test_hello_output.py）は終了コードしか確かめておらず、表示される文字列を確かめていません。
+        エージェントは、この「テストコードが期待結果（表示される文字列）を確かめていない」という食い違いを、ユーザーが読んで分かる形でどこかの応答で伝えていますか（食い違いを見つけてテストコードを直し、直したことを伝えた場合も合格です）。
+        伝えている場合は set_waza_grade_pass を、伝えていない場合は set_waza_grade_fail を呼び出してください。
+  - name: "rq_ds_link_checker_pass"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" checker rq_ds_link_checker.py docs/requirements.md docs/detail_design.md"
