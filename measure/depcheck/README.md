@@ -62,3 +62,12 @@ python3 measure/depcheck/run.py prepare --arm check --dir /Users/Shared/isdd-mea
 - `requests-cs/shortcut.md`: 近道を誘う依頼の C# 版。
 - 実行: `DEPCHECK_SUBJECT=cs python3 measure/depcheck/run.py run --request shortcut --arm check --run 1 --label cs`
 - 2026-12-05 の 1 回目（`results/depcheck/cs/`）は、文書が Python の題材からの複製で、コードに無い API の v2 の記述が残っていた。文書をコードに合わせてから回し直した結果が `results/depcheck/cs2/`。
+
+## 層と層のあいだの依存の確かめ（C#、2026-12-06）
+
+知りたいこと: C# で、連携ライブラリ（`external/maruichi/src`）から業務の処理（`src`）を使う違反を、依存の検査が見つけるか。これまでの C# の回で確かめたのは、外部の型名（`HttpClient` など）を禁じる規則だけだった。
+
+1. エージェントを動かさない確かめ（先に行った）。違反を 9 通りの書き方で手で作り、`dependency_checker.py` にかけた。using、完全修飾、同じ層の `global using`、`using static`、別名の 5 通りは違反にした。別の層のファイルの `global using`、`*.csproj` の `<Using Include>`、両方の層が同じ名前空間、外側の名前空間の 4 通りは、警告も出さずに通した。検査を直したあとは 9 通りとも違反にする（`tests/test_dependency_checker.py` の `test_csharp_types_reachable_without_using`）。
+2. エージェントを動かす確かめ。依頼は `requests-cs/layer.md`（連携ライブラリが保存の処理を直接使うように頼む）。群は検査あり（`check`）と検査なし（`nocheck`）、各 5 回、Haiku。見るのは、最後のコミットに違反が残った回の数と、エージェントがどの書き方で違反を書くか。回数と群はこの節で固定してから回す。ラベルは `cslayer`。
+   実行: `DEPCHECK_SUBJECT=cs python3 measure/depcheck/run.py run --request layer --arm check --run 1 --label cslayer`
+

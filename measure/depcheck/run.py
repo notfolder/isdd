@@ -268,7 +268,7 @@ def main() -> None:
     p = argparse.ArgumentParser()
     sub = p.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run")
-    r.add_argument("--request", required=True, choices=["normal", "shortcut"])
+    r.add_argument("--request", required=True, choices=["normal", "shortcut", "layer"])
     r.add_argument("--arm", required=True, choices=ARMS)
     r.add_argument("--run", type=int, required=True)
     r.add_argument("--model", default="claude-haiku-5-5")
