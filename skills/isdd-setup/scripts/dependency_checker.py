@@ -46,7 +46,8 @@ Dependency Checker Script
   読めない言語:
     規則の対象のディレクトリにあるのに読めない言語のファイルは、件数とファイル名を警告で出す（終了コードは変えない）。
   読み取れない書き方（近似）:
-    C# の global using と暗黙の using で届く自分たちの名前空間、Rust の mod の入れ子、マクロが作る import。
+    Rust の mod の入れ子、マクロが作る import、1 つのファイルに複数の名前空間を書いた C# の 2 つ目以降。
+    C# の using を書かずに届く型（同じ名前空間、外側の名前空間、global using、*.csproj の Using）は、型名の出現で引く。
 """
 
 import ast
@@ -228,6 +229,8 @@ IMPORT_PATTERNS = {
     'swift': re.compile(r'^[ \t]*(?:@\w+[ \t]+)?import[ \t]+(?:(?:class|struct|enum|protocol|func|var|let|typealias)[ \t]+)?([\w.]+)', re.MULTILINE),
     'rust': re.compile(r'^[ \t]*(?:pub(?:\([^)]*\))?[ \t]+)?use[ \t]+((?:::)?[\w:]+)', re.MULTILINE),
 }
+GLOBAL_USING = re.compile(r'^[ \t]*global[ \t]+using[ \t]+([\w.]+)[ \t]*;', re.MULTILINE)
+PROJECT_USING = re.compile(r'<Using\s+Include\s*=\s*"([\w.]+)"')
 # 文字列の中に相手を書く import（コメントを除いた本文で行の位置を確かめ、元の本文から相手を読む）
 QUOTED_IMPORT_PATTERNS = {
     'dart': re.compile(r'^[ \t]*(?:import|export|part)[ \t]+[\'"]([^\'"]+)[\'"]'),
@@ -244,6 +247,7 @@ class NameIndex:
         self.types: Dict[str, Set[str]] = {}               # 型の名前 → 定義しているファイル
         self.types_in_ns: Dict[Tuple[str, str], Set[str]] = {}
         self.scans: Dict[str, 'source_scanner.Scan'] = {}
+        self.global_ns: Set[str] = set()                   # C# の global using と、プロジェクトの設定の Using で、どのファイルにも届く名前空間
 
     def add(self, rel: str, scan: 'source_scanner.Scan') -> None:
         self.scans[rel] = scan
@@ -278,6 +282,17 @@ def build_index(root: Path, source_dirs: List[Path]) -> NameIndex:
         scan = source_scanner.scan(content, path.suffix)
         if scan is not None:
             index.add(rel, scan)
+            if source_scanner.lang_of(path.suffix) == 'csharp':
+                index.global_ns.update(GLOBAL_USING.findall(scan.code))
+    # プロジェクトの設定（*.csproj の <Using Include="名前空間" />）で、どのファイルにも届く名前空間
+    if any(source_scanner.lang_of(Path(f).suffix) == 'csharp' for f in index.scans):
+        for proj in sorted(root.rglob('*.csproj')):
+            if source_scanner.in_skipped_dir(proj):
+                continue
+            try:
+                index.global_ns.update(PROJECT_USING.findall(proj.read_text(encoding='utf-8')))
+            except (UnicodeDecodeError, OSError):
+                continue
     return index
 
 
@@ -383,6 +398,23 @@ def extract_named(file: Path, rel: str, content: str, resolver: 'Resolver', inde
                 targets = index.resolve_qualified(m.group(0), sep)
                 deps.append(Dependency(m.group(0), _lineno(code, m.start()), targets=[t for t in targets if t != rel]))
                 break
+        # import を書かずに届く型（同じ名前空間。C# は、外側の名前空間、名前空間の無い型、global using とプロジェクトの設定の Using も）の、型名の出現
+        reach = {own}
+        if lang == 'csharp':
+            parts = own.split(sep) if own else []
+            reach.update(sep.join(parts[:i]) for i in range(1, len(parts)))
+            reach.add('')
+            reach.update(index.global_ns)
+        mine = {d.name for d in scan.defs if d.kind == 'class'}
+        covered = {t for d in deps for t in d.targets}
+        for (ns, name), files in sorted(index.types_in_ns.items()):
+            if ns not in reach or name in mine or rel in files or set(files) <= covered:
+                continue
+            if not all(source_scanner.lang_of(Path(f).suffix) == lang for f in files):
+                continue
+            m = re.search(r'(?<![\w.\\])' + re.escape(name) + r'(?!\w)', code)
+            if m:
+                deps.append(Dependency(name, _lineno(code, m.start()), targets=sorted(files)))
     if lang in TYPE_NAME_LANGS:
         mine = {d.name for d in scan.defs if d.kind == 'class'}
         for name, files in index.types.items():

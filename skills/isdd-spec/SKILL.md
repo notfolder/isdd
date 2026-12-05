@@ -49,6 +49,7 @@ metadata:
 | `scripts/rq_ds_link_checker.py` | 要件 ID と設計 ID の対応チェック |
 | `scripts/isdd_ext_list.py` | 追加スキル（`isdd-ext-*`）を探して一覧にする |
 | `scripts/isdd_settings.py` | 設定値（組織の設定スキルとプロジェクトの `docs/isdd_settings.md`）を決めて、値と出どころを出す |
+| `scripts/tree_sitter_probe.py` | 言語の tree-sitter のパッケージが対応表チェックで使えるかを、入れる前に確かめる |
 
 ## 流れ
 

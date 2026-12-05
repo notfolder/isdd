@@ -151,6 +151,33 @@ class DependencyCheckerTest(TempDirMixin, unittest.TestCase):
         self.assertIn("判定できない依存 1 件", out)
         self.assertIn("層ごとに分けてください", out)
 
+    # C#: using を書かずに届く型（同じ名前空間、外側の名前空間、別のファイルの global using、*.csproj の Using）を、型名の出現で引く
+    def test_csharp_types_reachable_without_using(self):
+        self.rules([{"from": "ext", "deny": ["src"]}])
+        store = "namespace App\n{\n    public class ItemStore { }\n}\n"
+        leak = "namespace %s\n{\n    // ItemStore はコメント\n    public class Client { ItemStore s; }\n}\n"
+        for label, files in (
+                ("同じ名前空間", {"ext/Client.cs": leak % "App"}),
+                ("外側の名前空間", {"ext/Client.cs": leak % "App.Ext"}),
+                ("別のファイルの global using", {"ext/Client.cs": leak % "Ext", "src/GlobalUsings.cs": "global using App;\n"}),
+                ("プロジェクトの設定の Using", {"ext/Client.cs": leak % "Ext", "App.csproj": '<Project><ItemGroup><Using Include="App" /></ItemGroup></Project>\n'})):
+            for name in ("src/GlobalUsings.cs", "App.csproj"):
+                if (self.tmp / name).exists():
+                    (self.tmp / name).unlink()
+            write(self.tmp, "src/ItemStore.cs", store)
+            for name, body in files.items():
+                write(self.tmp, name, body)
+            code, out = self.sources("src", "ext")
+            self.assertEqual(code, 1, label + "\n" + out)
+            self.assertIn("ext/Client.cs:4 → src/ItemStore.cs", out, label)
+        # 届かない名前空間の同じ名前（using が無い）と、同じ層の中の型は違反にしない
+        for name in ("src/GlobalUsings.cs", "App.csproj"):
+            if (self.tmp / name).exists():
+                (self.tmp / name).unlink()
+        write(self.tmp, "ext/Client.cs", leak % "Ext")
+        code, out = self.sources("src", "ext")
+        self.assertEqual(code, 0, out)
+
     # Swift: 同じモジュールの中は import が無いので、定義された型の名前の出現で引く
     def test_swift_type_name_is_resolved_to_project_files(self):
         self.rules([{"from": "Sources/App/Service", "deny": ["Sources/App/Infra", "URLSession"]}])

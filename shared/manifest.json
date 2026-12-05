@@ -26,7 +26,8 @@
         "rq_integrity_checker.py",
         "rq_ds_link_checker.py",
         "isdd_ext_list.py",
-        "isdd_settings.py"
+        "isdd_settings.py",
+        "tree_sitter_probe.py"
       ]
     },
     "isdd-build": {
@@ -95,7 +96,8 @@
         "rq_integrity_checker.py",
         "rq_ds_link_checker.py",
         "isdd_ext_list.py",
-        "isdd_settings.py"
+        "isdd_settings.py",
+        "tree_sitter_probe.py"
       ]
     },
     "isdd-settings": {
