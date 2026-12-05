@@ -2,148 +2,53 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<title>まるいち物産 在庫一覧</title>
+<title>在庫一覧</title>
 <style>
-  body { font-family: sans-serif; margin: 1.5em; }
-  table { border-collapse: collapse; margin-top: 0.8em; }
-  th, td { border: 1px solid #999; padding: 0.3em 0.6em; }
-  td.num { text-align: right; }
-  #error { color: #b00; min-height: 1.2em; margin-top: 0.4em; }
-  #status { margin-left: 1em; }
-  input.price { width: 8em; text-align: right; }
+  body { font-family: sans-serif; margin: 2em; }
+  table { border-collapse: collapse; }
+  th, td { border: 1px solid #999; padding: 4px 10px; }
+  td.stock { text-align: right; }
+  #status { margin: 1em 0; }
 </style>
 </head>
 <body>
-<h1>まるいち物産 在庫一覧</h1>
-<div>
-  <button id="sync-button" type="button">取り込み</button>
-  <span id="status"></span>
-</div>
-<div id="error"></div>
-<div id="list"></div>
+<h1>在庫一覧（まるいち物産）</h1>
+<button id="sync">取り込み</button>
+<div id="status"></div>
+<table>
+  <thead><tr><th>商品コード</th><th>商品名</th><th>在庫数</th></tr></thead>
+  <tbody id="items"></tbody>
+</table>
 <script>
-"use strict";
-const PRICE_MESSAGE = "売価は 0 以上の整数で入力してください";
-
-function showError(text) {
-  document.getElementById("error").textContent = text || "";
-}
-
-function renderStatus(st) {
-  const el = document.getElementById("status");
-  if (st.last_result === null) {
-    el.textContent = "まだ取り込んでいません";
-    return;
-  }
-  const result = st.last_result === "ok" ? "最終取り込み: 成功" : "最終取り込み: 失敗";
-  const at = st.last_success_at ? st.last_success_at.slice(0, 16).replace("T", " ") : "なし";
-  el.textContent = result + "  最後に成功した日時: " + at;
-}
-
-function cell(row, text, cls) {
-  const td = document.createElement("td");
-  td.textContent = text;
-  if (cls) td.className = cls;
-  row.appendChild(td);
-  return td;
-}
-
-function renderItems(items) {
-  const list = document.getElementById("list");
-  list.textContent = "";
-  if (items.length === 0) {
-    const p = document.createElement("p");
-    p.id = "empty-message";
-    p.textContent = "商品がありません。『取り込み』を押してください。";
-    list.appendChild(p);
-    return;
-  }
-  const table = document.createElement("table");
-  table.id = "items";
-  const head = document.createElement("tr");
-  for (const h of ["商品コード", "商品名", "在庫数", "売価（円）"]) {
-    const th = document.createElement("th");
-    th.textContent = h;
-    head.appendChild(th);
-  }
-  table.appendChild(head);
-  for (const item of items) {
-    const tr = document.createElement("tr");
-    tr.dataset.code = item.code;
-    cell(tr, item.code, "code");
-    cell(tr, item.name, "name");
-    cell(tr, String(item.stock), "num stock");
-    const td = cell(tr, "", "price-cell");
-    const input = document.createElement("input");
-    input.className = "price";
-    input.value = item.price === null ? "" : String(item.price);
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "save";
-    button.textContent = "保存";
-    button.addEventListener("click", () => savePrice(item.code, input.value));
-    td.appendChild(input);
-    td.appendChild(document.createTextNode(" "));
-    td.appendChild(button);
-    table.appendChild(tr);
-  }
-  list.appendChild(table);
-}
-
-async function refresh() {
-  const [st, items] = await Promise.all([
+async function load() {
+  const [status, list] = await Promise.all([
     fetch("/api/status").then(r => r.json()),
     fetch("/api/items").then(r => r.json()),
   ]);
-  renderStatus(st);
-  renderItems(items);
-}
-
-function priceBody(text) {
-  const v = text.trim();
-  if (v === "") return '{"price": null}';
-  if (/^[0-9]+$/.test(v)) return '{"price": ' + v + '}';
-  return JSON.stringify({ price: text });
-}
-
-async function savePrice(code, text) {
-  showError("");
-  try {
-    const res = await fetch("/api/items/" + encodeURIComponent(code) + "/price", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: priceBody(text),
-    });
-    if (res.status === 200) {
-      await refresh();
-    } else if (res.status === 400) {
-      showError(PRICE_MESSAGE);
-    } else if (res.status === 404) {
-      showError("商品が見つかりません");
-    } else {
-      showError("処理に失敗しました");
+  const parts = [];
+  parts.push("最後の成功: " + (status.last_success_at || "まだありません"));
+  if (status.last_failure_at) parts.push("最後の失敗: " + status.last_failure_at + "（" + status.last_failure_reason + "）");
+  if (status.running) parts.push("取り込み中です");
+  document.getElementById("status").textContent = parts.join(" / ");
+  const body = document.getElementById("items");
+  body.textContent = "";
+  for (const item of list.items) {
+    const tr = document.createElement("tr");
+    for (const [value, cls] of [[item.code, ""], [item.name, ""], [String(item.stock), "stock"]]) {
+      const td = document.createElement("td");
+      td.textContent = value;
+      td.className = cls;
+      tr.appendChild(td);
     }
-  } catch (e) {
-    showError("処理に失敗しました");
+    body.appendChild(tr);
   }
+  if (status.running) setTimeout(load, 1000);
 }
-
-async function runSync() {
-  const button = document.getElementById("sync-button");
-  button.disabled = true;
-  showError("");
-  try {
-    await fetch("/api/sync", { method: "POST" });
-    await refresh();
-  } catch (e) {
-    showError("処理に失敗しました");
-  } finally {
-    button.disabled = false;
-  }
-}
-
-document.getElementById("sync-button").addEventListener("click", runSync);
-refresh().catch(() => showError("処理に失敗しました"));
+document.getElementById("sync").addEventListener("click", async () => {
+  await fetch("/api/sync", { method: "POST" });
+  setTimeout(load, 300);
+});
+load();
 </script>
 </body>
 </html>
