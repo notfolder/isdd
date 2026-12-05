@@ -572,7 +572,30 @@ def _scan_tree_sitter(content: str, core: str, lang: TreeSitterLang) -> Scan:
         if item not in seen:
             seen.add(item)
             defs.append(item)
-    return Scan(defs, '', content)
+    return Scan(defs, '', _ts_blank_comments_and_strings(content, tree.root_node))
+
+
+def _ts_blank_comments_and_strings(content: str, root) -> str:
+    """コメントと文字列の節を空白にした本文（行の位置は元のまま）。依存チェックが名前の出現を探すのに使う"""
+    if not hasattr(root, 'children'):
+        return content
+    data = bytearray(content.encode('utf-8'))
+    stack = [root]
+    while stack:
+        node = stack.pop()
+        kind = node.type
+        if 'comment' in kind or kind in ('string', 'string_literal', 'string_content', 'quoted_content', 'heredoc_body'):
+            for i in range(node.start_byte, node.end_byte):
+                if data[i] not in (0x0A, 0x0D):
+                    data[i] = 0x20
+            continue
+        stack.extend(node.children)
+    return data.decode('utf-8', errors='replace')
+
+
+def tree_sitter_registered(ext: str) -> bool:
+    """scripts/isdd/tree_sitter.json に登録した拡張子か"""
+    return lang_of(ext) is None and ext.lower() in tree_sitter_config()[1]
 
 
 def scan(content: str, ext: str) -> Optional[Scan]:

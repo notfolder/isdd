@@ -269,7 +269,7 @@ class NameIndex:
 def build_index(root: Path, source_dirs: List[Path]) -> NameIndex:
     index = NameIndex()
     for path, rel in _walk(root, source_dirs):
-        if source_scanner.lang_of(path.suffix) is None:
+        if source_scanner.lang_of(path.suffix) is None and not source_scanner.tree_sitter_registered(path.suffix):
             continue
         try:
             content = path.read_text(encoding='utf-8')
@@ -333,6 +333,8 @@ def _resolve_rust(resolver: 'Resolver', file: Path, spec: str) -> Optional[str]:
 def extract_named(file: Path, rel: str, content: str, resolver: 'Resolver', index: NameIndex) -> Optional[List[Dependency]]:
     """名前の索引で依存を引く言語（C#、Kotlin、Scala、PHP、Swift、Ruby、Rust、Dart、C / C++）の依存を返す。対象の言語でなければ None"""
     lang = source_scanner.lang_of(file.suffix)
+    if lang is None and source_scanner.tree_sitter_registered(file.suffix):
+        return _extract_tree_sitter(file, rel, content, index)
     if lang in (None, 'python', 'ts', 'java', 'go'):
         return None
     scan = index.scans.get(rel) or source_scanner.scan(content, file.suffix)
@@ -389,6 +391,21 @@ def extract_named(file: Path, rel: str, content: str, resolver: 'Resolver', inde
             m = re.search(r'(?<![\w.])' + re.escape(name) + r'(?!\w)', code)
             if m:
                 deps.append(Dependency(name, _lineno(code, m.start()), targets=sorted(files)))
+    return deps
+
+
+def _extract_tree_sitter(file: Path, rel: str, content: str, index: NameIndex) -> List[Dependency]:
+    """tree-sitter で読む言語の依存。同じ拡張子のほかのファイルが定義する型・モジュールの名前が、コードに出てくれば依存とみなす"""
+    scan = index.scans.get(rel) or source_scanner.scan(content, file.suffix)
+    ext = file.suffix.lower()
+    mine = {d.name for d in scan.defs if d.kind == 'class'}
+    deps: List[Dependency] = []
+    for name, files in index.types.items():
+        if name in mine or rel in files or not all(Path(f).suffix.lower() == ext for f in files):
+            continue
+        m = re.search(r'(?<![\w.])' + re.escape(name) + r'(?!\w)', scan.code)
+        if m:
+            deps.append(Dependency(name, _lineno(scan.code, m.start()), targets=sorted(files)))
     return deps
 
 
@@ -515,7 +532,7 @@ def check(root: Path, rules: List[dict], source_dirs: List[Path]) -> Result:
                                                 f"両方にあります（{', '.join(dep.targets)}）。名前空間か型名を層ごとに分けてください{tag}")
                     else:
                         result.violations.append(f"{rel}:{dep.lineno} → {shown} は {src_dir} から依存してよい先（{allowed}）にありません{tag}")
-            if lang in NAME_OCCURRENCE_LANGS:
+            if lang in NAME_OCCURRENCE_LANGS or source_scanner.tree_sitter_registered(path.suffix):
                 # import に出てこない使い方（暗黙の using、標準ライブラリの型、自動で読み込まれるライブラリ）
                 for entry, lineno in name_occurrences(code, [d for d in denies if d not in reported and not (root / d).exists()]):
                     result.violations.append(f"{rel}:{lineno} → {entry} は {src_dir} から依存してはいけない先です{tag}")
@@ -624,7 +641,11 @@ def main() -> None:
         print("依存の規則は無い（詳細設計書 第 7 章に依存の規則があれば dependencies.json に書き写す）")
         print("✓ 依存チェックに合格しました（規則なし）")
         sys.exit(0)
-    result = check(root, rules, source_dirs)
+    try:
+        result = check(root, rules, source_dirs)
+    except source_scanner.TreeSitterError as e:
+        print(f"✗ [tree-sitter] {e}")
+        sys.exit(1)
     violations = result.violations
     print(f"規則 {len(rules)} 件 / 確かめたファイル {result.checked} 件 / import を読めない言語のファイル {len(result.unreadable)} 件")
     print("\n結果レポート\n" + "-" * 50)

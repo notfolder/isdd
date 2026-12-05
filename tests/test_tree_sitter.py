@@ -118,6 +118,28 @@ class TreeSitterTest(TempDirMixin, unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertIn("同梱の処理で読む言語", out)
 
+    # 依存チェックは、登録した言語で、ほかのファイルが定義する型・モジュールの名前の出現を依存として引く
+    def test_dependency_checker_finds_type_name_dependency(self):
+        self.install()
+        self.config()
+        write(self.tmp, "src/domain/order.zz", "module Order\n  function total\n  Repo\nend\n")
+        write(self.tmp, "src/infra/repo.zz", "module Repo\n  function sum\nend\n")
+        write(self.tmp, "scripts/isdd/dependencies.json", json.dumps({"rules": [{"from": "src/domain", "deny": ["src/infra"]}]}))
+        env = dict(os.environ, PYTHONPATH=str(self.site), ISDD_EXT_NO_USER="1")
+        run = lambda: subprocess.run([sys.executable, str(SCRIPTS / "dependency_checker.py"), "scripts/isdd/dependencies.json", "src"],
+                                     cwd=self.tmp, capture_output=True, text=True, env=env)
+        proc = run()
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertIn("src/domain/order.zz:3 → src/infra/repo.zz", proc.stdout)
+        # 逆向き（基盤 → ドメイン）は規則に無いので違反にしない
+        self.assertNotIn("src/infra/repo.zz:", proc.stdout)
+        # 登録したのにパッケージが無ければ、依存チェックも止まる
+        import shutil
+        shutil.rmtree(self.site)
+        proc = run()
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertIn("[tree-sitter]", proc.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
