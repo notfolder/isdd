@@ -58,7 +58,8 @@ E2E_TEST_PATTERNS = [
 # 名前が上の型に合わないソースファイルでも、中にテストの印（属性、注釈、テスト関数の書き方）があれば E2E テストファイルとして数える
 # （Rust の tests/orders.rs、Go 以外で名前を自由に付ける流儀など）
 E2E_TEST_MARKS = re.compile(r'#\[(?:\w+::)*test\b|@Test\b|\[(?:Test|Fact|Theory|TestMethod|TestCase)\b|^\s*func\s+Test\w*\s*\('
-                            r'|\b(?:test|it|describe|testWidgets)\s*\(|^\s*def\s+test_\w+|\bfunc\s+test\w*\s*\(|^\s*@test\s+["\']', re.M)
+                            r'|\b(?:test|it|describe|testWidgets)\s*\(|^\s*def\s+test_\w+|\bfunc\s+test\w*\s*\(|^\s*@test\s+["\']'
+                            r'|^\s*test_\w+\s*\(\)\s*\{|^\s*(?:local\s+)?function\s+(?:\w+[.:])?test_\w+', re.M)
 # E2E の結果の置き場所（JUnit XML など）。テストファイルとして数えない
 E2E_RESULT_DIRS = {"results"}
 

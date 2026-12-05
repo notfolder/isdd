@@ -65,7 +65,10 @@ class CompletenessCheckerTest(TempDirMixin, unittest.TestCase):
                            ("Orders.cs", "public class Orders { [Fact] public void Cancels() {} }\n"),
                            ("Orders.java", "class Orders { @Test void cancels() {} }\n"),
                            ("orders.js", "describe('orders', () => { it('cancels', () => {}) })\n"),
-                           ("orders.bats", '@test "cancels" {\n  run true\n}\n')):
+                           ("orders.bats", '@test "cancels" {\n  run true\n}\n'),
+                           ("run.sh", '#!/bin/bash\ntest_prints_hello() {\n  true\n}\ntest_prints_hello\n'),
+                           ("run_all.bash", 'function test_exit_code {\n  true\n}\n'),
+                           ("cases.lua", 'local function test_hello()\nend\nfunction M.test_exit()\nend\n')):
             write(self.tmp, "e2e/" + name, body)
             code, out = self.run_checker()
             self.assertEqual(code, 0, name + "\n" + out)
