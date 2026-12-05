@@ -55,6 +55,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import source_scanner  # noqa: E402
+
 RQ_PATTERN = re.compile(r'\bRQ(?:-[A-Z0-9][A-Z0-9_]*)+')
 DS_PATTERN = re.compile(r'\bDS(?:-[A-Z0-9][A-Z0-9_]*)+')
 HEADER_LABEL_PATTERN = re.compile(r'^(?:RQ|DS)(?:-[A-Z0-9]+)*-ID$')
@@ -352,7 +355,7 @@ def newest_mtime(dirs: List[Path]) -> Optional[datetime]:
                 pass
             continue
         for root, subdirs, files in os.walk(d):
-            subdirs[:] = [s for s in subdirs if s not in ('results', '__pycache__', 'node_modules', '.git')]
+            subdirs[:] = [s for s in subdirs if s != 'results' and not source_scanner.is_skipped_dir(Path(root) / s)]
             for f in files:
                 p = Path(root) / f
                 try:

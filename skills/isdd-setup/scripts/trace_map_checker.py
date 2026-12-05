@@ -94,24 +94,8 @@ import source_scanner  # noqa: E402
 DS_PATTERN = re.compile(r'\bDS(?:-[A-Z0-9][A-Z0-9_]*)+')
 HEADER_LABEL_PATTERN = re.compile(r'^(?:RQ|DS)(?:-[A-Z0-9]+)+-ID$')
 
-SKIP_DIRS = {'node_modules', '.venv', 'venv', '__pycache__', 'dist', 'build', '.git', '.history', '.agents', '.claude'}
-TEST_FILE_PATTERNS = (
-    re.compile(r'^test_.*\.py$'),
-    re.compile(r'.*_test\.py$'),
-    re.compile(r'^conftest\.py$'),
-    re.compile(r'.*\.spec\.[jt]sx?$'),
-    re.compile(r'.*\.test\.[jt]sx?$'),
-    re.compile(r'.*_test\.go$'),
-    re.compile(r'.*Test\.java$'),
-    re.compile(r'.*Tests?\.cs$'),
-    re.compile(r'.*_spec\.rb$'),
-    re.compile(r'.*_test\.rb$'),
-    re.compile(r'.*Test\.php$'),
-    re.compile(r'.*Test\.kt$'),
-    re.compile(r'.*Tests\.swift$'),
-    re.compile(r'.*_test\.(?:dart|rs|cc|cpp)$'),
-    re.compile(r'.*(?:Test|Spec)\.scala$'),
-)
+# 走査から外すディレクトリとテストファイルの名前は source_scanner.py が持つ。ここは対応表の検査だけが外す名前
+EXTRA_SKIP_DIRS = ('.history', '.agents', '.claude')
 
 # 記号（クラス・関数・メソッド）まで抽出できる言語（読み方は source_scanner.py）
 SYMBOL_LANGS = set(source_scanner.LANG_BY_EXT)
@@ -128,7 +112,7 @@ def _is_valid_ds(id_str: str) -> bool:
 
 
 def _is_test_file(path: Path) -> bool:
-    return any(p.match(path.name) for p in TEST_FILE_PATTERNS)
+    return source_scanner.is_test_file(path)
 
 
 def _names_in_text(qualified: str, text: str) -> bool:
@@ -194,7 +178,7 @@ def _walk_sources(root: Path, dirs: List[Path], excludes: Sequence[str] = ()):
         for path in paths:
             if path.is_dir():
                 continue
-            if any(part in SKIP_DIRS for part in path.parts):
+            if source_scanner.in_skipped_dir(path, EXTRA_SKIP_DIRS):
                 continue
             try:
                 rel_for_exclude = path.resolve().relative_to(root).as_posix()

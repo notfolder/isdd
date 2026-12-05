@@ -30,6 +30,7 @@ Source Scanner
 
 import ast
 import re
+from pathlib import Path
 from typing import Dict, List, NamedTuple, Optional, Tuple
 
 
@@ -68,6 +69,65 @@ UNSCANNED_SOURCE_EXTS = {
     '.vue', '.svelte', '.sh', '.bash', '.pl', '.pm', '.lua', '.ex', '.exs', '.erl',
     '.hs', '.ml', '.fs', '.clj', '.cljs', '.m', '.mm', '.r', '.jl', '.groovy', '.ps1', '.vb', '.sql',
 }
+# テストファイルの名前（対応表チェックはテスト関数として読み、依存チェックは規則の対象から外す）
+TEST_FILE_PATTERNS = tuple(re.compile(p) for p in (
+    r'^test_.*\.py$', r'.*_test\.py$', r'^conftest\.py$',
+    r'.*\.spec\.[cm]?[jt]sx?$', r'.*\.test\.[cm]?[jt]sx?$',
+    r'.*_test\.go$',
+    r'.*Tests?\.(?:java|kt|cs|swift|php)$',
+    r'.*_spec\.rb$', r'.*_test\.rb$',
+    r'.*_test\.(?:dart|rs|c|cc|cpp)$',
+    r'.*(?:Test|Spec)\.scala$',
+))
+
+# 名前だけで走査から外すディレクトリ（依存パッケージ、キャッシュ、ビルドの出力）
+SKIP_DIR_NAMES = {'node_modules', '.venv', 'venv', '__pycache__', 'dist', 'build', '.git', '.mypy_cache', '.pytest_cache',
+                  '.tox', '.build', '.gradle', '.dart_tool', 'Pods', '.idea', '.vs'}
+# 自分のコードの置き場所にも使われる名前。同じ階層に印のファイルがあるときだけ、ビルドの出力・取り込んだライブラリとして外す
+SKIP_DIR_MARKERS = {
+    'bin': ('*.csproj', '*.fsproj', '*.vbproj', '*.sln'),
+    'obj': ('*.csproj', '*.fsproj', '*.vbproj', '*.sln'),
+    'target': ('Cargo.toml', 'pom.xml', 'build.sbt'),
+    'vendor': ('go.mod', 'composer.json', 'Gemfile'),
+}
+_skip_cache: Dict[Tuple[str, Tuple[str, ...]], bool] = {}
+
+
+def is_test_file(path: Path) -> bool:
+    return any(p.match(path.name) for p in TEST_FILE_PATTERNS)
+
+
+def is_skipped_dir(directory: Path, extra_names: Tuple[str, ...] = ()) -> bool:
+    """このディレクトリ自身が、走査から外すディレクトリか"""
+    name = directory.name
+    if name in SKIP_DIR_NAMES or name in extra_names:
+        return True
+    markers = SKIP_DIR_MARKERS.get(name)
+    if not markers:
+        return False
+    parent = directory.parent
+    try:
+        return any(next(parent.glob(m), None) is not None for m in markers)
+    except OSError:
+        return False
+
+
+def in_skipped_dir(path: Path, extra_names: Tuple[str, ...] = ()) -> bool:
+    """ファイルが、走査から外すディレクトリの下にあるか。見るのは実行した場所（プロジェクトの根）より下のディレクトリだけ"""
+    hit = False
+    root = Path.cwd().resolve()
+    for directory in path.parents:
+        if not directory.name or directory == root:
+            break
+        key = (str(directory), extra_names)
+        if key not in _skip_cache:
+            _skip_cache[key] = is_skipped_dir(directory, extra_names)
+        if _skip_cache[key]:
+            hit = True
+            break
+    return hit
+
+
 KEYWORD_LANGS = {'csharp', 'java', 'dart', 'c', 'ts'}
 # 文の終わりにセミコロンを書かない言語。宣言のあとに波かっこが来ないまま行が終われば、その宣言には本体が無い
 NEWLINE_LANGS = {'kotlin', 'swift', 'go', 'scala', 'ts'}

@@ -59,7 +59,6 @@ from typing import Dict, List, Optional, Set, Tuple
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import source_scanner  # noqa: E402
 
-SKIP_DIRS = {'node_modules', '.venv', 'venv', '__pycache__', 'dist', 'build', '.git', '.mypy_cache', '.pytest_cache'}
 PY_EXTS = ('.py',)
 TS_EXTS = ('.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.mts', '.cts')
 TS_INDEX_CANDIDATES = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '/index.ts', '/index.tsx', '/index.js', '/index.jsx']
@@ -73,12 +72,6 @@ JAVA_IMPORT_PATTERN = re.compile(r'^\s*import\s+(?:static\s+)?([\w.]+)(?:\.\*)?\
 GO_IMPORT_BLOCK = re.compile(r'^import\s*\((.*?)\)', re.MULTILINE | re.DOTALL)
 GO_IMPORT_SINGLE = re.compile(r'^import\s+(?:\w+\s+)?"([^"]+)"', re.MULTILINE)
 GO_IMPORT_IN_BLOCK = re.compile(r'(?:^|\s)(?:\w+\s+)?"([^"]+)"')
-TEST_FILE_PATTERNS = [
-    re.compile(r'^test_.*\.py$'), re.compile(r'.*_test\.py$'), re.compile(r'^conftest\.py$'),
-    re.compile(r'.*\.spec\.[jt]sx?$'), re.compile(r'.*\.test\.[jt]sx?$'), re.compile(r'.*_test\.go$'),
-    re.compile(r'.*Test\.java$'),
-]
-
 
 class Dependency:
     """1 つの依存。プロジェクト内に解決できたときは targets に相対パスが入る（名前空間や型名は複数のファイルを指すことがある）"""
@@ -98,7 +91,7 @@ class Dependency:
 
 
 def _is_test_file(path: Path) -> bool:
-    return any(p.match(path.name) for p in TEST_FILE_PATTERNS)
+    return source_scanner.is_test_file(path)
 
 
 def _norm(p: str) -> str:
@@ -295,7 +288,7 @@ def _walk(root: Path, source_dirs: List[Path]):
         if not base.exists():
             continue
         for path in ([base] if base.is_file() else sorted(base.rglob('*'))):
-            if path.is_dir() or path in seen or any(part in SKIP_DIRS for part in path.parts) or _is_test_file(path):
+            if path.is_dir() or path in seen or source_scanner.in_skipped_dir(path) or _is_test_file(path):
                 continue
             seen.add(path)
             try:

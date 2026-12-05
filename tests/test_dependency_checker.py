@@ -208,5 +208,36 @@ class DependencyCheckerTest(TempDirMixin, unittest.TestCase):
             self.assertIn(expected, out)
 
 
+    # テストファイルは、どの言語でも依存の規則の対象から外す（テストはモックや HTTP ライブラリを使うため）
+    def test_test_files_of_every_language_are_out_of_scope(self):
+        self.rules([{"from": "src", "deny": ["HttpClient", "Faraday", "okhttp3", "reqwest"]}])
+        write(self.tmp, "src/SyncTests.cs", "namespace App { public class SyncTests { void T() { var c = new HttpClient(); } } }\n")
+        write(self.tmp, "src/sync_spec.rb", "describe 'sync' do\n  Faraday.get('x')\nend\n")
+        write(self.tmp, "src/SyncTest.kt", "import okhttp3.OkHttpClient\nclass SyncTest\n")
+        write(self.tmp, "src/sync_test.rs", "use reqwest::Client;\n")
+        code, out = self.run_checker()
+        self.assertEqual(code, 0, out)
+        write(self.tmp, "src/Sync.cs", "namespace App { public class Sync { void T() { var c = new HttpClient(); } } }\n")
+        code, out = self.run_checker()
+        self.assertEqual(code, 1, out)
+
+    # ビルドの出力と取り込んだライブラリは読まない。bin・obj・target・vendor は、同じ階層に印のファイルがあるときだけ外す
+    def test_build_output_and_vendored_dirs_are_skipped_only_with_marker(self):
+        self.rules([{"from": "src", "deny": ["HttpClient", "reqwest"]}])
+        bad = "namespace App { public class Gen { void T() { var c = new HttpClient(); } } }\n"
+        write(self.tmp, "src/App/App.csproj", "<Project />\n")
+        write(self.tmp, "src/App/obj/Debug/Gen.cs", bad)
+        write(self.tmp, "src/App/bin/Debug/Gen.cs", bad)
+        write(self.tmp, "src/rs/Cargo.toml", "[package]\n")
+        write(self.tmp, "src/rs/target/debug/gen.rs", "use reqwest::Client;\n")
+        write(self.tmp, "src/node_modules/x/index.cs", bad)
+        code, out = self.run_checker()
+        self.assertEqual(code, 0, out)
+        write(self.tmp, "src/tools/bin/Own.cs", bad)       # 印のファイルが無い bin は、自分のコードとして読む
+        code, out = self.run_checker()
+        self.assertEqual(code, 1, out)
+        self.assertIn("src/tools/bin/Own.cs", out)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -194,6 +194,17 @@ class TraceMapCheckerTest(TempDirMixin, unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertIn("存在しない修飾名", out)
 
+    # ビルドの出力（印のファイルがある bin・obj）のファイルに、未登録の警告を出さない
+    def test_build_output_is_not_reported_as_unregistered(self):
+        write(self.tmp, "src/App.csproj", "<Project />\n")
+        write(self.tmp, "src/obj/Debug/Generated.cs", "public class Generated { }\n")
+        code, out = self.run_checker(MAP)
+        self.assertEqual(code, 0, out)
+        write(self.tmp, "src/tools/obj/Own.cs", "public class Own { }\n")
+        code, out = self.run_checker(MAP)
+        self.assertEqual(code, 1, out)
+        self.assertIn("src/tools/obj/Own.cs", out)
+
     def run_with_change(self, trace_map: str, change_design: str, strict: bool = True):
         write(self.tmp, ".history/20260508-add-bye/change_detail_design.md", change_design)
         write(self.tmp, "docs/active_change", ".history/20260508-add-bye/\n")
