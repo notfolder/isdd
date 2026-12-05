@@ -467,6 +467,18 @@ class TraceMapChecker:
                 else:
                     self.errors.append(f"対応表 {lineno} 行目: コードに存在しない修飾名です（改名・削除の見落とし）: {qualified}")
 
+        # 関数まで読めない言語のソースがあるのに、tree-sitter を使うかの決定が記録されていない
+        decided = set(source_scanner.tree_sitter_decided())
+        undecided: Dict[str, int] = {}
+        for rel in code.file_only:
+            ext = Path(rel).suffix.lower()
+            if ext not in decided:
+                undecided[ext] = undecided.get(ext, 0) + 1
+        for ext, count in sorted(undecided.items()):
+            self.warnings.append(f"関数まで読めない言語のファイルが {count} 件あるのに、tree-sitter を使うかの決定が記録されていない: {ext}"
+                                 f"（設計の判断で承認された内容を scripts/isdd/tree_sitter.json に書く。使わないなら {{\"unused\": [\"{ext}\"]}}、"
+                                 f"使うなら {{\"tree_sitter\": \"本体の版\", \"languages\": {{\"{ext}\": {{\"package\": …, \"version\": …, \"module\": …}}}}}}。"
+                                 "承認が無ければ、決めずにユーザーに聞く）")
         for rel in sorted(code.files):
             if rel not in mapped_names and rel not in code.no_code:
                 self.unregistered.append(rel)

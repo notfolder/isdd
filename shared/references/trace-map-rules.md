@@ -80,8 +80,9 @@ python3 scripts/isdd/trace_map_checker.py docs/detail_design.md docs/trace_map.m
 | 上記以外の拡張子 | 何も確認しない | 対応表の行は「ファイルが見つかりません」のエラーになる |
 
 - 非公開の関数（`private` の修飾子、アンダースコア始まり、Rust の `pub` なし、C# の修飾子なし、C の `static`）は、未登録の警告を出さない。対応表に書いてあれば存在を確かめる。
+- 定義も実行文も無いファイル（空、パッケージ・名前空間の宣言と import・再公開だけ）は、対応表に載せなくても警告しない。
 - 1 つの言語を読む方法は 1 つ（`source_scanner.py`）。対応表チェックと依存チェックが同じ読み方を使う。
-- tree-sitter は、設計の判断でユーザーが承認した言語にだけ使う（既存コードの逆引きでは、対応表を作る前に同じ案を聞く）。`scripts/isdd/tree_sitter.json` に `{"tree_sitter": "本体の版", "languages": {".lua": {"package": "tree-sitter-lua", "version": "版", "module": "tree_sitter_lua", "url": "配布元"}}}` の形で版を固定する。固定した版で入っていなければ、チェッカーが入れ方を出してエラーで止まる。
+- tree-sitter は、設計の判断でユーザーが承認した言語にだけ使う（既存コードの逆引きでは、インタビューで同じ案を聞く）。承認の内容は `scripts/isdd/tree_sitter.json` に書く。使うなら `{"tree_sitter": "本体の版", "languages": {".lua": {"package": "tree-sitter-lua", "version": "版", "module": "tree_sitter_lua", "url": "配布元"}}}` の形で版を固定し、使わないなら `{"unused": [".lua"]}`。関数まで読めない言語のソースがあるのに記録が無ければ、対応表チェックが警告する。固定した版で入っていなければ、入れ方を出してエラーで止まる。
 - pre-commit はエラーだけで止める。スキルを使わずにコードを変えた人が関数を足しても止まらない。その抜けは `isdd-build` の実装後レビューで対応表と設計書に取り込む。
 
 ## 受け入れ判定（acceptance_checker.py）

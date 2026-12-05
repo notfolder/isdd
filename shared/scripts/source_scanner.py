@@ -13,7 +13,8 @@ Source Scanner
                           （C#、Java、Kotlin、Swift、TypeScript / JavaScript、Go、Rust、PHP、C / C++、Dart、Scala）
   Ruby                  … 行の正規表現と字下げ
   それ以外              … 読まない（scan は None を返す。呼ぶ側が、名前がファイルにあるかだけを見る）
-  tree-sitter           … 上のどれでも読めない言語で、プロジェクトが scripts/isdd/tree_sitter.json に登録した拡張子だけ。
+  tree-sitter           … 使うか使わないかの決定を scripts/isdd/tree_sitter.json に書く（使わない拡張子は unused の一覧）。
+                          使うのは、上のどれでも読めない言語で、プロジェクトが scripts/isdd/tree_sitter.json に登録した拡張子だけ。
                           言語のパッケージに入っている、定義を拾う問い合わせ（tags.scm）で型と関数の名前を取る。
                           登録したのに tree-sitter・言語のパッケージ・版・問い合わせが揃わなければ TreeSitterError で止める
                           （読めないまま通すと、未登録のコードを見逃すため）。これだけは標準ライブラリの外を使う。
@@ -71,7 +72,7 @@ KEYWORDS = {
 # 関数の宣言が専用の語（fun、func、fn、def、function）で始まらない言語。制御文や式を関数と読み違えないよう、予約語を名前から外す
 # ソースだが、定義も依存も読まない言語の拡張子（対応表チェックは名前がファイルにあるかだけを見て、依存チェックは警告を出す）
 UNSCANNED_SOURCE_EXTS = {
-    '.vue', '.svelte', '.sh', '.bash', '.pl', '.pm', '.lua', '.ex', '.exs', '.erl',
+    '.vue', '.svelte', '.sh', '.bash', '.bats', '.pl', '.pm', '.lua', '.ex', '.exs', '.erl',
     '.hs', '.ml', '.fs', '.clj', '.cljs', '.m', '.mm', '.r', '.jl', '.groovy', '.ps1', '.vb', '.sql',
 }
 # テストファイルの名前（対応表チェックはテスト関数として読み、依存チェックは規則の対象から外す）
@@ -83,6 +84,7 @@ TEST_FILE_PATTERNS = tuple(re.compile(p) for p in (
     r'.*_spec\.rb$', r'.*_test\.rb$',
     r'.*_test\.(?:dart|rs|c|cc|cpp)$',
     r'.*(?:Test|Spec)\.scala$',
+    r'.*\.bats$', r'.*_test\.(?:sh|bash)$', r'.*_(?:spec|test)\.lua$', r'.*_test\.exs$',
 ))
 
 # 名前だけで走査から外すディレクトリ（依存パッケージ、キャッシュ、ビルドの出力）
@@ -475,6 +477,7 @@ class TreeSitterLang(NamedTuple):
 
 
 _ts_config_cache: Dict[str, Tuple[str, Dict[str, TreeSitterLang]]] = {}
+_ts_unused_cache: Dict[str, List[str]] = {}
 _ts_query_cache: Dict[str, tuple] = {}
 
 
@@ -493,8 +496,10 @@ def tree_sitter_config(root: Optional[Path] = None) -> Tuple[str, Dict[str, Tree
         core = str(data.get('tree_sitter', '')) if isinstance(data, dict) else ''
         langs: Dict[str, TreeSitterLang] = {}
         entries = data.get('languages', {}) if isinstance(data, dict) else {}
-        if not core or not isinstance(entries, dict):
-            raise TreeSitterError(f"{TREE_SITTER_CONFIG} に tree_sitter（本体の版）と languages が要る")
+        unused = data.get('unused', []) if isinstance(data, dict) else []
+        _ts_unused_cache[key] = [str(e).lower() for e in unused] if isinstance(unused, list) else []
+        if not isinstance(entries, dict) or (entries and not core):
+            raise TreeSitterError(f"{TREE_SITTER_CONFIG} の languages に言語を書くときは、tree_sitter（本体の版）が要る")
         for ext, item in entries.items():
             ext = ext.lower()
             if ext in LANG_BY_EXT:
@@ -506,6 +511,12 @@ def tree_sitter_config(root: Optional[Path] = None) -> Tuple[str, Dict[str, Tree
         result = (core, langs)
     _ts_config_cache[key] = result
     return result
+
+
+def tree_sitter_decided(root: Optional[Path] = None) -> List[str]:
+    """tree-sitter を使うか使わないかを決めた拡張子（languages に登録したものと、unused に書いたもの）"""
+    _, langs = tree_sitter_config(root)
+    return sorted(set(langs) | set(_ts_unused_cache.get(str((root or Path.cwd()) / TREE_SITTER_CONFIG), [])))
 
 
 def _ts_installed_version(package: str) -> str:

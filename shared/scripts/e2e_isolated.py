@@ -12,7 +12,7 @@ E2E Isolated Runner（mock モードの E2E を、認証情報の無い複製で
      （.gitignore で外している .env・認証情報のファイル・ビルドの出力は複製されない）。
   2. --carry で名前を挙げたフォルダ（依存パッケージなど。設計書 8-4 に書く）を、複製からリンクで参照する。
   3. 環境変数を絞って（下の「渡す環境変数」）、複製の中でコマンドを実行する。
-  4. 結果のファイル（既定は e2e/results/ の *.xml）を、元のフォルダへ戻す。
+  4. 結果のファイル（既定は e2e/results/ の *.xml）を、元のフォルダへ戻し、実行の記録（isolated_run.json）を同じ場所に書く。
   5. 一時フォルダを消す（--keep で残す）。
 
 使用方法:
@@ -35,14 +35,18 @@ E2E Isolated Runner（mock モードの E2E を、認証情報の無い複製で
   実行したコマンドの終了コード。git のリポジトリでない・コマンドが無いなど、実行できないときは 2。
 """
 
+import json
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+# 複製で実行した記録。受け入れ判定（acceptance_checker.py）が、外部連携のあるプロジェクトでこの記録を確かめる
+RUN_RECORD = 'isolated_run.json'
 PASS_ENV = ('PATH', 'HOME', 'LANG', 'TMPDIR', 'TERM', 'SHELL', 'USER', 'LOGNAME')
 PASS_ENV_PREFIXES = ('LC_',)
 
@@ -172,6 +176,10 @@ def main() -> int:
             print(f"✗ コマンドを実行できません: {e}")
             return 2
         moved = collect_results(copy_root, root, results_dir)
+        record = root / results_dir / RUN_RECORD
+        record.parent.mkdir(parents=True, exist_ok=True)
+        record.write_text(json.dumps({'at': time.time(), 'command': command, 'exit_code': proc.returncode,
+                                      'env': sorted(env)}, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
         print("-" * 50)
         if moved:
             print(f"結果を戻した: {', '.join(moved)}")

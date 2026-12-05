@@ -64,7 +64,8 @@ class CompletenessCheckerTest(TempDirMixin, unittest.TestCase):
         for name, body in (("orders.rs", "#[test]\nfn cancels() {}\n"), ("orders.rs", "#[tokio::test]\nasync fn cancels() {}\n"),
                            ("Orders.cs", "public class Orders { [Fact] public void Cancels() {} }\n"),
                            ("Orders.java", "class Orders { @Test void cancels() {} }\n"),
-                           ("orders.js", "describe('orders', () => { it('cancels', () => {}) })\n")):
+                           ("orders.js", "describe('orders', () => { it('cancels', () => {}) })\n"),
+                           ("orders.bats", '@test "cancels" {\n  run true\n}\n')):
             write(self.tmp, "e2e/" + name, body)
             code, out = self.run_checker()
             self.assertEqual(code, 0, name + "\n" + out)

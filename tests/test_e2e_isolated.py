@@ -62,6 +62,10 @@ class E2eIsolatedTest(TempDirMixin, unittest.TestCase):
                          (True, True, False, False, False), seen)
         self.assertTrue(seen["cwd_is_copy"])
         self.assertIn("結果を戻した: e2e/results/e2e.xml", out)
+        import json
+        record = json.loads((self.tmp / "e2e" / "results" / "isolated_run.json").read_text())
+        self.assertEqual(record["exit_code"], 0)
+        self.assertNotIn("SUPPLIER_CLIENT_SECRET", record["env"])
 
     # 環境変数は、名前を挙げたものだけを渡す
     def test_passes_only_named_environment_variables(self):

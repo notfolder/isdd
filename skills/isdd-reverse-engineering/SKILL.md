@@ -124,7 +124,12 @@ python3 .agents/skills/isdd-reverse-engineering/scripts/isdd_settings.py
 - 外部システム連携の目的と仕様
 - データ保持期間と運用の方針
 - 非機能要件（性能目標値、同時接続数など）
-- 既存コードの言語を対応表チェックが定義まで読めないとき（Vue、Svelte、シェル、Lua、Elixir など。`references/trace-map-rules.md`「言語ごとの確認の深さ」の表）は、対応表チェックに tree-sitter を使うか。案は「使う」（その言語の tree-sitter のパッケージの名前・版・配布元の URL、要る Python の版）と「使わない」（クラスと関数の登録漏れを検査できない）。承認されたら、ステップ 7 で `scripts/isdd/tree_sitter.json` に版を固定する
+- 既存コードの言語を対応表チェックが定義まで読めないとき（Vue、Svelte、シェル、Lua、Elixir など。`references/trace-map-rules.md`「言語ごとの確認の深さ」の表）は、対応表チェックに tree-sitter を使うかを、次の表で聞く。パッケージの名前・版・配布元の URL は調べて書き、調べられなければ「未確認」と書く。承認された内容（使う・使わない）は、ステップ 7 で `scripts/isdd/tree_sitter.json` に書く
+
+  | 案 | 内容 | 影響 |
+  |---|---|---|
+  | A（推奨） | tree-sitter を使う | その言語の tree-sitter のパッケージ（名前・版・配布元の URL）と Python 3.10 以上を開発環境に入れる。対応表に無いクラスと関数を検査できる |
+  | B | 使わない | 入れるものは無い。対応表に無いクラスと関数を検査できない（名前がファイルの中にあるかだけを確かめる） |
 
 ## ステップ 5: 提案を直す
 

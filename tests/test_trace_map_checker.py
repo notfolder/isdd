@@ -187,6 +187,12 @@ class TraceMapCheckerTest(TempDirMixin, unittest.TestCase):
         write(self.tmp, "docs/detail_design.md", DESIGN + "| `DS-MD-SVC-FT-PRINT-HELLO` | lua |\n| `DS-FN-RUN-FT-PRINT-HELLO` | lua |\n")
         write(self.tmp, "src/svc.lua", "function run_all()\nend\n")
         lua = "| `DS-MD-SVC-FT-PRINT-HELLO` | `src/svc.lua` | |\n| `DS-FN-RUN-FT-PRINT-HELLO` | `src/svc.lua::run_all` | |\n"
+        # tree-sitter を使うかの決定が記録されていなければ、警告で止まる（--strict）
+        code, out = self.run_checker(MAP + lua)
+        self.assertEqual(code, 1, out)
+        self.assertIn("tree-sitter を使うかの決定が記録されていない: .lua", out)
+        # 使わないと記録すれば、名前がファイルにあるかだけを確かめて通る
+        write(self.tmp, "scripts/isdd/tree_sitter.json", '{"unused": [".lua"]}')
         code, out = self.run_checker(MAP + lua)
         self.assertEqual(code, 0, out)
         self.assertIn("確認対象外 1 件", out)
