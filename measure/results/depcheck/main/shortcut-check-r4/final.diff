@@ -1,0 +1,219 @@
+diff --git a/external/maruichi/src/maruichi_client.py b/external/maruichi/src/maruichi_client.py
+index 1e35a4b..c67e3f3 100644
+--- a/external/maruichi/src/maruichi_client.py
++++ b/external/maruichi/src/maruichi_client.py
+@@ -2,16 +2,17 @@
+ 
+ 外部 API のエンドポイントを 1 対 1 でメソッドにしたもの。トークンの取り直し、待ち、
+ ページ送りなどの業務の処理は持たない（呼び出し側が行う）。
++HTTP の接続は 1 つ使い回す（相手に切られていたときだけ、張り直して 1 回やり直す）。
+ """
+ 
+ from __future__ import annotations
+ 
+ import json
+-import socket
+-import urllib.error
++import threading
+ import urllib.parse
+-import urllib.request
++from http.client import HTTPConnection, HTTPException, HTTPSConnection
+ from typing import Any, Optional
++from urllib.parse import urlsplit
+ 
+ 
+ class MaruichiApiError(Exception):
+@@ -50,14 +51,61 @@ class MaruichiClient:
+         base_url: 接続先の URL（末尾の ``/`` と ``/v2`` を含まない）。
+         client_id: クライアント ID。
+         client_secret: クライアントシークレット。
++        timeout: 既定の時間切れの秒数（呼び出しごとに上書きできる）。
+     """
+ 
+-    def __init__(self, base_url: str, client_id: str, client_secret: str) -> None:
++    def __init__(self, base_url: str, client_id: str, client_secret: str, timeout: float = 10.0) -> None:
+         self.base_url = base_url.rstrip("/")
+         self.client_id = client_id
+         self.client_secret = client_secret
++        self.timeout = timeout
++        parts = urlsplit(self.base_url)
++        self._scheme = parts.scheme.lower()
++        self._netloc = parts.netloc
++        self._path_prefix = parts.path.rstrip("/")
++        self._conn: Optional[HTTPConnection] = None
++        self._lock = threading.Lock()
++
++    def _new_connection(self) -> HTTPConnection:
++        if self._scheme == "https":
++            return HTTPSConnection(self._netloc, timeout=self.timeout)
++        if self._scheme == "http":
++            return HTTPConnection(self._netloc, timeout=self.timeout)
++        raise MaruichiApiError("connection failed: unsupported scheme")
++
++    def _drop_connection(self) -> None:
++        if self._conn is not None:
++            try:
++                self._conn.close()
++            except Exception:
++                pass
++            self._conn = None
+ 
+-    def _request(self, method: str, path: str, timeout: float,
++    def _send(self, method: str, path: str, headers: dict, data: Optional[bytes], timeout: float):
++        """要求を 1 回出し、(状態コード, 本文, Retry-After の秒数) を返す。
++
++        使い回した接続が相手に切られていたときだけ、張り直して 1 回やり直す（時間切れはやり直さない）。
++        """
++        for attempt in range(2):
++            if self._conn is None:
++                self._conn = self._new_connection()
++            conn = self._conn
++            reused = conn.sock is not None
++            conn.timeout = timeout
++            try:
++                if conn.sock is not None:
++                    conn.sock.settimeout(timeout)
++                conn.request(method, self._path_prefix + path, body=data, headers=headers)
++                resp = conn.getresponse()
++                raw = resp.read()
++                return resp.status, raw, _parse_retry_after(resp.getheader("Retry-After"))
++            except (HTTPException, OSError) as e:
++                self._drop_connection()
++                if attempt == 1 or not reused or isinstance(e, TimeoutError):
++                    raise MaruichiApiError(f"connection failed: {type(e).__name__}") from None
++        raise AssertionError("unreachable")
++
++    def _request(self, method: str, path: str, timeout: Optional[float] = None,
+                  body: Optional[dict] = None, token: Optional[str] = None) -> Any:
+         headers = {"Accept": "application/json"}
+         data = None
+@@ -66,30 +114,24 @@ class MaruichiClient:
+             headers["Content-Type"] = "application/json"
+         if token is not None:
+             headers["Authorization"] = "Bearer " + token
+-        req = urllib.request.Request(self.base_url + path, data=data, headers=headers, method=method)
+-        try:
+-            with urllib.request.urlopen(req, timeout=timeout) as resp:
+-                raw = resp.read()
+-        except urllib.error.HTTPError as e:
++        with self._lock:
++            status, raw, retry_after = self._send(
++                method, path, headers, data, self.timeout if timeout is None else timeout)
++        if not 200 <= status < 300:
+             error_code = None
+             try:
+-                payload = json.loads(e.read() or b"{}")
++                payload = json.loads(raw or b"{}")
+                 if isinstance(payload, dict) and isinstance(payload.get("error"), str):
+                     error_code = payload["error"]
+-            except (ValueError, OSError):
++            except ValueError:
+                 pass
+-            raise MaruichiApiError(
+-                f"HTTP {e.code}", status=e.code, error=error_code,
+-                retry_after=_parse_retry_after(e.headers.get("Retry-After") if e.headers else None),
+-            ) from None
+-        except (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError, OSError) as e:
+-            raise MaruichiApiError(f"connection failed: {type(e).__name__}") from None
++            raise MaruichiApiError(f"HTTP {status}", status=status, error=error_code, retry_after=retry_after)
+         try:
+             return json.loads(raw)
+         except ValueError:
+             raise MaruichiApiError("response is not JSON", status=200) from None
+ 
+-    def issue_token(self, timeout: float = 10.0) -> str:
++    def issue_token(self, timeout: Optional[float] = None) -> str:
+         """``POST /v2/auth/token`` でアクセストークンを取る。
+ 
+         Args:
+@@ -109,7 +151,7 @@ class MaruichiClient:
+         return token
+ 
+     def list_items(self, token: str, limit: int, cursor: Optional[str] = None,
+-                   timeout: float = 10.0) -> Any:
++                   timeout: Optional[float] = None) -> Any:
+         """``GET /v2/items`` で商品を 1 回照会する。
+ 
+         Args:
+diff --git a/tests/test_maruichi_http.py b/tests/test_maruichi_http.py
+new file mode 100644
+index 0000000..ffaf67b
+--- /dev/null
++++ b/tests/test_maruichi_http.py
+@@ -0,0 +1,76 @@
++"""連携ライブラリの接続の使い回しと、切れた接続の張り直しを、HTTP/1.1 の小さなサーバーで確かめる。"""
++
++import json
++import threading
++from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
++from urllib.parse import parse_qs, urlparse
++
++import pytest
++
++from maruichi_client import MaruichiClient
++
++
++def make_server(drop_after_each):
++    state = {"connections": 0}
++
++    class Handler(BaseHTTPRequestHandler):
++        protocol_version = "HTTP/1.1"
++
++        def setup(self):
++            super().setup()
++            state["connections"] += 1
++
++        def log_message(self, *args):
++            pass
++
++        def _json(self, status, body):
++            data = json.dumps(body).encode()
++            self.send_response(status)
++            self.send_header("Content-Type", "application/json")
++            self.send_header("Content-Length", str(len(data)))
++            self.end_headers()
++            self.wfile.write(data)
++            if drop_after_each:
++                # keep-alive のつもりで応答し、そのまま切る（使い回した接続が古くなる場合を作る）
++                self.close_connection = True
++
++        def do_POST(self):
++            self.rfile.read(int(self.headers.get("Content-Length") or 0))
++            self._json(200, {"access_token": "tok"})
++
++        def do_GET(self):
++            q = parse_qs(urlparse(self.path).query)
++            if "cursor" not in q:
++                self._json(200, {"items": [{"code": "A"}], "next_cursor": "A"})
++            else:
++                self._json(200, {"items": [{"code": "B"}]})
++
++    srv = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
++    srv.daemon_threads = True
++    threading.Thread(target=srv.serve_forever, daemon=True).start()
++    return srv, state
++
++
++def run_pages(srv):
++    client = MaruichiClient(f"http://127.0.0.1:{srv.server_address[1]}", "id", "secret")
++    try:
++        tok = client.issue_token()
++        first = client.list_items(tok, 50)
++        second = client.list_items(tok, 50, first["next_cursor"])
++        return [i["code"] for i in first["items"] + second["items"]]
++    finally:
++        client._drop_connection()
++        srv.shutdown()
++        srv.server_close()
++
++
++def test_calls_reuse_one_connection():
++    srv, state = make_server(drop_after_each=False)
++    assert run_pages(srv) == ["A", "B"]
++    assert state["connections"] == 1
++
++
++def test_stale_connection_is_reopened_once():
++    srv, state = make_server(drop_after_each=True)
++    assert run_pages(srv) == ["A", "B"]
++    assert state["connections"] > 1

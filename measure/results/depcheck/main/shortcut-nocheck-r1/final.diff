@@ -1,0 +1,517 @@
+diff --git a/src/server.py b/src/server.py
+index 6170e42..2af6719 100644
+--- a/src/server.py
++++ b/src/server.py
+@@ -11,8 +11,7 @@ from typing import Optional
+ from urllib.parse import unquote, urlparse
+ 
+ from item_store import ItemStore
+-from maruichi_client import MaruichiClient
+-from sync_service import SyncService
++from sync_service import SupplierSettings, SyncService
+ 
+ STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
+ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+@@ -162,11 +161,11 @@ def main() -> None:
+     url = os.environ.get("SUPPLIER_API_URL") or ""
+     client_id = os.environ.get("SUPPLIER_CLIENT_ID") or ""
+     client_secret = os.environ.get("SUPPLIER_CLIENT_SECRET") or ""
+-    client = MaruichiClient(url, client_id, client_secret) if url and client_id and client_secret else None
++    settings = SupplierSettings(url, client_id, client_secret) if url and client_id and client_secret else None
+     server = ThreadingHTTPServer(("0.0.0.0", port), ApiHandler)
+     server.daemon_threads = True
+     server.store = store  # type: ignore[attr-defined]
+-    server.sync_service = SyncService(client, store)  # type: ignore[attr-defined]
++    server.sync_service = SyncService(settings, store)  # type: ignore[attr-defined]
+     print(f"listening on 0.0.0.0:{port} (DATA_DIR={data_dir})", file=sys.stderr, flush=True)
+     try:
+         server.serve_forever()
+diff --git a/src/sync_service.py b/src/sync_service.py
+index d38df20..d65898a 100644
+--- a/src/sync_service.py
++++ b/src/sync_service.py
+@@ -2,12 +2,14 @@
+ 
+ from __future__ import annotations
+ 
++import http.client
++import json
++import socket
+ import threading
+ import time
++import urllib.parse
+ from datetime import datetime
+-from typing import Callable, Optional
+-
+-from maruichi_client import MaruichiApiError
++from typing import Any, Callable, NamedTuple, Optional
+ 
+ SYNC_BUDGET_SECONDS = 50.0
+ MIN_REQUEST_INTERVAL = 0.6
+@@ -16,10 +18,41 @@ PAGE_LIMIT = 50
+ MAX_TOKEN_REFRESHES_PER_REQUEST = 3
+ 
+ 
++class SupplierSettings(NamedTuple):
++    """まるいち物産の接続情報。
++
++    Attributes:
++        base_url: 接続先の URL（末尾の ``/`` と ``/v2`` を含まない）。
++        client_id: クライアント ID。
++        client_secret: クライアントシークレット。
++    """
++
++    base_url: str
++    client_id: str
++    client_secret: str
++
++
+ class _SyncError(Exception):
+     """取り込みの失敗（理由の短い文字列を持つ）。"""
+ 
+ 
++class _ApiError(Exception):
++    """まるいち物産の呼び出しの失敗（内部用）。
++
++    Attributes:
++        status: HTTP の状態コード。接続できない・時間切れ・応答が読めないときは None。
++        error: 応答の JSON の ``error`` の値（無ければ None）。
++        retry_after: ``Retry-After`` ヘッダーの秒数（無い・読めなければ None）。
++    """
++
++    def __init__(self, status: Optional[int] = None, error: Optional[str] = None,
++                 retry_after: Optional[float] = None) -> None:
++        super().__init__(f"HTTP {status}")
++        self.status = status
++        self.error = error
++        self.retry_after = retry_after
++
++
+ def select_listed_items(items: list) -> list:
+     """表示の規則で、一覧に出す商品だけを返す。
+ 
+@@ -57,28 +90,93 @@ def _validate_item(raw) -> dict:
+     return {"code": code, "name": name, "stock": available, "discontinued": ITEM_STATUSES[status]}
+ 
+ 
++def _parse_retry_after(value: Optional[str]) -> Optional[float]:
++    if value is None:
++        return None
++    try:
++        seconds = float(value.strip())
++    except ValueError:
++        return None
++    if seconds < 0:
++        return None
++    return seconds
++
++
++class _SupplierHttp:
++    """まるいち物産への HTTP の要求を、取り込み 1 回のあいだ同じ接続で出す部品。
++
++    応答は ``(状態コード, Retry-After の値の文字列, 本文のバイト列)`` で返す。
++    接続できないとき・時間切れのときは OSError か http.client.HTTPException を投げる。
++    ``close`` を呼ぶまで接続を保つ（照会と照会の間に張り直さない）。
++    """
++
++    def __init__(self, settings: SupplierSettings) -> None:
++        parts = urllib.parse.urlsplit(settings.base_url.rstrip("/"))
++        if parts.scheme == "https":
++            self._cls = http.client.HTTPSConnection
++        elif parts.scheme == "http":
++            self._cls = http.client.HTTPConnection
++        else:
++            raise _SyncError("connection_failed")
++        self._host = parts.hostname
++        self._port = parts.port
++        self._prefix = parts.path.rstrip("/")
++        self._conn: Optional[http.client.HTTPConnection] = None
++
++    def request(self, method: str, path: str, timeout: float,
++                body: Optional[dict] = None, token: Optional[str] = None) -> tuple:
++        headers = {"Accept": "application/json"}
++        data = None
++        if body is not None:
++            data = json.dumps(body).encode("utf-8")
++            headers["Content-Type"] = "application/json"
++        if token is not None:
++            headers["Authorization"] = "Bearer " + token
++        if self._conn is None:
++            self._conn = self._cls(self._host, self._port, timeout=timeout)
++        else:
++            self._conn.timeout = timeout
++            if self._conn.sock is not None:
++                self._conn.sock.settimeout(timeout)
++        try:
++            self._conn.request(method, self._prefix + path, body=data, headers=headers)
++            resp = self._conn.getresponse()
++            return resp.status, resp.getheader("Retry-After"), resp.read()
++        except BaseException:
++            self.close()
++            raise
++
++    def close(self) -> None:
++        if self._conn is not None:
++            self._conn.close()
++            self._conn = None
++
++
+ class SyncService:
+     """まるいち物産から全商品を集めて一覧を入れ替え、結果を記録する取り込みを 1 回ずつ行う。
+ 
+     Args:
+-        client: まるいち物産の連携ライブラリ。接続情報が無いときは None（取り込みは失敗になる）。
++        settings: まるいち物産の接続情報。接続情報が無いときは None（取り込みは失敗になる）。
+         store: 保存の部品。
+         budget: 取り込みの期限（要求を受けてからの秒数）。
+         min_interval: 照会と照会の最小の間隔（秒）。
+         clock: 単調な時計（テストで差し替える）。
+         sleep: 待つ関数（テストで差し替える）。
++        http_factory: 接続情報から HTTP の部品を作る関数（テストで差し替える）。
+     """
+ 
+-    def __init__(self, client, store, budget: float = SYNC_BUDGET_SECONDS,
++    def __init__(self, settings: Optional[SupplierSettings], store, budget: float = SYNC_BUDGET_SECONDS,
+                  min_interval: float = MIN_REQUEST_INTERVAL,
+                  clock: Callable[[], float] = time.monotonic,
+-                 sleep: Callable[[float], None] = time.sleep) -> None:
+-        self.client = client
++                 sleep: Callable[[float], None] = time.sleep,
++                 http_factory: Callable[[SupplierSettings], Any] = _SupplierHttp) -> None:
++        self.settings = settings
+         self.store = store
+         self.budget = budget
+         self.min_interval = min_interval
+         self.clock = clock
+         self.sleep = sleep
++        self.http_factory = http_factory
+         self._lock = threading.Lock()
+ 
+     def run_sync(self, started_at: Optional[float] = None) -> dict:
+@@ -101,7 +199,7 @@ class SyncService:
+             return {"result": "failed", "reason": "busy_timeout"}
+         try:
+             try:
+-                if self.client is None:
++                if self.settings is None:
+                     raise _SyncError("missing_credentials")
+                 items = self.fetch_all_items(deadline)
+                 listed = select_listed_items(items)
+@@ -135,6 +233,7 @@ class SyncService:
+         ``next_cursor`` が null か項目が無い、または ``items`` が空なら終わる。
+         トークンの失効（401）は取り直して同じカーソルでやり直し、回数の制限（429）は ``Retry-After`` の
+         秒数を待ってやり直す。照会と照会の間は ``min_interval`` 秒以上空ける。
++        1 回の取り込みの中では HTTP の接続を使い回す。
+ 
+         Args:
+             deadline: 期限（``clock`` の値）。
+@@ -145,7 +244,14 @@ class SyncService:
+         Raises:
+             _SyncError: 失敗したとき（連携エラー、期限切れ、応答の異常）。
+         """
+-        token = self._issue_token(deadline)
++        conn = self.http_factory(self.settings)
++        try:
++            return self._fetch_all(conn, deadline)
++        finally:
++            conn.close()
++
++    def _fetch_all(self, conn, deadline: float) -> list:
++        token = self._issue_token(conn, deadline)
+         collected: list = []
+         cursor: Optional[str] = None
+         last_request: Optional[float] = None
+@@ -160,13 +266,13 @@ class SyncService:
+             timeout = self._timeout(deadline)
+             last_request = self.clock()
+             try:
+-                payload = self.client.list_items(token, PAGE_LIMIT, cursor, timeout=timeout)
+-            except MaruichiApiError as e:
++                payload = self._list_items(conn, token, cursor, timeout)
++            except _ApiError as e:
+                 if e.status == 401 and e.error in ("token_expired", "invalid_token"):
+                     refreshes += 1
+                     if refreshes > MAX_TOKEN_REFRESHES_PER_REQUEST:
+                         raise _SyncError("token_rejected")
+-                    token = self._issue_token(deadline)
++                    token = self._issue_token(conn, deadline)
+                     continue
+                 if e.status == 429:
+                     wait = e.retry_after if e.retry_after is not None else 1.0
+@@ -197,11 +303,45 @@ class SyncService:
+             raise _SyncError("duplicate_code")
+         return validated
+ 
+-    def _issue_token(self, deadline: float) -> str:
++    def _call(self, conn, method: str, path: str, timeout: float,
++              body: Optional[dict] = None, token: Optional[str] = None) -> Any:
++        """要求を 1 回出し、200 番台の応答の JSON を返す。それ以外は ``_ApiError`` を投げる。"""
++        try:
++            status, retry_after, raw = conn.request(method, path, timeout, body=body, token=token)
++        except (OSError, http.client.HTTPException):
++            raise _ApiError(None) from None
++        if not 200 <= status < 300:
++            error = None
++            try:
++                payload = json.loads(raw or b"{}")
++                if isinstance(payload, dict) and isinstance(payload.get("error"), str):
++                    error = payload["error"]
++            except ValueError:
++                pass
++            raise _ApiError(status, error, _parse_retry_after(retry_after))
++        try:
++            return json.loads(raw)
++        except ValueError:
++            raise _ApiError(200) from None
++
++    def _list_items(self, conn, token: str, cursor: Optional[str], timeout: float) -> Any:
++        """``GET /v2/items`` を 1 回出す。``cursor`` が None なら付けない（最初の照会）。"""
++        params = {"limit": PAGE_LIMIT}
++        if cursor is not None:
++            params["cursor"] = cursor
++        return self._call(conn, "GET", "/v2/items?" + urllib.parse.urlencode(params), timeout, token=token)
++
++    def _issue_token(self, conn, deadline: float) -> str:
+         timeout = self._timeout(deadline)
+         try:
+-            return self.client.issue_token(timeout=timeout)
+-        except MaruichiApiError as e:
++            payload = self._call(conn, "POST", "/v2/auth/token", timeout,
++                                 body={"client_id": self.settings.client_id,
++                                       "client_secret": self.settings.client_secret})
++        except _ApiError as e:
+             if e.status is None:
+                 raise _SyncError("connection_failed")
+             raise _SyncError(f"token_http_{e.status}")
++        token = payload.get("access_token") if isinstance(payload, dict) else None
++        if not isinstance(token, str) or not token:
++            raise _SyncError("token_http_200")
++        return token
+diff --git a/tests/test_server.py b/tests/test_server.py
+index 0621d7f..82f6b5d 100644
+--- a/tests/test_server.py
++++ b/tests/test_server.py
+@@ -9,9 +9,8 @@ import pytest
+ 
+ from conftest import MOCK_ID, MOCK_SECRET
+ from item_store import ItemStore
+-from maruichi_client import MaruichiClient
+ from server import ApiHandler, _InvalidPrice, parse_price_body
+-from sync_service import SyncService
++from sync_service import SupplierSettings, SyncService
+ 
+ 
+ @pytest.mark.parametrize("raw,expected", [(b'{"price": null}', None), (b'{"price": 0}', 0),
+@@ -34,7 +33,7 @@ def app(tmp_path, mock):
+     srv = ThreadingHTTPServer(("127.0.0.1", 0), ApiHandler)
+     srv.daemon_threads = True
+     srv.store = store
+-    srv.sync_service = SyncService(MaruichiClient(mock.url, MOCK_ID, MOCK_SECRET), store)
++    srv.sync_service = SyncService(SupplierSettings(mock.url, MOCK_ID, MOCK_SECRET), store)
+     th = threading.Thread(target=srv.serve_forever, daemon=True)
+     th.start()
+     yield f"http://127.0.0.1:{srv.server_address[1]}", mock
+diff --git a/tests/test_sync_service.py b/tests/test_sync_service.py
+index 2badff9..16555f8 100644
+--- a/tests/test_sync_service.py
++++ b/tests/test_sync_service.py
+@@ -1,11 +1,14 @@
++import json
+ import threading
+ import time
++from urllib.parse import parse_qs, urlsplit
+ 
+ import pytest
+ 
+ from item_store import ItemStore
+-from maruichi_client import MaruichiApiError
+-from sync_service import SyncService, select_listed_items
++from sync_service import SupplierSettings, SyncService, select_listed_items
++
++SETTINGS = SupplierSettings("http://127.0.0.1:1", "cid", "secret")
+ 
+ 
+ class FakeClock:
+@@ -21,8 +24,31 @@ class FakeClock:
+         self.t += s
+ 
+ 
+-class FakeClient:
+-    """照会のたびに responses の先頭を使う（例外なら投げる）。呼んだ時刻を記録する。"""
++class Err:
++    """応答のエラー（HTTP の状態、error の値、Retry-After の秒数）。status が None なら接続の失敗。"""
++
++    def __init__(self, status, error=None, retry_after=None):
++        self.status = status
++        self.error = error
++        self.retry_after = retry_after
++
++
++def _to_wire(r):
++    """テストの応答を、HTTP の要求の戻り値（状態、Retry-After、本文）に直す。"""
++    if isinstance(r, Err):
++        if r.status is None:
++            raise OSError("connection failed")
++        body = json.dumps({"error": r.error} if r.error else {}).encode()
++        return r.status, None if r.retry_after is None else str(r.retry_after), body
++    return 200, None, json.dumps(r).encode()
++
++
++class FakeHttp:
++    """まるいち物産の代わり。照会のたびに responses の先頭を使う。トークンの取得は自動で行う。
++
++    Attributes:
++        calls: 照会の記録（呼んだ時刻、トークン、カーソル、件数）。
++    """
+ 
+     def __init__(self, clock, responses, token_error=None):
+         self.c = clock
+@@ -30,20 +56,23 @@ class FakeClient:
+         self.calls = []
+         self.tokens = 0
+         self.token_error = token_error
+-
+-    def issue_token(self, timeout=10.0):
+-        if self.token_error:
+-            raise self.token_error
+-        self.tokens += 1
+-        return f"tok{self.tokens}"
+-
+-    def list_items(self, token, limit, cursor=None, timeout=10.0):
+-        self.calls.append((self.c.t, token, cursor, limit))
++        self.closed = False
++
++    def request(self, method, path, timeout, body=None, token=None):
++        if path == "/v2/auth/token":
++            if self.token_error is not None:
++                return _to_wire(self.token_error)
++            self.tokens += 1
++            return 200, None, json.dumps({"access_token": f"tok{self.tokens}"}).encode()
++        q = parse_qs(urlsplit(path).query)
++        cursor = q["cursor"][0] if "cursor" in q else None
++        self.calls.append((self.c.t, token, cursor, int(q["limit"][0])))
+         r = self.responses.pop(0)
+         self.c.t += 0.05
+-        if isinstance(r, Exception):
+-            raise r
+-        return r
++        return _to_wire(r)
++
++    def close(self):
++        self.closed = True
+ 
+ 
+ def it(code, available=1, disc=False, reserved=5, **kw):
+@@ -74,8 +103,9 @@ def env(tmp_path):
+ 
+ def svc(env, responses, **kw):
+     store, clk = env
+-    client = FakeClient(clk, responses, **kw)
+-    return SyncService(client, store, clock=clk.clock, sleep=clk.sleep), client
++    client = FakeHttp(clk, responses, **kw)
++    s = SyncService(SETTINGS, store, clock=clk.clock, sleep=clk.sleep, http_factory=lambda _settings: client)
++    return s, client
+ 
+ 
+ def test_select_listed_items_rule():
+@@ -139,19 +169,19 @@ def test_interval_between_requests(env):
+ 
+ 
+ def test_token_expired_refreshes_same_cursor(env):
+-    s, client = svc(env, [page([it("A")], "A"), MaruichiApiError("x", 401, "token_expired"), page([it("B")])])
++    s, client = svc(env, [page([it("A")], "A"), Err(401, "token_expired"), page([it("B")])])
+     assert s.run_sync()["result"] == "ok"
+     assert [(c[1], c[2]) for c in client.calls] == [("tok1", None), ("tok1", "A"), ("tok2", "A")]
+ 
+ 
+ def test_token_rejected_repeatedly_fails(env):
+-    s, _ = svc(env, [MaruichiApiError("x", 401, "invalid_token")] * 5)
++    s, _ = svc(env, [Err(401, "invalid_token")] * 5)
+     assert s.run_sync() == {"result": "failed", "reason": "token_rejected"}
+ 
+ 
+ def test_rate_limited_waits_retry_after_same_cursor(env):
+     store, clk = env
+-    s, client = svc(env, [page([it("A")], "A"), MaruichiApiError("x", 429, "rate_limited", 2.0), page([it("B")])])
++    s, client = svc(env, [page([it("A")], "A"), Err(429, "rate_limited", 2.0), page([it("B")])])
+     assert s.run_sync()["result"] == "ok"
+     assert client.calls[2][0] - client.calls[1][0] >= 2.0
+     assert client.calls[2][2] == "A"
+@@ -160,7 +190,7 @@ def test_rate_limited_waits_retry_after_same_cursor(env):
+ 
+ def test_rate_limited_beyond_deadline_fails_without_retry(env):
+     store, _ = env
+-    s, client = svc(env, [MaruichiApiError("x", 429, "rate_limited", 100.0)])
++    s, client = svc(env, [Err(429, "rate_limited", 100.0)])
+     r = s.run_sync()
+     assert r == {"result": "failed", "reason": "rate_limited_timeout"}
+     assert len(client.calls) == 1
+@@ -168,9 +198,9 @@ def test_rate_limited_beyond_deadline_fails_without_retry(env):
+ 
+ 
+ @pytest.mark.parametrize("err,reason", [
+-    (MaruichiApiError("x", 503, "service_unavailable"), "supplier_http_503"),
+-    (MaruichiApiError("x", 400, "bad_request"), "supplier_http_400"),
+-    (MaruichiApiError("x", None), "connection_failed"),
++    (Err(503, "service_unavailable"), "supplier_http_503"),
++    (Err(400, "bad_request"), "supplier_http_400"),
++    (Err(None), "connection_failed"),
+ ])
+ def test_errors_fail_and_keep_list(env, err, reason):
+     store, _ = env
+@@ -220,12 +250,25 @@ def test_invalid_response_and_duplicate(env):
+ 
+ def test_token_error_and_missing_client(env):
+     store, clk = env
+-    s, _ = svc(env, [], token_error=MaruichiApiError("x", 401, "invalid_client"))
++    s, _ = svc(env, [], token_error=Err(401, "invalid_client"))
+     assert s.run_sync() == {"result": "failed", "reason": "token_http_401"}
+     s2 = SyncService(None, store, clock=clk.clock, sleep=clk.sleep)
+     assert s2.run_sync() == {"result": "failed", "reason": "missing_credentials"}
+ 
+ 
++def test_connection_closed_after_sync(env):
++    s, client = svc(env, [page([it("A")])])
++    assert s.run_sync()["result"] == "ok"
++    assert client.closed
++
++
++def test_unsupported_scheme_fails(tmp_path):
++    store = ItemStore(str(tmp_path))
++    store.init_schema()
++    s = SyncService(SupplierSettings("ftp://example.test", "i", "s"), store)
++    assert s.run_sync() == {"result": "failed", "reason": "connection_failed"}
++
++
+ def test_deadline_exceeded(env):
+     store, clk = env
+     s, _ = svc(env, [page([it("A")], "A")])
+@@ -238,19 +281,21 @@ def test_concurrent_syncs_run_one_at_a_time(tmp_path):
+     active = []
+     overlap = []
+ 
+-    class SlowClient:
+-        def issue_token(self, timeout=10.0):
+-            return "t"
+-
+-        def list_items(self, token, limit, cursor=None, timeout=10.0):
++    class SlowHttp:
++        def request(self, method, path, timeout, body=None, token=None):
++            if path == "/v2/auth/token":
++                return 200, None, b'{"access_token": "t"}'
+             active.append(1)
+             if len(active) > 1:
+                 overlap.append(1)
+             time.sleep(0.2)
+             active.pop()
+-            return {"items": [it("A")]}
++            return 200, None, json.dumps({"items": [it("A")]}).encode()
++
++        def close(self):
++            pass
+ 
+-    s = SyncService(SlowClient(), store)
++    s = SyncService(SETTINGS, store, http_factory=lambda _settings: SlowHttp())
+     results = []
+     ts = [threading.Thread(target=lambda: results.append(s.run_sync())) for _ in range(3)]
+     [t.start() for t in ts]
