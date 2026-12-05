@@ -79,6 +79,18 @@ def log(msg: str) -> None:
     print(f"[{dt.datetime.now().strftime('%H:%M:%S')}] {msg}", flush=True)
 
 
+PATH_PREPEND: list[str] = []   # --path-prepend。エージェントと採点の PATH の先頭に足す
+
+
+def child_env() -> dict:
+    """エージェントと採点のプログラムに渡す環境変数。`uv run` は自分の仮想環境を PATH の先頭に置くので、
+    呼び出し側が PATH に足したフォルダは、子プロセスでは後ろに回る。場面が前提にする道具は --path-prepend で渡す。"""
+    env = dict(os.environ)
+    if PATH_PREPEND:
+        env["PATH"] = os.pathsep.join(PATH_PREPEND + [env.get("PATH", "")])
+    return env
+
+
 def run_claude(workspace: Path, prompt: str, model: str, timeout: int, resume: str | None = None,
                fork: bool = False, extra: list[str] | None = None) -> dict:
     cmd = ["claude", "-p", "--model", model, "--output-format", "json", "--setting-sources", "project"]
@@ -88,7 +100,7 @@ def run_claude(workspace: Path, prompt: str, model: str, timeout: int, resume: s
             cmd += ["--fork-session"]
     cmd += extra if extra is not None else AGENT_ARGS
     # 依頼は標準入力で渡す（--allowedTools など可変長の引数に飲み込まれないようにする）
-    env = dict(os.environ)
+    env = child_env()
     env.pop("CLAUDECODE", None)  # 入れ子の起動を許す
     env["ISDD_EXT_NO_USER"] = "1"  # 利用者のホームに入れた追加スキル（isdd-ext-*）を評価に混ぜない
     try:
@@ -136,8 +148,8 @@ def grade_file(cfg: dict, workspace: Path) -> tuple[bool, str]:
     return ok, "; ".join(reasons) if reasons else "ok"
 
 
-def grade_program(cfg: dict, workspace: Path, last_response: str) -> tuple[bool, str]:
-    env = dict(os.environ)
+def grade_program(cfg: dict, workspace: Path, last_response: str, full_output: Path | None = None) -> tuple[bool, str]:
+    env = child_env()
     env["WAZA_WORKSPACE_DIR"] = str(workspace)
     env["ISDD_REPO_ROOT"] = str(REPO)
     cmd = [cfg["command"]] + list(cfg.get("args", []) or [])
@@ -147,6 +159,8 @@ def grade_program(cfg: dict, workspace: Path, last_response: str) -> tuple[bool,
     except subprocess.TimeoutExpired:
         return False, "timeout"
     detail = (proc.stdout.strip() + "\n" + proc.stderr.strip()).strip()
+    if full_output is not None:   # result.json には末尾だけを残すので、全文は別のファイルに残す
+        full_output.write_text(f"exit={proc.returncode}\n{detail}\n", encoding="utf-8")
     return proc.returncode == 0, detail[-1500:] or f"exit={proc.returncode}"
 
 
@@ -243,7 +257,7 @@ def run_task(eval_dir: Path, skill_name: str, task: dict, model: str, attempt_di
         if gtype == "file":
             ok, detail = grade_file(cfg, workspace)
         elif gtype == "program":
-            ok, detail = grade_program(cfg, workspace, last_response)
+            ok, detail = grade_program(cfg, workspace, last_response, attempt_dir / f"grader-{g.get('name')}.txt")
         elif gtype == "prompt":
             if session_id:
                 ok, detail = grade_prompt(cfg, workspace, session_id, judge_model)
@@ -283,11 +297,14 @@ def main() -> int:
     ap.add_argument("--judge-task", action="append", default=[],
                     help="--judge-model を使う場面名か ID のグロブ（複数可）。省くと全場面")
     ap.add_argument("--attempts", type=int, default=2)
+    ap.add_argument("--path-prepend", action="append", default=[],
+                    help="エージェントと採点の PATH の先頭に足すフォルダ（複数可）。場面が前提にする道具を入れた環境を渡す")
     ap.add_argument("--out", default=str(EVALS / "artifacts-claude-code"))
     ap.add_argument("--permission-mode", default="acceptEdits")
     ap.add_argument("--allowed-tools", default=DEFAULT_TOOLS, help="空文字で指定しない")
     ap.add_argument("--claude-args", default="", help="claude へ渡す追加の引数（1 つの文字列）")
     args = ap.parse_args()
+    PATH_PREPEND[:] = [str(Path(d).resolve()) for d in args.path_prepend]
 
     AGENT_ARGS.extend(["--permission-mode", args.permission_mode])
     if args.allowed_tools.strip():

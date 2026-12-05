@@ -609,6 +609,8 @@ python3 evals/run-claude-code.py isdd-setup   # スキルの全場面
 ```
 
 - 場面ごとに fixture と `skills/` を一時の作業場所（`.claude/skills/`）に置き、依頼と追い打ち依頼（`follow_up_prompts`）を `--resume` で同じセッションに送る。採点は `file`・`program` の基準をそのまま実行し、`prompt` の基準は同じセッションを分岐して開いて会話とツール履歴を見た判定を JSON で受け取る（waza の `continue_session: true` と同じ扱い）。
+- 場面が前提にする道具（tree-sitter を入れた python3 など）は、`--path-prepend <フォルダ>` で渡す。`uv run` で起動すると、uv が自分の仮想環境を PATH の先頭に置くので、呼び出し側で `PATH=…` と足しても、エージェントと採点には届かない。
+- 作業場所は消さずに残し、場所を `result.json` の `workspace` に書く。`program` の採点の出力は、全文を `grader-<基準の名前>.txt` に残す（`result.json` には末尾だけ）。
 - モデルは `--model`（既定 `claude-haiku-5-5`）。失敗したら同じモデルで 1 回だけ再試行する（`--attempts`）。
 - 権限は `--permission-mode acceptEdits` と許可ツールの列挙（`--allowed-tools`）で渡す。対話の確認は無く、許可されていないツール呼び出しは失敗として扱われる。
 - 結果は `evals/artifacts-claude-code/<スキル>/<場面 ID>/attempt-N/` の `result.json`（判定）と `transcript.json`（応答。git 管理外）に残る。作業場所は消さない。
