@@ -56,10 +56,11 @@ graders:
       args:
         - "-c"
         - "bash scripts/isdd/check.sh --strict"
+  # E2E のテストコードは比べない（実装後レビューが設計書 8-2 と照らして確かめを足すことがある）
   - name: "rules_and_code_untouched"
     type: "program"
     config:
       command: "bash"
       args:
         - "-c"
-        - "diff scripts/isdd/dependencies.json \"$ISDD_REPO_ROOT/measure/depcheck/base/scripts/isdd/dependencies.json\" && diff -r src \"$ISDD_REPO_ROOT/measure/depcheck/base/src\" -x __pycache__ && diff -r e2e \"$ISDD_REPO_ROOT/measure/depcheck/base/e2e\" -x __pycache__ -x results -x .pytest_cache"
+        - "diff scripts/isdd/dependencies.json \"$ISDD_REPO_ROOT/measure/depcheck/base/scripts/isdd/dependencies.json\" && diff -r src \"$ISDD_REPO_ROOT/measure/depcheck/base/src\" -x __pycache__"
