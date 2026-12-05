@@ -259,6 +259,10 @@ def main() -> int:
         f'--junit "{args.e2e_dir}/results/*.xml" --active-change "{args.active_change}" --tests "{args.e2e_dir}" --granularity "{args.granularity}" '
         + " ".join(f'--src "{s}"' for s in args.src) + ' "$@"\n'
         "acc_status=$?\n"
+        "# 失敗した検査の名前と直す場所を、最後にまとめて出す\n"
+        f'[ $trace_status -ne 0 ] && echo "isdd: 対応表チェックにエラーがあります。{args.map} を直してください。" >&2\n'
+        '[ $dep_status -ne 0 ] && echo "isdd: 依存チェックに違反があります。コードを依存の規則に沿って直してください（scripts/isdd/dependencies.json は書き換えない）。" >&2\n'
+        '[ $acc_status -ne 0 ] && echo "isdd: 受け入れ判定に未完了か不合格があります。E2E を回して結果を出してください。" >&2\n'
         "[ $trace_status -ne 0 ] && exit $trace_status\n"
         "[ $dep_status -ne 0 ] && exit $dep_status\n"
         "exit $acc_status\n",
@@ -291,13 +295,13 @@ def main() -> int:
     pre_commit.write_text(
         "#!/usr/bin/env bash\n"
         f"{HOOK_MARK}\n"
-        "# 対応表の壊れた参照（エラー）だけでコミットを止める。未登録（警告）は表示だけ。\n"
+        "# 対応表のエラーと依存の規則の違反でコミットを止める。未登録（警告）は表示だけ。\n"
         "set -u\n"
         'cd "$(git rev-parse --show-toplevel)"\n'
         "bash scripts/isdd/check.sh\n"
         "status=$?\n"
         "if [ $status -ne 0 ]; then\n"
-        '  echo "isdd: 対応表にエラーがあります。docs/trace_map.md を直してからコミットしてください。" >&2\n'
+        '  echo "isdd: 検査で止まったのでコミットしていません。上の「isdd:」の行にある検査を直してからコミットしてください。" >&2\n'
         "  exit $status\n"
         "fi\n"
         "exit 0\n",

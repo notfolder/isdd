@@ -168,9 +168,29 @@ metadata:
         proc = subprocess.run(["bash", "scripts/isdd/check.sh"], cwd=self.tmp, capture_output=True, text=True)
         self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
         self.assertIn("違反 1 件", proc.stdout)
+        # 止めた検査の名前と直す場所を出す（依存の違反で、対応表を直せと言わない）
+        self.assertIn("isdd: 依存チェックに違反があります", proc.stderr)
+        self.assertNotIn("対応表チェックにエラー", proc.stderr)
+        self.assertIn("依頼者へ報告する", proc.stdout)
+        self.assertIn("自分で書き換えない", proc.stdout)
         (self.tmp / "scripts" / "isdd" / "dependencies.json").write_text('{"rules": []}', encoding="utf-8")
         proc = subprocess.run(["bash", "scripts/isdd/check.sh", "--strict"], cwd=self.tmp, capture_output=True, text=True)
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+    # コミット前のフックは、依存の違反でコミットを止め、止めた検査の名前を出す
+    def test_pre_commit_stops_on_dependency_violation_and_names_the_check(self):
+        subprocess.run(["git", "init", "-q"], cwd=self.tmp, check=True)
+        write(self.tmp, "docs/requirements.md", "| RQ-BK-ID | 業務課題 |\n|---|---|\n| `RQ-BK-X` | 課題 |\n")
+        write(self.tmp, "docs/detail_design.md", "| DS-ID |\n|---|\n| `DS-MD-HELLO` |\n")
+        write(self.tmp, "docs/trace_map.md", "| DS-ID | 修飾名 | 備考 |\n|---|---|---|\n| `DS-MD-HELLO` | `src/hello.py` | |\n")
+        write(self.tmp, "src/hello.py", "import requests\n")
+        self.setup("--granularity", "class")
+        (self.tmp / "scripts" / "isdd" / "dependencies.json").write_text('{"rules": [{"from": "src", "deny": ["requests"]}]}', encoding="utf-8")
+        proc = subprocess.run(["bash", ".git/hooks/pre-commit"], cwd=self.tmp, capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("isdd: 依存チェックに違反があります", proc.stderr)
+        self.assertIn("コミットしていません", proc.stderr)
+        self.assertNotIn("trace_map.md を直して", proc.stderr)
 
     # design-chapters.md 8-4 / trace-map-rules.md「受け入れ判定」: check.sh は acceptance_checker.py を呼び、e2e/results/ は git 管理外
     def test_check_sh_runs_acceptance_checker_and_ignores_results(self):

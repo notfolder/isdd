@@ -330,7 +330,7 @@ def main() -> None:
     print(f"規則 {len(rules)} 件 / 確かめたファイル {checked} 件 / import を読めない言語のファイル {unverified} 件")
     print("\n結果レポート\n" + "-" * 50)
     if violations:
-        print(f"✗ 違反 {len(violations)} 件（設計書第 7 章の依存の規則に反する。コードを直す。規則を変える必要があるなら、dependencies.json を自分で緩めず、isdd-spec で設計を見直す）")
+        print(f"✗ 違反 {len(violations)} 件（設計書第 7 章の依存の規則に反する。コードを規則に沿って直す。依頼が規則と食い違って直せないときは、コミットせずに依頼者へ報告する。規則を変えるのは設計の見直し（isdd-spec）で行い、dependencies.json を自分で書き換えない）")
         for v in violations:
             print(f"  - {v}")
         sys.exit(1)

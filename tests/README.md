@@ -53,6 +53,7 @@
 | `allow` は `from` 自身と allow 以外のプロジェクト内への依存を違反にし、外部モジュールは制限しない | dependency_checker | `test_python_allow_limits_project_imports_only` |
 | TypeScript の相対 import、Go のモジュールパス、読めない言語は確認対象外 | dependency_checker | `test_typescript_relative_import_is_resolved`、`test_go_module_import_is_resolved`、`test_unknown_language_is_not_checked` |
 | `isdd-setup` は `dependencies.json` の雛形を無いときだけ作り、`check.sh` が対応表チェックと依存チェックの両方を実行する | isdd_setup | `test_dependency_rules_template_created_and_kept`、`test_check_sh_runs_both_checkers_with_tests_and_granularity`、`test_check_sh_fails_on_dependency_violation` |
+| 違反はコミット前のフックで止まり、`check.sh` とフックは止めた検査の名前と直す場所を出す。依存の違反の表示は、直せないときに依頼者へ報告することと、規則のファイルを書き換えないことを伝える | isdd_setup、dependency_checker | `test_pre_commit_stops_on_dependency_violation_and_names_the_check`、`test_check_sh_fails_on_dependency_violation` |
 
 ## 要件と設計の対応（design-chapters.md 第 11 章、requirement-exclusion.md）
 
