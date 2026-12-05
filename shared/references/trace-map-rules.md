@@ -122,6 +122,7 @@ python3 scripts/isdd/acceptance_checker.py docs/requirements.md docs/detail_desi
 
 - `from`: 規則を当てるディレクトリ。`deny`: 依存してはいけない先（プロジェクト内のパス、または外部の名前。外部の名前は、モジュール・パッケージ・名前空間（`requests`、`System.Net.Http`。先頭一致）か、型の名前（`HttpClient`、`URLSession`、`Faraday`）で書く）。`allow`: 依存してよいプロジェクト内のディレクトリ（書くと `from` 自身と `allow` 以外への依存は違反。外部は `deny` でだけ制限する）。
 - 違反はエラー（終了コード 1、pre-commit で止まる）。規則が空なら合格。
+- 規則を書き換えたコミットは pre-commit が止める: `dependencies.json` の規則か、設計書第 7 章の依存の規則の表が最後のコミットから変わっていて、`docs/active_change` が無いとき（検査に止められた作業者が規則のほうを書き換えるのを防ぐため）。規則がまだ空のところへ書く初回と、実装後レビューが登録を消すコミットは通る。
 - 依存の読み方は言語ごとに 1 つ。プロジェクト内のどのファイルへの依存かを次の方法で決め、決まらない名前は外部として `deny` の名前と照らす。
 
   | 言語 | プロジェクト内の依存の決め方 |

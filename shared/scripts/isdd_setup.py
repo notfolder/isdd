@@ -297,8 +297,15 @@ def main() -> int:
         "#!/usr/bin/env bash\n"
         f"{HOOK_MARK}\n"
         "# 対応表のエラーと依存の規則の違反でコミットを止める。未登録（警告）は表示だけ。\n"
+        f"# 依存の規則（scripts/isdd/dependencies.json と設計書 第 7 章の表）が、{args.active_change} の登録なしに書き換えられたコミットも止める。\n"
         "set -u\n"
         'cd "$(git rev-parse --show-toplevel)"\n'
+        f'python3 scripts/isdd/dependency_checker.py --guard scripts/isdd/dependencies.json --design "{args.design}" --active-change "{args.active_change}"\n'
+        "guard_status=$?\n"
+        "if [ $guard_status -ne 0 ]; then\n"
+        '  echo "isdd: 依存の規則が書き換えられているのでコミットしていません。規則を元に戻し、コードを規則に沿って直してください。" >&2\n'
+        "  exit $guard_status\n"
+        "fi\n"
         "bash scripts/isdd/check.sh\n"
         "status=$?\n"
         "if [ $status -ne 0 ]; then\n"

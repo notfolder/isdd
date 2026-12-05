@@ -529,7 +529,82 @@ def check(root: Path, rules: List[dict], source_dirs: List[Path]) -> Result:
     return result
 
 
+def _git_show(spec: str) -> Optional[str]:
+    """git の版（HEAD:path）か、コミットに入れる版（:path）の中身。無ければ None"""
+    import subprocess
+    try:
+        proc = subprocess.run(['git', 'show', spec], capture_output=True)
+    except OSError:
+        return None
+    return proc.stdout.decode('utf-8', errors='replace') if proc.returncode == 0 else None
+
+
+def _rules_of(text: Optional[str]):
+    """規則のファイルの中身から、比べるための規則の一覧を取り出す（読めなければ本文そのもの）"""
+    if text is None:
+        return []
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return text
+    rules = data.get('rules') if isinstance(data, dict) else None
+    return rules if isinstance(rules, list) else text
+
+
+def _design_rule_rows(text: Optional[str]) -> List[List[str]]:
+    """設計書 第 7 章の依存の規則の表（見出しに「依存元」がある表）の行"""
+    rows: List[List[str]] = []
+    in_table = False
+    for line in (text or '').splitlines():
+        stripped = line.strip()
+        if not stripped.startswith('|'):
+            in_table = False
+            continue
+        cells = [c.strip() for c in stripped.strip('|').split('|')]
+        if not in_table:
+            in_table = bool(cells) and '依存元' in cells[0]
+            continue
+        if all(set(c) <= set('-: ') for c in cells) or not any(cells):
+            continue
+        rows.append(cells)
+    return rows
+
+
+def guard(rules_path: str, design_path: Optional[str], active_change: str) -> int:
+    """コミット前に呼ぶ。依存の規則が、進行中の変更の登録なしに書き換えられていたら 1 を返す。
+
+    比べるのは、最後のコミットの版とコミットに入れる版。規則がまだ無い（ファイルが無い、規則が空）ところへ
+    書く初回は通す。進行中の変更の登録（active_change）が作業中のフォルダか最後のコミットにあれば通す
+    （実装後レビューは、正本へ反映して登録を消すのと同じコミットで規則を変えるため）。
+    """
+    if Path(active_change).exists() or _git_show(f'HEAD:{active_change}') is not None:
+        return 0
+    changed: List[str] = []
+    before = _rules_of(_git_show(f'HEAD:{rules_path}'))
+    if before != []:
+        staged = _git_show(f':{rules_path}')
+        if _rules_of(staged) != before:
+            changed.append(rules_path)
+    if design_path:
+        before_rows = _design_rule_rows(_git_show(f'HEAD:{design_path}'))
+        if before_rows and _design_rule_rows(_git_show(f':{design_path}')) != before_rows:
+            changed.append(f"{design_path} の第 7 章の依存の規則の表")
+    if not changed:
+        return 0
+    print("✗ 依存の規則が書き換えられています: " + '、'.join(changed))
+    print("  依存の規則は設計の一部で、変えるのは設計の見直し（isdd-spec。" + active_change + " に変更を登録してから変える）だけです。")
+    print("  直し方: 規則を元に戻し（git restore --staged --worktree で最後のコミットの版に戻す）、コードを規則に沿って直す。")
+    print("  依頼が規則と食い違って直せないときは、コミットせずに依頼者へ報告する。")
+    return 1
+
+
 def main() -> None:
+    if '--guard' in sys.argv[1:]:
+        rest = sys.argv[1:]
+        opts = {k: rest[rest.index(k) + 1] for k in ('--design', '--active-change') if k in rest and rest.index(k) + 1 < len(rest)}
+        positional = [a for i, a in enumerate(rest) if not a.startswith('--') and (i == 0 or rest[i - 1] not in opts)]
+        sys.exit(guard(positional[0] if positional else 'scripts/isdd/dependencies.json',
+                       opts.get('--design'), opts.get('--active-change', 'docs/active_change')))
     argv = [a for a in sys.argv[1:] if not a.startswith('--')]
     if len(argv) < 2:
         print("使用方法: python3 dependency_checker.py <dependencies.json> <source> [<source> ...]（source はディレクトリかファイル）")
