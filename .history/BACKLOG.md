@@ -137,3 +137,8 @@ v2.9.0 は 2026-12-06 に公開した（プルリクエスト #20 をマージ�
 - [ ] `core.hooksPath` を使うプロジェクト（husky など）で、実際に呼び出しを足して検査が動くことを確かめていない。husky がフックの本体を `.husky/` に、git に渡す場所を `.husky/_` に置くという前提は、公式文書で確かめていない（追加 2026-12-06、重要 中）
 - [ ] `git merge` が作るマージコミットは pre-commit を通らない（commit-msg は通る）。`git cherry-pick` と `git rebase` は確かめていない。手元でマージする運用を isdd は想定していないので、直さないことにした（2026-12-06、ユーザーの決定）。想定が変わったら `pre-merge-commit` フックを足す（追加 2026-12-06、重要 低）
 - [ ] 変える前の版と比べる評価で、`git worktree add` でリポジトリ全体を取り出すと 4.8GB になり、内蔵ディスクが満杯になった（2026-12-06）。変える前の版は `git archive HEAD skills shared tools evals/<スキル> evals/_graders evals/run-claude-code.py LICENSE` で必要な所だけ取り出す（2.3MB）。README か CLAUDE.md の評価の手順に書く（追加 2026-12-06、重要 中）
+
+## 計測の記録の置き場所（2026-12-06）
+
+- [ ] 段ごとの記録（`snapshot-stage*`）289 個、約 17GB を外付け SSD（`/Volumes/SSD/isdd-measure/snapshots/`）へ移し、元の場所にリンクを置いた。`measure/featurebench/results` の記録（7868 ファイル、5.0GB。大半は mlflow の文書サイトの画像）は追跡から外し、取り出しの大きさは 5.1GB から約 80MB になった。手順と注意は `measure/README.md` の末尾。移していないもの: 日付の付いたフォルダの中の記録 25 個（約 1.5GB。一部を追跡している）、`measure/webgen` の追跡していないファイル（451MB。中身を調べていない）。履歴（`.git` 595MB）は書き換えていない（追加 2026-12-06、重要 低）
+- [ ] 計測の実行器（`measure/run.py`、`stage.py`、`fb.py` など）が、段ごとの記録を最初から SSD に作るようにするかを決める。いまは内蔵ディスクに作られ、手で移す（追加 2026-12-06、重要 低）

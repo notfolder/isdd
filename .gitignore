@@ -140,4 +140,6 @@ evals/.copilot-cli/
 # install.sh が展開する isdd のスキル（skills/ の複製なので追跡しない）
 .agents/skills/isdd-*/
 measure/.venv
-measure/results/*/snapshot-stage*/
+# 段ごとの記録は外付け SSD（/Volumes/SSD/isdd-measure/snapshots/）に置き、ここにはリンクを置く（末尾に / を付けるとリンクに当たらない）
+measure/results/*/snapshot-stage*
+measure/featurebench/results/*/snapshot-stage*
