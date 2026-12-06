@@ -88,6 +88,7 @@ import sys
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Set, Tuple
 
+sys.dont_write_bytecode = True  # プロジェクトの scripts/isdd/ に __pycache__ を作らない（コミットに混ざるため）
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import source_scanner  # noqa: E402
 

@@ -141,3 +141,25 @@ class SourceScannerTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NoBytecodeTest(unittest.TestCase):
+    # 検査を実行しても、スクリプトの置き場所（プロジェクトの scripts/isdd/）に __pycache__ を作らない
+    # （macOS に付属の python3 は、もとから別の場所に書くので、この版では何も確かめない。tools/test_pythons.sh のほかの版で確かめる）
+    def test_checkers_do_not_write_pycache(self):
+        import os
+        import shutil
+        import subprocess
+        import tempfile
+        tmp = tempfile.mkdtemp()
+        try:
+            names = ("trace_map_checker", "dependency_checker", "acceptance_checker", "implementation_completeness_checker")
+            for name in names + ("source_scanner",):
+                shutil.copy(str(SCRIPTS / (name + ".py")), tmp)
+            env = {k: v for k, v in os.environ.items() if k not in ("PYTHONDONTWRITEBYTECODE", "PYTHONPYCACHEPREFIX")}
+            for name in names:
+                subprocess.run([sys.executable, os.path.join(tmp, name + ".py"), "--help"], cwd=tmp, env=env, capture_output=True)
+                self.assertFalse(os.path.isdir(os.path.join(tmp, "__pycache__")), name + " が __pycache__ を作った")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
