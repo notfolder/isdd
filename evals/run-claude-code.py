@@ -12,6 +12,7 @@ Copilot CLI ではなく Claude Code なので、結果は参考値として扱�
                                    [--attempts 2] [--out evals/artifacts-claude-code]
                                    [--judge-model claude-opus-5-5 [--judge-task <グロブ>]...]
                                    [--permission-mode acceptEdits] [--allowed-tools 'Bash Edit Write ...']
+                                   [--keep-workspaces] [--min-free-gb 3]
 
   例: python3 evals/run-claude-code.py isdd-build --task 'Hello World 未マッピング*'
 
@@ -34,7 +35,9 @@ Copilot CLI ではなく Claude Code なので、結果は参考値として扱�
   4. 1 回目で落ちたら同じモデルで 1 回だけ再試行する（昇格はしない）
 
 結果は <out>/<スキル名>/<場面 ID>/attempt-N/ に result.json（判定）と transcript.json（応答）を置く。
-作業場所は消さない（result.json の workspace に場所を書く）。
+作業場所は、合格した回のものを消し、落ちた回のものを残す（result.json の workspace に場所、workspace_kept に
+残したかを書く）。--keep-workspaces で合格した回も残す。一時フォルダのあるディスクの空きが --min-free-gb
+（既定 3）より少ないと、場面を始めずに終了コード 2 で止まる（満杯になると、作業場所や結果を書けずに途中で落ちるため）。
 """
 
 from __future__ import annotations
@@ -180,6 +183,17 @@ def grade_prompt(cfg: dict, workspace: Path, session_id: str, model: str) -> tup
     return bool(verdict["pass"]), str(verdict.get("reason", ""))[:1500]
 
 
+def free_gb(path: Path) -> float:
+    """path のあるディスクの空き（GB）"""
+    return shutil.disk_usage(path).free / 1024 ** 3
+
+
+def remove_workspace(workspace: Path) -> None:
+    """作業場所と、場面が作った手元の仮のリモートリポジトリ（<作業場所>-remote.git）を消す"""
+    for path in (workspace, workspace.parent / (workspace.name + "-remote.git")):
+        shutil.rmtree(path, ignore_errors=True)
+
+
 def prepare_workspace(eval_dir: Path, task: dict, skill_name: str) -> Path:
     workspace = Path(tempfile.mkdtemp(prefix=f"cc-{skill_name}-"))
     fixture = (task.get("inputs", {}).get("context", {}) or {}).get("fixture")
@@ -227,7 +241,7 @@ def prepare_git(workspace: Path, spec: dict) -> None:
 
 
 def run_task(eval_dir: Path, skill_name: str, task: dict, model: str, attempt_dir: Path, judge_model: str,
-             default_timeout: int) -> dict:
+             default_timeout: int, keep_workspace: bool = False) -> dict:
     inputs = task.get("inputs", {})
     timeout = int(task.get("timeout_seconds", default_timeout))
     workspace = prepare_workspace(eval_dir, task, skill_name)
@@ -274,6 +288,10 @@ def run_task(eval_dir: Path, skill_name: str, task: dict, model: str, attempt_di
         "pass": all(g["pass"] for g in grades) and bool(grades) and not transcript[-1].get("is_error"),
         "grades": grades,
     }
+    # 落ちた回は調べるために残す。合格した回は消す（消さないと、一時フォルダにたまり続ける）
+    result["workspace_kept"] = keep_workspace or not result["pass"]
+    if not result["workspace_kept"]:
+        remove_workspace(workspace)
     (attempt_dir / "result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     return result
 
@@ -303,6 +321,9 @@ def main() -> int:
     ap.add_argument("--permission-mode", default="acceptEdits")
     ap.add_argument("--allowed-tools", default=DEFAULT_TOOLS, help="空文字で指定しない")
     ap.add_argument("--claude-args", default="", help="claude へ渡す追加の引数（1 つの文字列）")
+    ap.add_argument("--keep-workspaces", action="store_true", help="合格した回の作業場所も残す（既定は落ちた回だけ残す）")
+    ap.add_argument("--min-free-gb", type=float, default=3.0,
+                    help="一時フォルダのあるディスクの空きがこれより少ないと、場面を始めずに止まる（0 で確かめない）")
     args = ap.parse_args()
     PATH_PREPEND[:] = [str(Path(d).resolve()) for d in args.path_prepend]
 
@@ -335,7 +356,13 @@ def main() -> int:
                         fnmatch.fnmatch(task.get("name", ""), g) or fnmatch.fnmatch(task.get("id", ""), g) for g in args.judge_task)):
                     judge = args.judge_model
                 log(f"attempt {attempt}: {args.model}" + (f"（採点: {judge}）" if judge != args.model else ""))
-                result = run_task(eval_dir, skill_name, task, args.model, attempt_dir, judge, default_timeout)
+                free = free_gb(Path(tempfile.gettempdir()))
+                if args.min_free_gb and free < args.min_free_gb:
+                    print(f"ディスクの空きが {free:.1f} GB で、--min-free-gb（{args.min_free_gb:g} GB）より少ないので止まります。"
+                          f"空きを作ってから回し直してください（一時フォルダ: {tempfile.gettempdir()}）", file=sys.stderr)
+                    return 2
+                result = run_task(eval_dir, skill_name, task, args.model, attempt_dir, judge, default_timeout,
+                                  keep_workspace=args.keep_workspaces)
                 outcome.append("PASS" if result["pass"] else "FAIL")
                 if result["pass"]:
                     break
