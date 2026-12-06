@@ -178,6 +178,107 @@ metadata:
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
     # コミット前のフックは、依存の違反でコミットを止め、止めた検査の名前を出す
+    def git(self, *args, cwd=None):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args], cwd=str(cwd or self.tmp), check=True, capture_output=True)
+
+    def test_hooks_path_setting_skips_install_and_reports_the_place(self):
+        self.git("init", "-q")
+        self.git("config", "core.hooksPath", ".husky")
+        code, out = self.setup("--commit-ref", "refs #{番号}")
+        self.assertEqual(code, 0, out)
+        self.assertFalse((self.tmp / ".git" / "hooks" / "pre-commit").exists())
+        self.assertFalse((self.tmp / ".husky" / "pre-commit").exists())
+        self.assertNotIn("組み込み", out)
+        self.assertIn("注意: git の設定 core.hooksPath", out)
+        self.assertIn(str((self.tmp / ".husky").resolve()), out)
+        self.assertIn("`bash scripts/isdd/pre-commit`", out)
+        self.assertIn('`bash scripts/isdd/commit-msg "$1"`', out)
+
+    def test_hooks_path_setting_reports_a_call_already_added(self):
+        self.git("init", "-q")
+        self.git("config", "core.hooksPath", ".husky/_")
+        # フックの場所そのものにある場合と、1 つ上のフォルダに本体を置くツールの場合
+        write(self.tmp, ".husky/pre-commit", "npm test\nbash scripts/isdd/pre-commit\n")
+        write(self.tmp, ".husky/_/commit-msg", "#!/bin/sh\nbash scripts/isdd/commit-msg \"$1\"\n")
+        code, out = self.setup("--commit-ref", "refs #{番号}")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("注意: git の設定 core.hooksPath", out)
+        self.assertEqual(out.count("の呼び出しがある"), 2, out)
+        self.assertEqual((self.tmp / ".husky" / "pre-commit").read_text(encoding="utf-8"), "npm test\nbash scripts/isdd/pre-commit\n")
+
+    def test_worktree_installs_into_the_shared_hooks_dir(self):
+        main = self.tmp / "main"
+        main.mkdir()
+        self.git("init", "-q", cwd=main)
+        self.git("commit", "-q", "--allow-empty", "-m", "first", cwd=main)
+        self.git("worktree", "add", "-q", str(self.tmp / "wt"), "-b", "work", cwd=main)
+        wt = self.tmp / "wt"
+        write(wt, "src/hello.py", "def hello():\n    pass\n")
+        code, out = self.setup_in(wt)
+        self.assertEqual(code, 0, out)
+        self.assertNotIn(".git が無い", out)
+        self.assertIn("isdd-setup pre-commit", (main / ".git" / "hooks" / "pre-commit").read_text(encoding="utf-8"))
+
+    def setup_in(self, root, *extra):
+        return run_script("isdd_setup.py", ["--src", "src", "--runtime", "cli", "--no-auth", "--no-external", *extra], cwd=root, scripts_dir=SETUP_DIR)
+
+    def project_below_top(self, name):
+        """リポジトリのサブフォルダに、対応表が合っているプロジェクトを作って isdd-setup を実行する"""
+        root = self.tmp / name
+        write(root, "src/hello.py", "x = 1\n")
+        write(root, "docs/detail_design.md", self.DESIGN_WITH_RULES)
+        write(root, "docs/trace_map.md", "| DS-ID | 修飾名 | 備考 |\n|---|---|---|\n| `DS-MD-HELLO` | `src/hello.py` | |\n")
+        code, out = self.setup_in(root, "--granularity", "class")
+        self.assertEqual(code, 0, out)
+        (root / "scripts" / "isdd" / "dependencies.json").write_text(self.RULES, encoding="utf-8")
+        return root, out
+
+    def commit(self, *args):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", *args],
+                              cwd=str(self.tmp), capture_output=True, text=True)
+
+    def test_project_below_repository_top_is_checked_on_commit(self):
+        self.git("init", "-q")
+        app, out = self.project_below_top("app")
+        hook = (self.tmp / ".git" / "hooks" / "pre-commit").read_text(encoding="utf-8")
+        self.assertIn("bash app/scripts/isdd/pre-commit", hook)
+        self.assertIn("`bash app/scripts/isdd/pre-commit`", out)
+        self.git("add", "-A")
+        first = self.commit("-m", "first")
+        self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
+        # 依存の違反は止まる（検査がサブフォルダのプロジェクトを読んでいる）
+        write(app, "src/hello.py", "import requests\n")
+        proc = self.commit("-am", "violation")
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("isdd: 依存チェックに違反があります", proc.stderr)
+        # 規則の書き換えも止まる（最後のコミットの版を、サブフォルダからのパスで読めている）
+        (app / "scripts" / "isdd" / "dependencies.json").write_text('{"rules": []}', encoding="utf-8")
+        proc = self.commit("-am", "drop rule")
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("依存の規則が書き換えられている", proc.stderr)
+
+    def test_two_projects_in_one_repository_are_both_called(self):
+        self.git("init", "-q")
+        self.project_below_top("app")
+        web, _ = self.project_below_top("web")
+        self.project_below_top("app")  # 再実行しても行は増えない
+        hook = (self.tmp / ".git" / "hooks" / "pre-commit").read_text(encoding="utf-8")
+        self.assertEqual(hook.count("bash app/scripts/isdd/pre-commit"), 1, hook)
+        self.assertEqual(hook.count("bash web/scripts/isdd/pre-commit"), 1, hook)
+        self.git("add", "-A")
+        self.assertEqual(self.commit("-m", "first").returncode, 0)
+        write(web, "src/hello.py", "import requests\n")
+        proc = self.commit("-am", "violation in the second project")
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+
+    def test_old_form_hook_is_rewritten_once(self):
+        self.git("init", "-q")
+        write(self.tmp, ".git/hooks/pre-commit", "#!/usr/bin/env bash\n# isdd-setup pre-commit\nexec bash scripts/isdd/pre-commit\n")
+        self.setup()
+        hook = (self.tmp / ".git" / "hooks" / "pre-commit").read_text(encoding="utf-8")
+        self.assertEqual(hook.count("scripts/isdd/pre-commit"), 1, hook)
+        self.assertNotIn("exec ", hook)
+
     def test_pre_commit_stops_on_dependency_violation_and_names_the_check(self):
         subprocess.run(["git", "init", "-q"], cwd=self.tmp, check=True)
         write(self.tmp, "docs/requirements.md", "| RQ-BK-ID | 業務課題 |\n|---|---|\n| `RQ-BK-X` | 課題 |\n")

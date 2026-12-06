@@ -183,6 +183,7 @@
 | サブエージェントのモデルの等級（`model.*`）は既定値が `本体と同じ`、選べる値は `上位`・`標準`・`軽量`。組織で決めて固定できる。`本体と同じ` の行は表に出さず（`--schema` には出す）、それ以外があれば報告の指示を出す | isdd_settings | `test_model_settings_default_to_same_as_main`、`test_model_tier_chosen_by_org_and_reported`、`test_model_tier_value_must_be_a_tier` |
 | `environment` の追加スキルの「## モデルの等級」の表（エージェント / 上位 / 標準 / 軽量）を、等級の読み替えの表として出す。列が足りなければエラー | isdd_settings | `test_model_tier_table_from_environment_extension` |
 | 「## モデルの等級」は `environment` にだけ置き、列は エージェント / 上位 / 標準 / 軽量 | isdd_ext_check | `test_model_tier_table_only_in_environment_with_tier_columns` |
+| フックは、git がフックを探す場所（`git rev-parse --git-path hooks`）に置く。worktree では共有の場所に入る。プロジェクトのルートがリポジトリのサブフォルダなら最上位からのパスで呼び、同じリポジトリの複数のプロジェクトの呼び出しを並べる。`core.hooksPath` があるときは書き込まず、そこのフックに呼び出しがあるかを確かめて報告する。isdd 以外のフックが既にあるときは置かずに報告する | isdd_setup、dependency_checker（`--guard` はカレントディレクトリからのパスで前の版を読む） | `test_hooks_path_setting_skips_install_and_reports_the_place`、`test_hooks_path_setting_reports_a_call_already_added`、`test_worktree_installs_into_the_shared_hooks_dir`、`test_project_below_repository_top_is_checked_on_commit`、`test_two_projects_in_one_repository_are_both_called`、`test_old_form_hook_is_rewritten_once`、`test_existing_foreign_hook_is_kept`、`test_without_git_reports_skip` |
 | 作業の決まりがあるときだけ `commit-msg` フックを作る。番号の書き方は `--commit-ref` か設定値 `commit.ref`。番号の無いメッセージを拒否し、マージは通す | isdd_setup | `test_no_workflow_no_commit_msg_hook`、`test_commit_msg_hook_rejects_message_without_issue`、`test_commit_ref_from_workflow_settings` |
 
 ## 実物の tree-sitter での確かめ

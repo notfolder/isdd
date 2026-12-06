@@ -127,7 +127,7 @@ graph TD
 | isdd-spec | インタビューで要件と設計を作る。新規は正本を、変更は変更要件定義書・変更設計書を作り、外部連携は実接続で確かめて要件と突き合わせる | docs/requirements.md・docs/detail_design.md（新規）、.history/[日付]-[タスク名]/change_requirements.md・change_detail_design.md・tasks.md、docs/active_change（変更）、external/[システム名]/docs/research.md・alignment_report.md・.env.example |
 | isdd-build | 設計どおりに実装して対応表を作り、実装後レビューで変更を正本へ反映し、要件・設計・対応表・コードの整合を確かめる | 実装ソース（外部連携ライブラリ・モック・E2E を含む）、docs/trace_map.md、正本（更新後）、未マッピング一覧 |
 | isdd-reverse-engineering | 既存コードから要件・設計を逆引きし、インタビューで補完して正本と対応表を確定する（初回 isdd 化） | docs/requirements.md、docs/detail_design.md、docs/trace_map.md |
-| isdd-setup | 対応表チェックと依存チェック（チェッカー複製・check.sh・pre-commit・実装完了チェックのプロファイル・依存の規則の書き写し・エージェント自身のフック）をプロジェクトに導入する。指示ファイル（AGENTS.md・CLAUDE.md）には書かず、以前の版が追記した規則を消す | scripts/isdd/（check.sh、completeness.json、dependencies.json を含む）、.git/hooks/pre-commit |
+| isdd-setup | 対応表チェックと依存チェック（チェッカー複製・check.sh・pre-commit・実装完了チェックのプロファイル・依存の規則の書き写し・エージェント自身のフック）をプロジェクトに導入する。指示ファイル（AGENTS.md・CLAUDE.md）には書かず、以前の版が追記した規則を消す | scripts/isdd/（check.sh、completeness.json、dependencies.json を含む）、git のフック（通常は .git/hooks/pre-commit） |
 | isdd-extension | 手順を持つ追加スキル（`isdd-ext-*`。環境情報・連携先の知識・作業の決まり）を作る・更新する。連携先の知識は、プロジェクトの調査レポート（`external/[システム名]/docs/research.md`）から起こすか聞き取りで作り、環境情報と作業の決まりは聞き取りで作る。宣言と見出し、設定名の形、接続情報の値や組織に固有の値の混入を `isdd_ext_check.py` で確かめる | [置き場所]/isdd-ext-[名前]/SKILL.md |
 | isdd-settings | 組織の設定スキル（`isdd-ext-[組織名]-settings`。全社の下に部を作れる）を聞き取りで作り、プロジェクトの設定ファイルで値を変える。値は決められた設定名にだけ入れ、上の段で固定した値は変えない | [置き場所]/isdd-ext-[組織名]-settings/SKILL.md、docs/isdd_settings.md |
 
