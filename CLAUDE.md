@@ -51,6 +51,7 @@
 - **フックや設定の動きは、無人実行で拒否された設定を手で入れて自分で確かめる。ユーザーに確かめを頼まない。**
 - **変える前の版と比べるときは、`git archive HEAD skills shared tools evals/<スキル> evals/_graders evals/run-claude-code.py LICENSE | tar -x -C <ホームの外のフォルダ>` で評価に要る所だけを取り出す。`git worktree add` や `git clone` でリポジトリ全体を取り出さない**（2026-12-06。追跡ファイルは 5.1GB あり、うち 5.0GB が `measure/featurebench/results` の記録。丸ごと取り出して内蔵ディスクが満杯になり、評価が途中で落ちた）。
 - **数 GB を書く作業（リポジトリの取り出し、ビルド、イメージの展開）の前に `df -h /System/Volumes/Data` で空きを測り、作ったものの大きさを `du -sh` で測る。ディスクが満杯になったら、原因を測ってから報告する。測っていないものを原因から外さない**（2026-12-06）。
+- **全場面を回すときは、`--path-prepend /Users/Shared/isdd-eval-tools/bin` を付ける**（tree-sitter 0.27.0 と tree-sitter-lua 0.5.0 を入れた python3。無いと Lua の通しの場面が、tree-sitter を読み込めずに途中で止まる。フォルダが無ければ `uv venv` と `uv pip install` で作る。2026-12-07）。
 - **eval の実行中は `skills/`・`evals/`・`evals/run-all.sh` を編集しない**（2026-10-17）。run-all.sh は開始時に `skills/` を一時ディレクトリへコピーし、bash はスクリプトを逐次読むため、途中の編集が結果を汚す。
 - **10 分以上かかる eval は終了時刻を時計で報告し、同時に `sleep` の背景コマンドで自分を起こして進捗を確認する**（2026-10-17、`~/.claude/CLAUDE.md` の共通ルール）。実行基盤が固まる（モデル応答待ちのまま停止、転記ファイル未作成）ことがあり、その場合はプロセスを止めて次へ進める。
 

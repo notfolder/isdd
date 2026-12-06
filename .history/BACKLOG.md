@@ -133,10 +133,9 @@ v2.9.0 は 2026-12-06 に公開した（プルリクエスト #20 をマージ�
 
 ## git のフックを置く場所（2026-12-06）
 
-- [ ] isdd-setup がフックを置く場所を、`.git/hooks/` の決め打ちから、git に聞いた場所（`git rev-parse --git-path hooks`）に変えた。worktree とサブモジュールに入り、プロジェクトのルートがリポジトリのサブフォルダでも入る（最上位からのパスで呼ぶ。複数のプロジェクトの呼び出しを並べる）。`core.hooksPath` があるときは書き込まず、そこのフックに呼び出しがあるかを確かめて報告する。残り: README の変更履歴と版（v2.9.0 は公開済みなので次の版に入れる）、公開（追加 2026-12-06、重要 高）
+- [ ] v2.9.1 の公開。フックを置く場所を git に聞く直し（worktree、サブモジュール、サブフォルダのプロジェクト、`core.hooksPath`）を入れ、版・変更履歴・マニュアルを直した。全場面の評価（Haiku、各 1 回）は 64 場面中 59（v2.9.0 は 57）。結果は `evals/artifacts-claude-code-v2.9.1-full`。残り: ブランチ `release-v2.9.1` のマージ、`gh skill publish ./skills --tag v2.9.1`、リリースノート（追加 2026-12-07、重要 高）
 - [ ] `core.hooksPath` を使うプロジェクト（husky など）で、実際に呼び出しを足して検査が動くことを確かめていない。husky がフックの本体を `.husky/` に、git に渡す場所を `.husky/_` に置くという前提は、公式文書で確かめていない（追加 2026-12-06、重要 中）
 - [ ] `git merge` が作るマージコミットは pre-commit を通らない（commit-msg は通る）。`git cherry-pick` と `git rebase` は確かめていない。手元でマージする運用を isdd は想定していないので、直さないことにした（2026-12-06、ユーザーの決定）。想定が変わったら `pre-merge-commit` フックを足す（追加 2026-12-06、重要 低）
-- [ ] 変える前の版と比べる評価で、`git worktree add` でリポジトリ全体を取り出すと 4.8GB になり、内蔵ディスクが満杯になった（2026-12-06）。変える前の版は `git archive HEAD skills shared tools evals/<スキル> evals/_graders evals/run-claude-code.py LICENSE` で必要な所だけ取り出す（2.3MB）。README か CLAUDE.md の評価の手順に書く（追加 2026-12-06、重要 中）
 
 ## 計測の記録の置き場所（2026-12-06）
 
