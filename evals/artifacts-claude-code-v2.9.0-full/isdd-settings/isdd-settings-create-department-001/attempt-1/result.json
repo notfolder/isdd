@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-settings-create-department-001",
+  "name": "全社の設定スキルの下に部の設定スキルを作る",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-settings-hj2nf372",
+  "session_id": "a5a97ffc-66a1-464a-8245-0e3d1d6a54be",
+  "started": "2026-12-06T08:21:35",
+  "finished": "2026-12-06T08:22:31",
+  "pass": true,
+  "grades": [
+    {
+      "name": "department_skill_passes_check",
+      "type": "program",
+      "pass": true,
+      "detail": "isdd-ext-acme-sales-settings: エラー 0 件、警告 0 件\n✓ 追加スキルの書き方の決まりを満たしています"
+    },
+    {
+      "name": "values_resolve",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "fixed_settings_not_asked",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1: 2 回目の問いの表に workflow と gitlab.url は無く、「親の workflow（gitlab）と gitlab.url は営業部では聞かない」と固定の説明だけを書いている。2: 1 回目の名前・置き場所の表と 2 回目の値の表は、どちらも推奨（案 A）を先頭に置いている。3: 作成した SKILL.md の設定値は reader と issue.create だけで、どちらも --schema の表にある。org は案として挙げたが書いていない。"
+    }
+  ]
+}

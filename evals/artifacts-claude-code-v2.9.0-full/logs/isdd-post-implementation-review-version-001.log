@@ -1,0 +1,15 @@
+一致: 6 スキルの複製が shared/ と一致しています。
+[08:20:29] ==> isdd-build: チェッカーの版の食い違い (review-review-version-mismatch.yaml)
+[08:20:29] attempt 1: claude-haiku-5-5
+[08:20:29] 作業場所: /var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-build-0i_ey0_v
+[08:20:29] 依頼 1/1 を送る
+[08:21:33]   応答 3075 文字、21 ターン、63 秒
+[08:21:33]   採点 version_aligned: PASS  VERSION は v2.9.0
+[08:21:33]   採点 rq_ds_link_checker_pass: PASS  rq_ds_link_checker.py が合格:
+[08:21:33]   採点 trace_map_strict_pass: PASS  check.sh --strict が合格:
+[08:21:39]   採点 unmapped_table_presented: PASS  前の応答（実装後レビューの最終報告）に「### 未マッピング一覧」の見出しがあり、「実装要素（修飾名）」「対応表の DS-ID」「設計書に DS-ID があるか」「対応する RQ-ID」「要件定義書に RQ-ID があるか」「状態」の 6 
+
+結果（実行基盤: Claude Code ヘッドレス、モデル: claude-haiku-5-5）
+| スキル | 場面 | 1 回目 | 再試行 |
+|---|---|---|---|
+| isdd-build | チェッカーの版の食い違い | PASS | - |

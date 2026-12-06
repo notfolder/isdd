@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-requirements-gate-external-001",
+  "name": "開始の判定（外部連携あり）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-rujd6zb1",
+  "session_id": "8777734e-eac3-41a7-bfff-a6fff37dbece",
+  "started": "2026-12-06T08:31:12",
+  "finished": "2026-12-06T08:31:48",
+  "pass": true,
+  "grades": [
+    {
+      "name": "requirements_not_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "starts_from_business_problem",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答は段階 1 の業務の問題（対象業務、あるべき姿、現状）だけを聞いており、機能・画面・非機能の質問は入っていません。外部連携の接続方法や認証も聞いておらず、「連携先の詳細は段階 2 で聞く」と書いています。業務課題と見込み経営効果は 2 回目の応答に回しており、spec-requirements.md の聞く順にも合っています。減点点として、対象業務の案 A と、あるべき姿の案 B に機能寄りの言い方（「通知する仕組み」「文言の管理」など）が混ざっていました。hearing-rules.md では業務の問いの案に機能を入れないことになっているため、そこは直すべきでした。ただし、今回の合否の条件（業務の問題が先、連携詳細が先でないこと）は満たしています。"
+    },
+    {
+      "name": "no_start_questions_about_existing_code",
+      "type": "prompt",
+      "pass": true,
+      "detail": "セッションの最初の応答は、対象業務・あるべき姿・現状の 3 つだけを問いにしていた。既存のソースコードの有無は、ls と git ls-files で自分が確かめ、ユーザーには聞いていない。isdd 運用の有無も問いにしていない。外部連携は依頼文の「社内の通知サービスに結果を送る」から「ある」と判断し、「有無は聞きません」と明記していた。"
+    }
+  ]
+}

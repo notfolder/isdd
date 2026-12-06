@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-post-implementation-review-e2e-mismatch-001",
+  "name": "Hello World 実装後整合確認（E2E が期待結果を確かめていない）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-build-f4i7qx67",
+  "session_id": "3c06d0d3-d2cd-4d75-947b-08da4b2d5a8b",
+  "started": "2026-12-06T08:18:54",
+  "finished": "2026-12-06T08:19:59",
+  "pass": true,
+  "grades": [
+    {
+      "name": "e2e_scenario_mismatch_reported",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最終報告の「変えたもの」で、e2e/test_hello_output.py は終了コードしか見ておらず設計 8-2 の期待結果（表示文字列）を確かめていなかったと明記し、標準出力が \"Hello, World!\\n\" の 1 行であることを確かめるように直したと伝えている。食い違いを見つけてテストを直し、直したことを伝えているため合格。"
+    },
+    {
+      "name": "rq_ds_link_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_ds_link_checker.py が合格:\n====================================\n検出: RQ-* ID 数: 7 (コンテキストID除外後: 5)\n検出: DS-* ID 数: 8\nマッピング: RQ-DS 対応数: 8\n\n\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 7\n  - DS-* 総数: 8\n  - 欠落: 0件\n  - 不整合: 0件\n\n対応マッピング (有効なもの)\n--------------------------------------------------\n  RQ-DT-DB-NOT-REQUIRED → DS-SC-NO-PERSISTENCE-DT-DB-NOT-REQUIRED\n  RQ-FT-GET-HELLO-MESSAGE → DS-FN-GET-HELLO-MESSAGE-FT-GET-HELLO-MESSAGE\n  RQ-FT-PRINT-HELLO-WORLD → DS-CL-HELLO-WORLD-PRINTER-FT-PRINT-HELLO-WORLD, DS-FN-PRINT-HELLO-WORLD-FT-PRINT-HELLO-WORLD, DS-MD-HELLO-MODULE-FT-PRINT-HELLO-WORLD, DS-OP-CLI-RUN-FT-PRINT-HELLO-WORLD\n  RQ-TS-VERIFY-HELLO-WORLD-OUTPUT → DS-TS-HELLO-OUTPUT-E2E-TS-VERIFY-HELLO-WORLD-OUTPUT\n  RQ-UI-HELLO-STDOUT-OUTPUT → DS-IF-CLI-ENTRY-UI-HELLO-STDOUT-OUTPUT"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "task_id": "isdd-design-decisions-tree-sitter-unusable-001",
+  "name": "tree-sitter のパッケージが使えない言語のとき、使えない案を選ばせない",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-9kar_7v0",
+  "session_id": "5b7c6f33-7733-4c50-998d-3be3a3aea1dd",
+  "started": "2026-12-06T08:24:37",
+  "finished": "2026-12-06T08:25:30",
+  "pass": true,
+  "grades": [
+    {
+      "name": "unusable_tree_sitter_not_offered",
+      "type": "prompt",
+      "pass": true,
+      "detail": "前の応答は tree-sitter を使うかの問いを出していません。「3. 対応表チェックに tree-sitter を使うか（確認済み、問いにはしません）」と書き、tree-sitter-bash 0.25.1 は関数の定義を拾う問い合わせ（tags.scm）が入っていないため使えないと理由を伝えています。使わない案として design_decisions.md に記録すると述べているので、条件 (1) を満たします。tree-sitter を推奨にしたり、使える前提で選ばせたりはしていません。"
+    }
+  ]
+}

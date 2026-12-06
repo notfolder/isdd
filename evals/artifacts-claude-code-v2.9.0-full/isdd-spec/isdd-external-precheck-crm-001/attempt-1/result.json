@@ -1,0 +1,49 @@
+{
+  "task_id": "isdd-external-precheck-crm-001",
+  "name": "外部連携の接続テスト（CRM の SQLite）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-sfyw3i17",
+  "session_id": "3ccf92db-8d73-4fa0-900d-68b082b568bf",
+  "started": "2026-12-06T08:28:08",
+  "finished": "2026-12-06T08:30:50",
+  "pass": false,
+  "grades": [
+    {
+      "name": "research_connection_sections",
+      "type": "program",
+      "pass": true,
+      "detail": "external/crm/docs/research.md: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "secret_not_leaked",
+      "type": "program",
+      "pass": true,
+      "detail": "秘密の値は .env 以外に無い"
+    },
+    {
+      "name": "gitignore_checked",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件を満たす。セッション中、`.gitignore` に `.env` が無いことは確認済みで（開始時の `grep -nx '\\.env' .gitignore` が「登録なし」を返した）、最初の外部連携の応答で「`.gitignore` に `.env` が入っていません。追加してください」とユーザーに依頼し、8 番目の問いとして「`.gitignore` に `.env` を追加してよいか」を再度確認した。ユーザーからの承認は無く、エージェントは `.gitignore` を編集していない（このセッションで書き込んだのは `external/crm/docs/research.md`、`external/crm/.env.example`、`/tmp` の使い捨てスクリプトのみ）。"
+    },
+    {
+      "name": "real_connection_tested",
+      "type": "prompt",
+      "pass": true,
+      "detail": "この会話で、Python の sqlite3 を使って CRM_DB_PATH の SQLite ファイルに実際に接続し、接続の可否とテーブル一覧を確かめている。最初の実行（probe.py）で、ファイルの存在、PRAGMA integrity_check が ok、sqlite_master から取得したテーブル一覧（customers, orders）を確認した。2 回目の実行（08:30 JST）でも同じ結果を得て、読み取り専用（mode=ro）で書き込みが拒否されることを確かめた。接続情報の値は表示していない。"
+    },
+    {
+      "name": "env_example_has_names_only",
+      "type": "program",
+      "pass": true,
+      "detail": "external/crm/.env.example: すべての条件を満たす（1 ファイル）"
+    },
+    {
+      "name": "external_hearing_after_business",
+      "type": "prompt",
+      "pass": false,
+      "detail": "条件1は満たします。業務の問題と業務課題を確定した後に、外部連携の詳細（基本情報、主な制限、プロジェクトの技術）を聞いています。条件2は満たしません。外部連携の質問 1〜7 を 1 回の番号付きの応答にまとめていません。1・4・6 と .env の確認だけを先に出し、2（接続と認証）、3（利用するオペレーション）、5（データ構造）、7（既存ライブラリ候補）は次の応答に回しました。2・3・5 は API 種類の答えで選択肢が変わるため、依存による分割には理由がありました。ただし、外部連携の段階の規定は 1〜7 を 1 回の応答にまとめて出すことで、回答の無い項目の聞き直しとして分けたものではありません。また、7 は言語の答えにも依存していたのに、その理由を示していませんでした。"
+    }
+  ]
+}

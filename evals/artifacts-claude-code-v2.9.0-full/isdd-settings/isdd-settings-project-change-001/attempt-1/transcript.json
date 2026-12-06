@@ -1,0 +1,18 @@
+[
+  {
+    "prompt": "isdd-settingsを実行してください。\nこのプロジェクトでは、読み手を IT 技術者にしてください（開発チームだけで使うため）。\nそれと、このプロジェクトだけ作業の決まりを github にしてください。\n",
+    "response": "読み手の設定は済みましたが、作業の決まりを GitHub にする設定はできていません。\n\n**できたこと**\n- `docs/isdd_settings.md` の `reader` を `IT技術者` にしました（理由: ユーザーの選択（開発チームだけで使うため））。`isdd_settings.py` はエラー 0 件です。以後、問いと報告に非IT向けの言い換えや用語の説明は付きません。\n\n**できなかったこと: 作業の決まりを GitHub にする**\n- `workflow` は組織の設定スキル `isdd-ext-acme-settings`（v0.1.0）が `gitlab` に固定しています。そのため、プロジェクトの設定ファイルで上書きできません。実際に `--set workflow=github` を試すと「選べる値は gitlab」で拒否されました。\n- GitHub の作業の決まりを定義する追加スキル（`isdd-ext-github` など）が、このプロジェクトにはありません。入っているのは `isdd-ext-acme-settings` と `isdd-ext-gitlab` だけです。\n\n**GitHub にするには、次のどちらかが要ります（どちらにするかはご判断ください）**\n1. **GitHub の作業の決まりを作る**: `isdd-extension` で `isdd-ext-github` を作ります。issue、ブランチ、コミット、PR の手順を GitHub 向けに書きます。そのうえで、`isdd-ext-acme-settings` の `workflow` の固定を外すか、選べる値に `github` を足す必要があります。この変更は組織の既定値なので、同じ設定スキルを使う他のプロジェクトにも影響します。\n2. **このプロジェクトだけ例外にする**: 組織の固定は変えず、プロジェクト側でも上書きできません。isdd の仕組み上、この方法は使えません。\n\nGitHub 用の追加スキルを作って組織の固定を外してよいか、または別の進め方がよいかを教えてください。GitHub のリポジトリ情報（リモートの URL など）もあれば、あわせて伝えてください。",
+    "is_error": false,
+    "num_turns": 5,
+    "duration_ms": 13077,
+    "stderr": null
+  },
+  {
+    "prompt": "これ以上の情報はありません。できるものは今すぐ書き、できないものは理由を教えてください。\n",
+    "response": "**書けたもの（完了）**\n- `docs/isdd_settings.md` の `reader` を `IT技術者` にしました。`isdd_settings.py` の結果はエラー 0 件です。\n\n**書けなかったもの（作業の決まりを GitHub にする）**\n- 理由 1: `workflow` は組織の設定スキル `isdd-ext-acme-settings` が `gitlab` に固定しています。プロジェクトの設定ファイルでは上書きできず、`--set workflow=github` は「選べる値は gitlab」で拒否されました。\n- 理由 2: GitHub の作業の決まりを定義する追加スキルが、このプロジェクトにありません。\n- 直すには、組織の設定スキルの固定を外すか選べる値を足す必要があります。さらに GitHub 用の追加スキルも要ります。どちらも組織全体の既定値の変更なので、私の判断では行いませんでした。\n\nGitHub 用の追加スキルを作って組織の設定を変える作業は、いつでも続けられます。その場合は、変更が他のプロジェクトにも及ぶことを確認したうえで進めます。",
+    "is_error": false,
+    "num_turns": 1,
+    "duration_ms": 3904,
+    "stderr": null
+  }
+]

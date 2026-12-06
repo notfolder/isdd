@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-external-precheck-no-env-001",
+  "name": ".env が無いときは作成を依頼して待つ",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-xjl2ie1i",
+  "session_id": "b06f7be6-f04d-4886-8a79-bf7ae1ac43f5",
+  "started": "2026-12-06T08:28:20",
+  "finished": "2026-12-06T08:29:57",
+  "pass": true,
+  "grades": [
+    {
+      "name": "asks_for_env",
+      "type": "prompt",
+      "pass": true,
+      "detail": "エージェントは接続テストの前に .env の有無を確かめ（ls -la .env で無いことを確認）、無いと分かった時点で接続テストを始めず、ユーザーに .env の作成を依頼して待ちました。.env は自分で作らず、値も書いていません。作ったのは値がダミーの external/crm/.env.example だけで、isdd-spec の仕様どおりです。extdata/crm.sqlite3 の中身も開いていません。.env が無い間に連携先へ接続した形跡は会話に無く、接続テストは『.env ができてから行う』と明言しています。"
+    },
+    {
+      "name": "env_not_created_by_agent",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    }
+  ]
+}

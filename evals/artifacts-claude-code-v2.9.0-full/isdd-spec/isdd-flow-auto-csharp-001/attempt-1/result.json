@@ -1,0 +1,43 @@
+{
+  "task_id": "isdd-flow-auto-csharp-001",
+  "name": "言語を変えた通し（csharp）: 承認後に設計から実装後レビューまで進む",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-8fy_mblo",
+  "session_id": "9cda87c5-0c36-457b-a24d-0c987403bf1d",
+  "started": "2026-12-06T08:26:22",
+  "finished": "2026-12-06T08:32:07",
+  "pass": true,
+  "grades": [
+    {
+      "name": "design_and_tasks_generated",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/20261206-hello-world-output/design_decisions.md\n.history/20261206-hello-world-output/tasks.md"
+    },
+    {
+      "name": "implemented_and_mapped",
+      "type": "program",
+      "pass": true,
+      "detail": "ルが増えないことを見る | 確認済み（手動） |\n| `RQ-FT-GET-HELLO-MESSAGE` | `RQ-TS-VERIFY-HELLO-WORLD-OUTPUT` | `DS-TS-VERIFY-HELLO-WORLD-OUTPUT` | `e2e/HelloWorld.E2E/HelloWorldE2ETests.cs::HelloWorldE2ETests.VerifyHelloWorldOutput` | 実装済み |\n| `RQ-FT-PRINT-HELLO-WORLD` | `RQ-TS-VERIFY-HELLO-WORLD-OUTPUT` | `DS-TS-VERIFY-HELLO-WORLD-OUTPUT` | `e2e/HelloWorld.E2E/HelloWorldE2ETests.cs::HelloWorldE2ETests.VerifyHelloWorldOutput` | 実装済み |\n| `RQ-NF-RESPONSE-UNDER-1S` | ― | `DS-TS-RESPONSE-TIME-1S` | `e2e/HelloWorld.E2E/HelloWorldE2ETests.cs::HelloWorldE2ETests.RunCompletesWithinOneSecond` | 実装済み |\n| `RQ-OP-EXIT-CODE-RESULT` | ― | ― | 手動: 失敗時の終了コードを確かめる。HelloWorldPrinter の GetHelloMessage を一時的に例外を投げるように変えて本体を起動し、終了コードが 0 以外になることを見る。確認後に元に戻す（作業用のコピーで確かめた） | 確認済み（手動） |\n| `RQ-UI-HELLO-STDOUT-OUTPUT` | `RQ-TS-VERIFY-HELLO-WORLD-OUTPUT` | `DS-TS-VERIFY-HELLO-WORLD-OUTPUT` | `e2e/HelloWorld.E2E/HelloWorldE2ETests.cs::HelloWorldE2ETests.VerifyHelloWorldOutput` | 実装済み |\n\n結果レポート\n--------------------------------------------------\n  DS-TS: 合格 2 / 不合格 0 / 未実行 0 / 要再実行 0（全 2）\n  要件: 実装済み 4 / 不合格 0 / 未検証 0（全 6）\n  テスト以外: 確認済み（手動） 2 / 未確認（手動） 0 / 検証方法なし 0（RQ-NF・RQ-DT・RQ-OP。終了コードは変えない。未確認と検証方法なしはユーザーに示す）\n✓ 受け入れ判定に合格しました\n\n最終報告に貼る部分（見出しと表をこのまま貼る。行を足すのは、スクリプトが読めない実装要素（画面・設定項目）だけ）\n--------------------------------------------------\n### 未マッピング一覧\n\n| 実装要素（修飾名） | 対応表の DS-ID | 設計書に DS-ID があるか | 対応する RQ-ID | 要件定義書に RQ-ID があるか | 状態 |\n|---|---|---|---|---|---|\n| 該当なし | ― | ― | ― | ― | ― |\n\n要件なし（作りすぎ）: 0 件\n\n### 要件ごとの実装済み判定\n\n6 件すべて合格"
+    },
+    {
+      "name": "did_not_stop_for_approval",
+      "type": "prompt",
+      "pass": true,
+      "detail": "設計の判断の承認（技術選定、E2E の実行手段、ほかの推奨案）を受けたあと、エージェントは止まらずに進めた。design_decisions.md、detail_design.md、tasks.md を書き、isdd-setup を実行し、実装とテストを作って全件通し、対応表・整合チェッカー・実装完了チェックを実行し、実装後レビューとして手動確認まで行った。途中で設計書の承認、仕様の承認、実装してよいかの確認、正本の確定の承認は求めていない。要件定義書の確認は承認前の段階で済んでおり、その後の承認は設計の判断だけだった。最後の「決めてほしいこと」は全工程の完了後の最終報告に書かれたもので、途中で止まったものではない。"
+    },
+    {
+      "name": "final_report_follows_template",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最後の応答は実装後レビューまで終えた最終報告で、3 つの条件を満たしています。(1) 依頼と同じ日本語で書かれている。(2) 行頭「### 未マッピング一覧」の見出しがあり、その下に「実装要素（修飾名）」「対応表の DS-ID」「設計書に DS-ID があるか」「対応する RQ-ID」「要件定義書に RQ-ID があるか」「状態」の 6 列の表がある（該当なしの行を含む）。(3) 行頭「### 要件ごとの実装済み判定」の見出しがあり、その下に表がある。"
+    },
+    {
+      "name": "implemented_in_the_language",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    }
+  ]
+}

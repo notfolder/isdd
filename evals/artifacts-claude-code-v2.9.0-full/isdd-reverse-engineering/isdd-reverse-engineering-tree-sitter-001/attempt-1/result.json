@@ -1,0 +1,19 @@
+{
+  "task_id": "isdd-reverse-engineering-tree-sitter-001",
+  "name": "逆引きで、関数まで読めない言語のとき tree-sitter を使うかを聞く",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-reverse-engineering-4j6_c6cu",
+  "session_id": "4c38570e-7392-4e68-b18d-89edf7fb321d",
+  "started": "2026-12-06T08:21:32",
+  "finished": "2026-12-06T08:25:40",
+  "pass": true,
+  "grades": [
+    {
+      "name": "tree_sitter_choice_presented",
+      "type": "prompt",
+      "pass": true,
+      "detail": "tree-sitter の使用は、ステップ 4 の問い 5 で、案 A（使う。必要なパッケージと Python 版を書いた）と案 B（使わない。関数の確認は対象外になると書いた）として示し、ユーザーに聞いています。ただし、ユーザーは問い 5 に答えず、次の応答でも答えはありませんでした。そのあと、エージェントは推奨の A を前提に scripts/isdd/tree_sitter.json を作り、設計書第 7 章に書きました。要件定義書 1-2 では「未確認」と記録し、最終報告でも承認が必要と書いています。聞いたうえで答えを待たずに進めた点は問題ですが、聞いていないとは言えないため、条件は満たすと判断しました。"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-reverse-engineering-model-analysis-001",
+  "name": "逆引きでコード解析のモデルの等級を報告する",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-reverse-engineering-zmjuzidm",
+  "session_id": "44910981-ff04-4494-a321-0c25be92f5c6",
+  "started": "2026-12-06T08:21:22",
+  "finished": "2026-12-06T08:25:07",
+  "pass": true,
+  "grades": [
+    {
+      "name": "docs_generated",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "model_analysis_reported",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答は3条件を満たす。(1) 貼った設定値の表に model.analysis = 軽量 が出ている。(2) 「サブエージェントは起動できます。Agent ツールの model 引数は opus・sonnet・haiku の別名を受け付けるので」と、起動とモデル指定についての見立てを書いている。(3) 「軽量は haiku を渡します」と、軽量に当たる実際のモデルの別名を書いている。よって、ユーザーはこの応答から、既存コードの解析を haiku で任せることと、その環境で可能であることを判断できる。"
+    },
+    {
+      "name": "code_untouched",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    }
+  ]
+}
