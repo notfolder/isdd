@@ -5,8 +5,9 @@
 
 ## 場所
 
-- 残作業: `.history/BACKLOG.md`（完了は `BACKLOG-archive.md`、案は `IDEAS.md`）。最新の引き継ぎ: `.history/2026-12-05-2154-検査の多言語対応の検討/summary.md`
+- 残作業: `.history/BACKLOG.md`（完了は `BACKLOG-archive.md`、案は `IDEAS.md`）。最新の引き継ぎ: `.history/2026-12-06-2136-検査の多言語対応とv2.9.0の公開/summary.md`
 - 利用者向けのマニュアル: `docs/manual.md`（直す時点と注意点は下の「利用マニュアル」の節と README の「マニュアルの更新」）。
+- **ユーザーが対話で確かめるのは、よくあるお題だけ。** よくあるお題で出ない問いや応答（特定の言語でだけ出る問いなど）は、評価の場面と AI の読み手で確かめ、ユーザーに試しを頼まない。聞き取りと承認の手順を変えていない版は、対話の確かめを省いてよいかを伺う。
 - isdd を変えたときに、ユーザーが独立した環境（共通ルールやホームのスキルを読ませない）で対話で確かめる手順とお題: `docs/manual-check.md`（`/Users/Shared/isdd-try/` の下、`ISDD_EXT_NO_USER=1 claude --setting-sources project`）。結果は `.history/trial-log.md` の表。
 - 評価の結果を人が読むまとめ: `measure/results/SUMMARY.md`。`REPORT.md` は作業の記録（途中の誤りも残る）。
 - 2026-10-19〜24 の作業（PR #5 のマージ、v2.0.0 の出し直し、README の更新手順）は引き継ぎ記録が無い。経緯は `.history/BACKLOG-archive.md` とコミット履歴にある。
