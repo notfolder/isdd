@@ -40,8 +40,8 @@ isdd は特定のエージェントに依存しない。`AGENTS.md`・`CLAUDE.md
 | `scripts/isdd/check.sh` | 対応表チェック、依存チェック、受け入れ判定の入口。エージェントのフックも pre-commit もこれを呼ぶ。`docs/active_change`（変更の実装中だけある）があれば、変更設計書を正本に重ねて判定する。対応表の粒度、E2E のディレクトリ、E2E の結果の置き場所（`<E2E ディレクトリ>/results/*.xml`）もここに固定する。受け入れ判定は既定では警告だけで、`--strict` のときに不合格・未実行・要再実行を失敗扱いにする |
 | `.gitignore` の `<E2E ディレクトリ>/results/` | E2E の結果（JUnit XML）は git 管理外。スクリプトが無いときだけ足す |
 | `scripts/isdd/dependencies.json` | 依存の規則（設計書第 7 章の書き写し）。スクリプトは規則が空の雛形を無いときだけ作り、このスキルが第 7 章の内容を書き写す。再実行でも上書きしない |
-| `scripts/isdd/pre-commit` と `.git/hooks/pre-commit` | 対応表のエラー、依存の規則の違反、`docs/active_change` の無い依存の規則の書き換えでコミットを止め、止めた検査の名前を出す。未登録（警告）は表示だけ |
-| `scripts/isdd/commit-msg` と `.git/hooks/commit-msg` | 作業の決まり（`isdd-ext-*` の workflow）を使うときだけ作る。コミットメッセージに issue の番号（設定値 `commit.ref` の形）が無いコミットを拒否する。マージと取り消しのコミットは通す |
+| `scripts/isdd/pre-commit` と、git がフックを探す場所（通常は `.git/hooks/`）の `pre-commit` | 対応表のエラー、依存の規則の違反、`docs/active_change` の無い依存の規則の書き換えでコミットを止め、止めた検査の名前を出す。未登録（警告）は表示だけ |
+| `scripts/isdd/commit-msg` と、同じ場所の `commit-msg` | 作業の決まり（`isdd-ext-*` の workflow）を使うときだけ作る。コミットメッセージに issue の番号（設定値 `commit.ref` の形）が無いコミットを拒否する。マージと取り消しのコミットは通す |
 | `scripts/isdd/e2e_isolated.py` | 外部連携があるときだけ複製する。git に入るファイルだけを一時フォルダへ複製し、`.env` の無い状態で `mock` モードの E2E を実行して、実物の外部システムを呼ぶテストを失敗させる |
 | `scripts/isdd/completeness.json` | 実装完了チェックの設定。実行形態・認証の有無・外部連携の有無を記録し、docker compose や「初期ユーザー」を要求するかを決める |
 | エージェントのフック設定 | 応答終了時に `bash scripts/isdd/check.sh` を実行し、エラーの結果をエージェント自身に渡す。作れる環境でだけ作る |
@@ -67,7 +67,7 @@ isdd は特定のエージェントに依存しない。`AGENTS.md`・`CLAUDE.md
 
    以前の版が `AGENTS.md`・`CLAUDE.md` に追記した規則（`<!-- isdd-setup:begin -->` から `<!-- isdd-setup:end -->` まで）があれば、スクリプトがその部分だけを消す。消したあとに以前の版が作った見出しだけが残るファイルは、ファイルごと消す。指示ファイルの残りの部分は利用者のものなので、手で直さない。
 
-   出力の「省略」「削除」「注意」「保持」の行は、そのまま報告に写す（`.git` が無い、既存の pre-commit がある、実行形態が未指定、`dependencies.json` が既にある、など）。
+   出力の「省略」「削除」「注意」「保持」の行は、そのまま報告に写す（`.git` が無い、`core.hooksPath` でフックの場所が変えられている、既存の pre-commit がある、実行形態が未指定、`dependencies.json` が既にある、など）。
 3. 第 7 章の依存の規則を `scripts/isdd/dependencies.json` に書き写す。表の 1 行を `{"from": 依存元, "allow": [依存してよい先], "deny": [依存してはいけない先], "reason": 理由}` の 1 要素にする（`allow` か `deny` の片方だけでよい）。規則が無ければ、雛形の `"rules": []` のままにする。既にファイルがあれば、第 7 章と合っているか見て、違えば第 7 章に合わせる。書き方は `dependency_checker.py` の先頭に書いてある。
 4. チェッカーが動くことを確かめる。実装前で `docs/trace_map.md` が無いプロジェクトでは「対応表が見つかりません」のエラーで終わるが、スクリプトが動いたことを確認できればよい。依存チェックの結果（規則なし、合格、違反）も見る。
 

@@ -10,12 +10,15 @@ isdd の対応表チェックをプロジェクトに組み込むセットアッ
      要件・設計のチェッカー（rq_*.py）は各スキルが同梱版を直接実行するので複製しない。旧版の複製があれば削除する
   2. scripts/isdd/check.sh を生成する（対応表チェックと依存チェックの唯一の入口。エージェントのフックも pre-commit もこれを呼ぶ）。
      scripts/isdd/dependencies.json（依存の規則。詳細設計書 第 7 章の書き写し）の雛形を、無いときだけ作る
-  3. scripts/isdd/pre-commit を生成し、.git/hooks/pre-commit に組み込む（.git が無い場合は組み込みを省略して報告する）
+  3. scripts/isdd/pre-commit を生成し、git がフックを探す場所（通常は .git/hooks/。worktree とサブモジュールでは
+     git が答える場所）の pre-commit に組み込む。プロジェクトのルートがリポジトリのサブフォルダなら、最上位からのパスで呼ぶ。
+     git のリポジトリでない、isdd 以外のフックが既にある場合は、組み込まずに報告する。core.hooksPath でフックの場所が
+     変えられている場合は書き込まず、そこのフックに呼び出しが足してあるかを確かめて報告する
   4. 以前の版が AGENTS.md と CLAUDE.md に追記した規則（マーカーで囲んだ部分）があれば消す。
      isdd は特定のエージェントの指示ファイルに依存しない（2026-12-02）。規則はチェッカーの出力（直し方）で伝える。
      消したあとに以前の版が作った見出しだけが残るファイルは、ファイルごと消す
   3-1. 作業の決まり（isdd-ext-* の workflow）を使うときは、scripts/isdd/commit-msg（issue 番号の無いコミットを拒否するフック）を
-     生成し、.git/hooks/commit-msg に組み込む。番号の書き方は設定値 commit.ref（isdd_settings.py が決める）か --commit-ref
+     生成し、pre-commit と同じ場所の commit-msg に組み込む。番号の書き方は設定値 commit.ref（isdd_settings.py が決める）か --commit-ref
   5. scripts/isdd/completeness.json（実装完了チェックのプロファイル）を生成する。
      実行形態・認証の有無・外部連携の有無を記録し、implementation_completeness_checker.py が
      docker compose や「初期ユーザー」を要求するかどうかの判断に使う
@@ -43,9 +46,10 @@ import json
 import re
 import shutil
 import stat
+import subprocess
 import sys
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Tuple
 
 RUNTIMES = ("container", "cli", "server", "desktop", "library", "unspecified")
 
@@ -147,6 +151,82 @@ def commit_ref_regex(commit_ref: str) -> str:
     return "[0-9]+".join(re.sub(r"([][\\.^$*+?(){}|/])", r"\\\1", part) for part in parts)
 
 
+def _git(root: Path, *args: str) -> Optional[str]:
+    """git の出力（1 行）。git が無い、または失敗したときは None"""
+    try:
+        proc = subprocess.run(["git", *args], cwd=str(root), capture_output=True, text=True)
+    except OSError:
+        return None
+    if proc.returncode != 0:
+        return None
+    return proc.stdout.strip()
+
+
+def hook_place(root: Path) -> dict:
+    """git がフックを探す場所と、そこからプロジェクトのルートを指す道筋。
+
+    dir: フックのディレクトリ（組み込めないときは None で、reason に理由）
+    top: フックが動くときのカレントディレクトリ（リポジトリの最上位）
+    prefix: 最上位から見たプロジェクトのルート（最上位なら空、サブフォルダなら "app/"）
+    custom: core.hooksPath でフックの場所が変えられている（isdd は書き込まない）
+
+    場所は git に聞く（worktree とサブモジュールでは .git がファイルで、フックは別の場所にある）。
+    """
+    asked = _git(root, "rev-parse", "--git-path", "hooks")
+    if asked is None:
+        # git が無い、または git がリポジトリと認めないとき。.git ディレクトリがあれば、既定の場所に置く
+        if (root / ".git").is_dir():
+            return {"dir": root / ".git" / "hooks", "top": root, "prefix": "", "custom": False}
+        return {"dir": None, "reason": ".git が無いため {name} は組み込んでいない（git init 後に再実行する）"}
+    top = _git(root, "rev-parse", "--show-toplevel")
+    return {
+        "dir": (root / asked).resolve(),
+        "top": Path(top).resolve() if top else root,
+        "prefix": _git(root, "rev-parse", "--show-prefix") or "",
+        "custom": bool(_git(root, "config", "--get", "core.hooksPath")),
+    }
+
+
+def install_hook(root: Path, name: str, mark: str, args: str = "") -> str:
+    """scripts/isdd/<name> を呼ぶファイルを、git がフックを探す場所に置く。戻り値は報告の 1 行。
+
+    フックはリポジトリの最上位で動くので、プロジェクトのルートがサブフォルダなら、最上位からのパスで呼ぶ。
+    1 つのリポジトリに isdd のプロジェクトが複数あるときは、それぞれの呼び出しを 1 行ずつ並べる。
+    """
+    place = hook_place(root)
+    if place["dir"] is None:
+        return "省略: " + place["reason"].format(name=name)
+    script = f"{place['prefix']}scripts/isdd/{name}"
+    call = f"bash {script}{args}"
+    if place["custom"]:
+        # ほかのツールが管理する場所や、全リポジトリ共通の場所なので書き込まない。呼び出しが足してあるかだけを確かめる
+        candidates = [place["dir"] / name]
+        if place["dir"].name == "_":  # フックの本体を 1 つ上のフォルダに置くツールがある
+            candidates.append(place["dir"].parent / name)
+        for path in candidates:
+            if path.is_file() and script in path.read_text(encoding="utf-8", errors="replace"):
+                return f"保持: {path} に `{script}` の呼び出しがある（core.hooksPath の場所なので isdd は書き込まない）"
+        return (f"注意: git の設定 core.hooksPath でフックの場所が {place['dir']} に変えられているため、{name} は組み込んでいない"
+                f"（.git/hooks/ に置いても git は実行しない）。そこで使っている {name} に `{call}` の呼び出しを手で足すこと"
+                "（足したあとに再実行すると、足してあることを確かめる）")
+    hook_path = place["dir"] / name
+    scripts = []
+    if hook_path.exists():
+        text = hook_path.read_text(encoding="utf-8", errors="replace")
+        if mark not in text:
+            return f"省略: {hook_path} は isdd 以外のフックが既にある。手で `{call}` の呼び出しを足すこと"
+        # 同じリポジトリのほかのプロジェクトの呼び出しは残す（スクリプトが無くなったものは消す）
+        for found in re.findall(r"^(?:exec )?bash (\S*scripts/isdd/%s)(?=\s|$)" % re.escape(name), text, re.MULTILINE):
+            if found not in scripts and (place["top"] / found).is_file():
+                scripts.append(found)
+    if script not in scripts:
+        scripts.append(script)
+    place["dir"].mkdir(parents=True, exist_ok=True)
+    hook_path.write_text(f"#!/usr/bin/env bash\n{mark}\n" + "".join(f"bash {x}{args} || exit $?\n" for x in scripts), encoding="utf-8")
+    make_executable(hook_path)
+    return f"組み込み: {hook_path}（`{call}` を呼ぶ）"
+
+
 def install_commit_msg(root: Path, dest: Path, commit_ref: str, origin: str) -> list:
     report = []
     if "{番号}" not in commit_ref:
@@ -170,18 +250,7 @@ def install_commit_msg(root: Path, dest: Path, commit_ref: str, origin: str) -> 
     )
     make_executable(hook)
     report.append(f"生成: {hook}（issue 番号の書き方 {commit_ref}。{origin}）")
-    git_dir = root / ".git"
-    if not git_dir.is_dir():
-        report.append("省略: .git が無いため commit-msg は組み込んでいない（git init 後に再実行する）")
-        return report
-    hook_path = git_dir / "hooks" / "commit-msg"
-    hook_path.parent.mkdir(parents=True, exist_ok=True)
-    if hook_path.exists() and COMMIT_MSG_MARK not in hook_path.read_text(encoding="utf-8", errors="replace"):
-        report.append(f"省略: {hook_path} は isdd 以外のフックが既にある。手で `bash scripts/isdd/commit-msg \"$1\"` の呼び出しを足すこと")
-    else:
-        hook_path.write_text(f"#!/usr/bin/env bash\n{COMMIT_MSG_MARK}\nexec bash scripts/isdd/commit-msg \"$1\"\n", encoding="utf-8")
-        make_executable(hook_path)
-        report.append(f"組み込み: {hook_path}")
+    report.append(install_hook(root, "commit-msg", COMMIT_MSG_MARK, ' "$1"'))
     return report
 
 
@@ -308,7 +377,7 @@ def main() -> int:
         "# 対応表のエラーと依存の規則の違反でコミットを止める。未登録（警告）は表示だけ。\n"
         f"# 依存の規則（scripts/isdd/dependencies.json と設計書 第 7 章の表）が、{args.active_change} の登録なしに書き換えられたコミットも止める。\n"
         "set -u\n"
-        'cd "$(git rev-parse --show-toplevel)"\n'
+        'cd "$(dirname "$0")/../.."\n'
         f'python3 scripts/isdd/dependency_checker.py --guard scripts/isdd/dependencies.json --design "{args.design}" --active-change "{args.active_change}"\n'
         "guard_status=$?\n"
         "if [ $guard_status -ne 0 ]; then\n"
@@ -327,20 +396,7 @@ def main() -> int:
     make_executable(pre_commit)
     report.append(f"生成: {pre_commit}")
 
-    git_dir = root / ".git"
-    hooks_dir = git_dir / "hooks"
-    if git_dir.is_dir():
-        hooks_dir.mkdir(parents=True, exist_ok=True)
-        hook_path = hooks_dir / "pre-commit"
-        wrapper = f"#!/usr/bin/env bash\n{HOOK_MARK}\nexec bash scripts/isdd/pre-commit\n"
-        if hook_path.exists() and HOOK_MARK not in hook_path.read_text(encoding="utf-8", errors="replace"):
-            report.append(f"省略: {hook_path} は isdd 以外のフックが既にある。手で `bash scripts/isdd/pre-commit` の呼び出しを足すこと")
-        else:
-            hook_path.write_text(wrapper, encoding="utf-8")
-            make_executable(hook_path)
-            report.append(f"組み込み: {hook_path}")
-    else:
-        report.append("省略: .git が無いため pre-commit は組み込んでいない（git init 後に再実行する）")
+    report.append(install_hook(root, "pre-commit", HOOK_MARK))
 
     # 3-1. 作業の決まりがあるときの commit-msg フック
     commit_ref, ref_origin = args.commit_ref, "--commit-ref"
