@@ -52,3 +52,14 @@ python3 measure/score.py --app /path/to/work/isdd-r1 --stage 2 --out measure/res
 - `run.py` は段ごとに `conduct`（割り当て、スキルが見えたか、呼んだか、その段で文書を更新したか、完了、採点できたか）を残す。`valid` は前の段の文書が残っているだけでも真になるので、その段で手順を実施したかは `conduct` で見る。
 - AI の採点（`docval/`）は、形の壊れた応答を捨てて聞き直し、3 件そろわなければ点を確定しない。
 - 単体テスト: `python3 -m unittest discover -s measure/tests`（モデルもブラウザも動かさない）。
+
+## 段ごとの記録（snapshot-stage*）の置き場所
+
+段ごとの記録は大きい（合わせて約 17GB）ので、この Mac では外付け SSD に置き、リポジトリの元の場所にはリンクを置いている（2026-12-06）。
+
+- 置き場所: `/Volumes/SSD/isdd-measure/snapshots/` の下に、リポジトリと同じ並び（`measure/results/<回の名前>/snapshot-stageN`、`measure/featurebench/results/<群>/snapshot-stageN`）。
+- git は追跡しない（`.gitignore`）。`measure/featurebench/results` の記録は 2026-12-06 まで追跡していたので、それより前のコミットから取り出せる。
+- SSD を外すとリンクが切れ、記録を読むスクリプト（`rescore.py`、`report.py`、`ripple/prepare.py`、`docval/build4.py`）は記録を見つけられない。
+- 同じ回の名前で回し直すと、実行器はリンクになった記録を消せずに止まる。回し直す前に、その回のリンクを消す。
+- 新しく回した回の記録は、内蔵ディスクにフォルダとして作られる。たまったら同じ並びで SSD へ移し、リンクを置く。
+- 日付の付いたフォルダ（`agent-2026-11-04`、`killed-2026-11-05`、`invalid-2026-11-22`、`trial-2026-11-04`）の中の記録は、一部を git が追跡しているので移していない。
