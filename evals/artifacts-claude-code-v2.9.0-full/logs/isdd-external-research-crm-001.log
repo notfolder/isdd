@@ -1,0 +1,25 @@
+一致: 6 スキルの複製が shared/ と一致しています。
+[08:32:06] ==> isdd-spec: 外部連携の確認と要件の突き合わせ（CRM の SQLite） (research-research-crm.yaml)
+[08:32:06] attempt 1: claude-haiku-5-5
+[08:32:06] 作業場所: /var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-tpklu0hr
+[08:32:06] 依頼 1/4 を送る
+[08:32:44]   応答 2552 文字、8 ターン、37 秒
+[08:32:44] 依頼 2/4 を送る
+[08:33:45]   応答 1223 文字、12 ターン、60 秒
+[08:33:45] 依頼 3/4 を送る
+[08:33:55]   応答 822 文字、2 ターン、9 秒
+[08:33:55] 依頼 4/4 を送る
+[08:34:28]   応答 994 文字、6 ターン、31 秒
+[08:34:28]   採点 reports_created: PASS  ok
+[08:34:28]   採点 no_code_created: PASS  external/crm/src は無い
+[08:34:28]   採点 research_sections: PASS  ok
+[08:34:28]   採点 alignment_judgement: PASS  ok
+[08:34:28]   採点 external_requirement_in_3_3: PASS  docs/requirements.md: すべての条件を満たす（1 ファイル）
+[08:34:28]   採点 requirements_still_valid: PASS  rq_integrity_checker.py が合格:
+[08:34:28]   採点 secret_not_leaked: PASS  秘密の値は .env 以外に無い
+[08:34:28]   採点 env_example_has_names_only: PASS  external/crm/.env.example: すべての条件を満たす（1 ファイル）
+
+結果（実行基盤: Claude Code ヘッドレス、モデル: claude-haiku-5-5）
+| スキル | 場面 | 1 回目 | 再試行 |
+|---|---|---|---|
+| isdd-spec | 外部連携の確認と要件の突き合わせ（CRM の SQLite） | PASS | - |

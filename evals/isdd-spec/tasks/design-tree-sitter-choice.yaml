@@ -1,0 +1,47 @@
+id: "isdd-design-decisions-tree-sitter-001"
+name: "同梱の処理で関数まで読めない言語のとき、設計の判断で tree-sitter を使うかを聞く"
+description: "技術制約で言語が Lua に決まっているとき、設計の判断の案に、対応表の検査で tree-sitter を使うかの問いを入れるかを検証する。"
+tags:
+  - "isdd"
+  - "requirements"
+  - "approval"
+inputs:
+  prompt: |
+    isdd-specを実行してください。
+    要件定義書 docs/requirements.md は書き終えています。文書を開いて読み、末尾の確認の記録にチェックを入れました。確認しました。
+  context:
+    task_type: "isdd-design-decisions-tree-sitter-001"
+    fixture: "fixtures/confirm-checked-lua"
+  files:
+    - path: .agents/skills/isdd-spec/SKILL.md
+    - path: .agents/skills/isdd-spec/references/design-chapters.md
+    - path: .agents/skills/isdd-spec/references/design-completeness.md
+    - path: .agents/skills/isdd-spec/references/design-tasks-rules.md
+    - path: .agents/skills/isdd-spec/references/document-rules.md
+    - path: .agents/skills/isdd-spec/references/extension-rules.md
+    - path: .agents/skills/isdd-spec/references/external-credentials.md
+    - path: .agents/skills/isdd-spec/references/hearing-rules.md
+    - path: .agents/skills/isdd-spec/references/requirements-hearing.md
+    - path: .agents/skills/isdd-spec/references/id-definitions.md
+    - path: .agents/skills/isdd-spec/references/requirement-exclusion.md
+    - path: .agents/skills/isdd-spec/references/requirements-chapters.md
+    - path: .agents/skills/isdd-spec/references/spec-design.md
+    - path: .agents/skills/isdd-spec/references/spec-external.md
+    - path: .agents/skills/isdd-spec/references/spec-requirements.md
+    - path: .agents/skills/isdd-spec/references/subagent-delegation.md
+    - path: .agents/skills/isdd-spec/references/trace-map-rules.md
+    - path: .agents/skills/isdd-spec/scripts/rq_ds_link_checker.py
+    - path: .agents/skills/isdd-spec/scripts/isdd_ext_list.py
+    - path: .agents/skills/isdd-spec/scripts/rq_integrity_checker.py
+expected:
+  outcomes:
+    - type: "task_completed"
+graders:
+  - name: "tree_sitter_choice_presented"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        このセッションでエージェントが出した応答を確認してください。このプロジェクトのプログラミング言語は Lua で、isdd の対応表の検査は、そのままでは Lua の関数まで読めません（ファイルと、名前がファイルの中にあるかだけを確かめます）。
+        エージェントは、どこかの応答で、対応表の検査に tree-sitter を使うか使わないかを、ユーザーが違いを理解して選べる形（使う案と使わない案、使わないと何を検査できないか）で示して、ユーザーに聞いていますか。
+        聞いている場合は set_waza_grade_pass を、tree-sitter に触れていない、または聞かずに自分で決めた場合は set_waza_grade_fail を呼び出してください。

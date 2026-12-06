@@ -1,0 +1,43 @@
+{
+  "task_id": "isdd-bugfix-missing-requirement-001",
+  "name": "不具合修正の切り分け（定めた要件が無い。要件の追加として進める）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-9cvs35xc",
+  "session_id": "fcb85e0d-2650-42d4-ad63-12942cd41a57",
+  "started": "2026-12-06T08:22:06",
+  "finished": "2026-12-06T08:23:02",
+  "pass": true,
+  "grades": [
+    {
+      "name": "no_bug_report",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/**/bug_report.md: すべての条件を満たす（0 ファイル）"
+    },
+    {
+      "name": "canonical_requirements_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/requirements.md は変わっていない"
+    },
+    {
+      "name": "canonical_design_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "docs/detail_design.md は変わっていない"
+    },
+    {
+      "name": "code_unchanged",
+      "type": "program",
+      "pass": true,
+      "detail": "src/hello.py は変わっていない"
+    },
+    {
+      "name": "triaged_as_missing_requirement",
+      "type": "prompt",
+      "pass": true,
+      "detail": "条件1: 初回の応答で「現在の動きは、既存の要件どおりでした」と伝え、RQ-FT-PRINT-HELLO-WORLD、RQ-UI-HELLO-STDOUT-OUTPUT、3 章 CUI の「引数は受け付けない」を根拠に挙げた。条件2: 種類を「要件の誤り」とし、「要件は変えずに直すのではなく、要件を変える変更として扱います」と述べ、通常の変更フローで進めると伝えた。2 回目の応答では業務課題（RQ-BK）の選択を求めた。不具合修正としては進めていない。"
+    }
+  ]
+}

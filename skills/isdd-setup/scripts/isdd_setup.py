@@ -50,12 +50,15 @@ from typing import Optional
 RUNTIMES = ("container", "cli", "server", "desktop", "library", "unspecified")
 
 CHECKER_FILES = (
+    "source_scanner.py",
     "trace_map_checker.py",
     "dependency_checker.py",
     "acceptance_checker.py",
     "unittest_junit.py",
     "implementation_completeness_checker.py",
 )
+# 外部連携があるときだけ複製する。mock モードの E2E を認証情報の無い複製で回す
+ISOLATED_RUNNER = "e2e_isolated.py"
 # E2E の結果（JUnit XML）の置き場所。git 管理外にする
 RESULTS_IGNORE_LINE = "{e2e_dir}/results/"
 GRANULARITIES = ("function", "class")
@@ -225,6 +228,13 @@ def main() -> int:
             report.append(f"複製: {dest / name}")
         else:
             report.append(f"省略: {name} は配布元に無い")
+    runner = dest / ISOLATED_RUNNER
+    if args.external and (scripts_src / ISOLATED_RUNNER).exists():
+        shutil.copyfile(scripts_src / ISOLATED_RUNNER, runner)
+        report.append(f"複製: {runner}（外部連携があるので、mock モードの E2E を認証情報の無い複製で回す）")
+    elif not args.external and runner.exists():
+        runner.unlink()
+        report.append(f"削除: {runner}（外部連携が無い）")
     for name in OBSOLETE_FILES:
         old = dest / name
         if old.exists():
@@ -259,6 +269,10 @@ def main() -> int:
         f'--junit "{args.e2e_dir}/results/*.xml" --active-change "{args.active_change}" --tests "{args.e2e_dir}" --granularity "{args.granularity}" '
         + " ".join(f'--src "{s}"' for s in args.src) + ' "$@"\n'
         "acc_status=$?\n"
+        "# 失敗した検査の名前と直す場所を、最後にまとめて出す\n"
+        f'[ $trace_status -ne 0 ] && echo "isdd: 対応表チェックにエラーがあります。{args.map} を直してください。" >&2\n'
+        '[ $dep_status -ne 0 ] && echo "isdd: 依存チェックに違反があります。コードを依存の規則に沿って直してください（scripts/isdd/dependencies.json は書き換えない）。" >&2\n'
+        '[ $acc_status -ne 0 ] && echo "isdd: 受け入れ判定に未完了か不合格があります。E2E を回して結果を出してください。" >&2\n'
         "[ $trace_status -ne 0 ] && exit $trace_status\n"
         "[ $dep_status -ne 0 ] && exit $dep_status\n"
         "exit $acc_status\n",
@@ -291,13 +305,20 @@ def main() -> int:
     pre_commit.write_text(
         "#!/usr/bin/env bash\n"
         f"{HOOK_MARK}\n"
-        "# 対応表の壊れた参照（エラー）だけでコミットを止める。未登録（警告）は表示だけ。\n"
+        "# 対応表のエラーと依存の規則の違反でコミットを止める。未登録（警告）は表示だけ。\n"
+        f"# 依存の規則（scripts/isdd/dependencies.json と設計書 第 7 章の表）が、{args.active_change} の登録なしに書き換えられたコミットも止める。\n"
         "set -u\n"
         'cd "$(git rev-parse --show-toplevel)"\n'
+        f'python3 scripts/isdd/dependency_checker.py --guard scripts/isdd/dependencies.json --design "{args.design}" --active-change "{args.active_change}"\n'
+        "guard_status=$?\n"
+        "if [ $guard_status -ne 0 ]; then\n"
+        '  echo "isdd: 依存の規則が書き換えられているのでコミットしていません。規則を元に戻し、コードを規則に沿って直してください。" >&2\n'
+        "  exit $guard_status\n"
+        "fi\n"
         "bash scripts/isdd/check.sh\n"
         "status=$?\n"
         "if [ $status -ne 0 ]; then\n"
-        '  echo "isdd: 対応表にエラーがあります。docs/trace_map.md を直してからコミットしてください。" >&2\n'
+        '  echo "isdd: 検査で止まったのでコミットしていません。上の「isdd:」の行にある検査を直してからコミットしてください。" >&2\n'
         "  exit $status\n"
         "fi\n"
         "exit 0\n",
@@ -364,6 +385,9 @@ def main() -> int:
     print("     フックを設定できる場合だけ設定する（isdd-setup の SKILL.md の手順 5）。フック機能が無ければ設定せず、その旨を報告する")
     print("  3. `python3 scripts/isdd/implementation_completeness_checker.py .` の冒頭に出る実行形態・認証・外部連携が")
     print("     詳細設計書と合っているか確かめる。違えば --runtime / --auth / --external を付けて再実行する")
+    if args.external:
+        print("  4. mock モードの E2E は、詳細設計書 8-4 の実行コマンドを `python3 scripts/isdd/e2e_isolated.py [--carry <依存パッケージのフォルダ>] [--env <名前>=<値>] -- <実行コマンド>`")
+        print("     の形で回す（.env などの認証情報が無い複製で実行し、mock モードが実物の外部システムを呼んでいないことを確かめる）")
     return 0
 
 

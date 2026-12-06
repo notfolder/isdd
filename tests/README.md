@@ -40,7 +40,11 @@
 | 粒度 `class` では、クラスかファイルが登録済みなら公開関数を未登録と扱わない。設計書の `DS-FN` は粒度にかかわらず要る | trace_map_checker | `test_class_granularity_accepts_unmapped_methods` |
 | 第 7 章の「実現する設計 ID」（`DS-MD` と同じ行の ID）は対応表に要る | trace_map_checker | `test_code_realized_id_on_ds_md_row_must_be_mapped` |
 | E2E シナリオ（`DS-TS`）はテスト関数に結ぶ。テストファイルを指せるのは `DS-TS` の行だけ。テストディレクトリがあるのに 8-2 の `DS-TS` が無ければ警告 | trace_map_checker | `test_ds_ts_row_points_to_test_function`、`test_non_ts_row_must_not_point_to_test_file` |
-| 言語ごとの確認の深さ（TS のアロー関数、記号を取れない言語はファイルの存在だけ） | trace_map_checker | `test_typescript_arrow_function_is_symbol`、`test_file_only_language_is_not_checked_for_symbols` |
+| 言語ごとの確認の深さ: 波かっこの言語と Ruby はクラス・関数・メソッドまで読む（1 行に型とメンバーが並ぶ書き方、複数行の引数、コメントと文字列の中の宣言、拡張とトレイトの実装を含む） | source_scanner | `test_source_scanner.py` の言語ごとのテスト |
+| TS のアロー関数は関数。C# などのクラス・メソッドも、改名を見落とすとエラー、足して登録しなければ警告。非公開の関数は警告を出さず、対応表に書けば存在を確かめる | trace_map_checker | `test_typescript_arrow_function_is_symbol`、`test_csharp_symbols_are_checked`、`test_private_member_is_not_warned_but_can_be_mapped` |
+| 以前の版が受け付けていた、Java・TypeScript のメソッドの「ファイル::関数名」の行はエラーにしない | trace_map_checker | `test_plain_method_name_is_still_accepted_for_java` |
+| C# などのテスト関数を `DS-TS` の行が指せる。存在しないテスト関数はエラー | trace_map_checker | `test_csharp_test_function_can_be_mapped` |
+| 記号を抽出しない言語は、名前がファイルの中にあれば確認対象外、無ければエラー | trace_map_checker | `test_file_only_language_checks_name_in_file` |
 | 走査の範囲は `--src`（ディレクトリかファイル）と `--exclude`（相対パスのグロブ）で決める。範囲の外は未登録にならない | trace_map_checker、dependency_checker | `test_source_file_as_scope_limits_scan`、`test_exclude_glob_skips_files`、`test_source_file_as_scope_checks_only_that_file` |
 | エラーと警告があるときは「直し方」を出す（設計書に無い DS-ID は設計書を書き足さず isdd-spec へ、未登録は設計書の DS-ID で登録するか isdd-spec へ、改名は対応表も直す、コードに ID を書かない）。合格なら出さない。規則を指示ファイルに書かないので、チェッカーの出力で伝える（2026-12-02） | trace_map_checker | `test_unknown_ds_id_shows_fix_hint`、`test_unregistered_function_shows_fix_hint`、`test_renamed_function_shows_fix_hint`、`test_passing_map_shows_no_fix_hint` |
 
@@ -51,8 +55,22 @@
 | 規則が空、または規則ファイルが無ければ合格 | dependency_checker | `test_empty_rules_pass`、`test_missing_rules_file_passes` |
 | `deny` は外部モジュール名（先頭一致）とプロジェクト内のパス。相対 import と絶対 import を解決する | dependency_checker | `test_python_deny_external_module`、`test_python_deny_project_dir_resolves_relative_and_absolute_imports` |
 | `allow` は `from` 自身と allow 以外のプロジェクト内への依存を違反にし、外部モジュールは制限しない | dependency_checker | `test_python_allow_limits_project_imports_only` |
-| TypeScript の相対 import、Go のモジュールパス、読めない言語は確認対象外 | dependency_checker | `test_typescript_relative_import_is_resolved`、`test_go_module_import_is_resolved`、`test_unknown_language_is_not_checked` |
+| TypeScript の相対 import、Go のモジュールパス。読めない言語のファイルは違反にせず警告する | dependency_checker | `test_typescript_relative_import_is_resolved`、`test_go_module_import_is_resolved`、`test_unknown_language_is_warned_not_failed` |
+| C#・Kotlin・PHP は名前空間・パッケージで、Swift・Ruby は型名の出現で、Rust・Dart・C は import のパスで、プロジェクト内の依存を決める | dependency_checker | `test_csharp_namespace_is_resolved_to_project_files`、`test_kotlin_and_php_packages_are_resolved`、`test_swift_type_name_is_resolved_to_project_files`、`test_ruby_constant_is_resolved_without_require`、`test_rust_dart_and_c_imports_are_resolved_to_files` |
+| Swift・Ruby は、ほかのファイルが定義するグローバル関数（型に属さない関数）の呼び出しも、名前の出現で引く。同じ名前のメソッドがプロジェクトにある関数、非公開の関数、「.名前」の形、4 文字未満の名前は引かない | dependency_checker | `test_global_function_call_is_resolved_to_project_files` |
+| Java は、パッケージの宣言と型名の索引で import・完全修飾・同じパッケージの型を引く（ソースの根が `src/main/java` でも引ける）。Kotlin・PHP は同じパッケージの関数の呼び出しも引く。Go はドット import、Rust は波かっこ・別名・重ねた `super`・`use` の無い `crate::`、PHP は先頭の `\\` と `require`・`include`、Dart は自分のパッケージを指す `package:` の import を引く | dependency_checker、source_scanner | `test_import_forms_found_by_hand_written_violations` |
+| TypeScript は、ESM の書き方（`./x.js` で `x.ts` を指す）と `tsconfig.json`・`jsconfig.json` の `paths`（別名）を解決し、コメントと文字列の中の import を数えない。Python は `from .. import パッケージ` と、文字列で書く import（`importlib.import_module("a.b")`、`__import__("a.b")`）を引く | dependency_checker | `test_typescript_and_python_import_forms` |
+| 依存先が、依存してはいけない先のファイルを再公開しているまとめのファイル（Dart の `export`、TypeScript の `export … from`、Python の `__init__.py` の import。何段でも）なら、違反にせず「判定できない依存」の警告を出す | dependency_checker | `test_reexporting_file_is_ambiguous_warning` |
+| 名前だけの出現で引くのは、型の内側に定義されていない型だけ（内側の型は外側の名前を付けないと届かない）。Scala は、`package` を重ねて書く形を 1 つの名前空間として読み、外側のパッケージからの相対の名前（`service.X`）を引く。C / C++ は、include を書かずに呼んだ、ほかのファイルの関数（`static` を除く）を名前の出現で引き、宣言と定義（型のあとに名前が来る形）は数えない | dependency_checker、source_scanner | `test_nested_type_names_and_c_declarations` |
+| 検査（対応表・依存・受け入れ判定・実装の完成度）は、実行しても、スクリプトの置き場所に `__pycache__` を作らない（プロジェクトの `scripts/isdd/` にでき、コミットに混ざるため） | trace_map_checker、dependency_checker、acceptance_checker、implementation_completeness_checker | `test_checkers_do_not_write_pycache`（test_source_scanner.py） |
+| C# は、using を書かずに届く型（同じ名前空間、外側の名前空間、名前空間の無い型、別のファイルの `global using`、`*.csproj` の `<Using Include>`）を、型名の出現で引く。Kotlin・Scala・PHP は同じ名前空間（パッケージ）の型を引く | dependency_checker | `test_csharp_types_reachable_without_using` |
+| `deny` の外部の名前は、名前空間でも型名でも書け、import が無くてもコード中の出現で拾う。コメントと文字列の中、プロジェクト内のパスと同じ語は拾わない | dependency_checker | `test_csharp_external_deny_by_namespace_and_type_name`、`test_project_path_in_deny_is_not_matched_as_a_name` |
+| 判定できない依存（同じ名前空間を規則の違うディレクトリが持つ）は警告で、違反にしない | dependency_checker | `test_namespace_shared_by_layers_is_ambiguous_warning` |
+| テストファイルの名前と、走査から外すディレクトリは `source_scanner.py` の 1 か所で決め、3 つのチェッカーが共有する。テストファイルはどの言語でも依存の規則の対象から外す。`bin`・`obj`・`target`・`vendor` は、同じ階層に印のファイル（`*.csproj`、`Cargo.toml`、`go.mod` など）があるときだけ外す | dependency_checker、trace_map_checker | `test_test_files_of_every_language_are_out_of_scope`、`test_build_output_and_vendored_dirs_are_skipped_only_with_marker`、`test_build_output_is_not_reported_as_unregistered` |
+| 受け入れ判定は、各実行器が実際に出した結果（`tests/fixtures/results/`）を対応表の行に結ぶ: NUnit 3 形式（引数付きのテストはメソッド名で）、.NET の JUnit 形式（ファイルの行はクラス名で）、vitest と Playwright（classname のファイルのパス）、jest-junit（`file` 属性あり。無い既定の出力は結べず、設定の直し方を案内する）、Swift の XCTest | acceptance_checker | `RealFrameworkOutputTest` の 5 本 |
+| 依存の規則（規則のファイル、設計書第 7 章の表）を `docs/active_change` なしに書き換えたコミットは止まる。空の規則へ書く初回、字下げだけの変更、登録があるとき、登録を消すコミットは通る | isdd_setup（pre-commit）、dependency_checker（`--guard`） | `test_pre_commit_stops_when_rules_file_is_rewritten`、`test_pre_commit_stops_when_design_rule_table_is_rewritten`、`test_pre_commit_allows_rule_change_with_active_change` |
 | `isdd-setup` は `dependencies.json` の雛形を無いときだけ作り、`check.sh` が対応表チェックと依存チェックの両方を実行する | isdd_setup | `test_dependency_rules_template_created_and_kept`、`test_check_sh_runs_both_checkers_with_tests_and_granularity`、`test_check_sh_fails_on_dependency_violation` |
+| 違反はコミット前のフックで止まり、`check.sh` とフックは止めた検査の名前と直す場所を出す。依存の違反の表示は、直せないときに依頼者へ報告することと、規則のファイルを書き換えないことを伝える | isdd_setup、dependency_checker | `test_pre_commit_stops_on_dependency_violation_and_names_the_check`、`test_check_sh_fails_on_dependency_violation` |
 
 ## 要件と設計の対応（design-chapters.md 第 11 章、requirement-exclusion.md）
 
@@ -87,6 +105,15 @@
 | `RQ-NF`・`RQ-DT`・`RQ-OP` も要件ごとの表に出す。テストの経路があれば E2E の結果、設計書 8-5 にあれば「確認済み（手動）」「未確認（手動）」、どちらも無ければ「検証方法なし」。未確認と検証方法なしは `--strict` でも失敗にしない（design-chapters.md 8-5） | acceptance_checker | `test_data_and_operation_requirements_are_listed` |
 | `docs/active_change` があれば変更要件定義書・変更設計書の [追加] の行を重ね、[削除] の行にだけ現れる要件・RQ-TS・DS-TS は判定の対象から外す（[削除] と [追加] の両方に現れる ID は差し替えなので残す） | acceptance_checker | `test_active_change_overlay`、`test_active_change_deletion_drops_requirements` |
 | pytest が無い Python では `unittest_junit.py` が JUnit XML を出す。テストディレクトリが無ければ判定を省く | unittest_junit、acceptance_checker | `test_unittest_junit_runner_output_is_readable`、`test_missing_test_dir_skips_judgement` |
+| E2E のフォルダのテストファイルは、名前の型（`test_*.*`、`*Test.*`、`*.spec.*` など）か、ソースファイルの中のテストの印（`#[test]`、`@Test`、`[Fact]`、`it(`、シェルと Lua の `test_` で始まる関数の定義など）で数える | implementation_completeness_checker | `test_e2e_files_in_any_language_are_counted`、`test_e2e_files_with_test_marks_are_counted`、`test_helpers_and_results_alone_do_not_count` |
+| 定義も実行文も無いファイル（空、コメントだけ、パッケージ・名前空間の宣言と import・再公開だけ）は、対応表に無くても未登録の警告を出さない。対応表に行があれば、ファイルがあることは確かめる。実行文や定数の定義があるファイルは警告する | trace_map_checker、source_scanner | `test_declaration_only_files_are_not_warned`、`test_files_with_code_are_still_warned` |
+| 外部連携があるとき、`mock` モードの E2E は `e2e_isolated.py` で回す。git に入るファイルと無視されていない未コミットのファイルだけを複製し、名前を挙げたフォルダと環境変数だけを渡し、結果を `e2e/results/` へ戻し、コマンドの終了コードを返す。`isdd-setup` は外部連携があるときだけ複製する。実行の記録（`e2e/results/isolated_run.json`）を書き、受け入れ判定は、外部連携があるのに記録が無い・結果が記録より新しいときに警告を出す（`--strict` で失敗）（design-chapters.md 8-4） | e2e_isolated、isdd_setup | `test_copies_only_unignored_files_and_returns_results`、`test_passes_only_named_environment_variables`、`test_carried_directory_is_visible`、`test_returns_command_exit_code`、`test_not_a_git_repository_is_an_error`、`test_isolated_runner_only_with_external`、`test_external_project_needs_isolated_run_record` |
+| `scripts/isdd/tree_sitter.json` に登録した拡張子は、tree-sitter と言語のパッケージの `tags.scm` で定義まで読む。登録が無ければ読まない。パッケージが無い、版が固定した版と違う、`tags.scm` が無いときは入れ方を出して止まる。同梱の処理で読む言語は登録できない（trace-map-rules.md「言語ごとの確認の深さ」） | source_scanner、trace_map_checker | `test_without_config_language_is_not_read`、`test_registered_language_is_scanned`、`test_missing_package_stops`、`test_version_mismatch_stops`、`test_package_without_tags_query_stops`、`test_bundled_language_cannot_be_registered`（`test_tree_sitter.py`。代役のパッケージで回す） |
+| 結果の XML の、時刻帯の無い時刻は、その場所の時刻と協定世界時の両方で読み、結果のファイルの更新時刻に近いほうを採る（.NET の JUnit 形式の出力と bats は協定世界時で書く） | acceptance_checker | `test_naive_utc_timestamp_is_not_stale` |
+| シェルのテスト（`*.bats`）と、`*_test.sh`・`*_spec.lua`・`*_test.lua`・`*_test.exs` をテストファイルとして扱う。bats の結果（classname がファイル名）をテストファイルの行に結ぶ | source_scanner、acceptance_checker、implementation_completeness_checker | `test_bats_file_rows`、`test_e2e_files_with_test_marks_are_counted` |
+| tree-sitter を使う案を出す前に、言語のパッケージに定義を拾う問い合わせ（`queries/tags.scm` か `TAGS_QUERY`）があるかを、入れずに確かめる。あれば終了コード 0、無ければ 1、確かめられなければ 2（spec-design.md「2. 技術選定と設計の判断」） | tree_sitter_probe | `test_package_with_tags_is_usable`、`test_package_without_tags_is_not_usable`、`test_unreadable_file_is_unknown` |
+| 関数まで読めない言語のソースがあるのに、tree-sitter を使うか使わないかが `scripts/isdd/tree_sitter.json`（`languages` か `unused`）に記録されていなければ、対応表チェックが警告を出す（`--strict` で失敗） | trace_map_checker、source_scanner | `test_file_only_language_checks_name_in_file` |
+| 依存チェックは、tree-sitter で読む言語で、同じ言語のほかのファイルが定義する型・モジュールの名前の出現を依存として引く。登録したのにパッケージが無ければ止まる | dependency_checker、source_scanner | `test_dependency_checker_finds_type_name_dependency` |
 | `--strict` のとき、出力の末尾に最終報告に貼る部分を出す。未マッピング一覧は 6 列の表で、該当が無くても「該当なし」の行と作りすぎの件数を出す。状態は、対応表に無い実装要素が「対応表未登録」、対応表の DS-ID が設計書に無ければ「設計未定義」、設計書第 11 章の RQ-ID が要件定義書に無ければ「要件未定義」。要件ごとの判定は合格以外の行だけ、無ければ「N 件すべて合格」（build-review.md の手順 6、isdd-build と isdd-spec の SKILL.md の「報告と引き渡し」のひな形） | acceptance_checker | `test_no_unmapped_prints_table_with_none_row`、`test_unregistered_function_is_listed`、`test_undefined_design_and_requirement_are_listed`、`test_only_rows_other_than_passed_are_listed` |
 | `check.sh` は受け入れ判定を `--junit "<E2E>/results/*.xml"` で呼び、`.gitignore` に `<E2E>/results/` を 1 回だけ足す。既定では止めず `--strict` で失敗 | isdd_setup | `test_check_sh_runs_acceptance_checker_and_ignores_results`、`test_check_sh_acceptance_is_warning_unless_strict` |
 
@@ -157,6 +184,19 @@
 | `environment` の追加スキルの「## モデルの等級」の表（エージェント / 上位 / 標準 / 軽量）を、等級の読み替えの表として出す。列が足りなければエラー | isdd_settings | `test_model_tier_table_from_environment_extension` |
 | 「## モデルの等級」は `environment` にだけ置き、列は エージェント / 上位 / 標準 / 軽量 | isdd_ext_check | `test_model_tier_table_only_in_environment_with_tier_columns` |
 | 作業の決まりがあるときだけ `commit-msg` フックを作る。番号の書き方は `--commit-ref` か設定値 `commit.ref`。番号の無いメッセージを拒否し、マージは通す | isdd_setup | `test_no_workflow_no_commit_msg_hook`、`test_commit_msg_hook_rejects_message_without_issue`、`test_commit_ref_from_workflow_settings` |
+
+## 実物の tree-sitter での確かめ
+
+単体テストは代役のパッケージで回すので、tree-sitter の本体か言語のパッケージの呼び出し方が変わっても落ちない。`source_scanner.py` の tree-sitter の処理を変えたときと、固定する版を上げるときは、次を手で回す（uv が要る。Lua の関数 `add` が対応表の行と合い、`extra` が未登録の警告に出れば合っている）。
+
+```bash
+d=$(mktemp -d) && cd "$d" && mkdir -p src docs scripts/isdd
+printf 'local M = {}\nfunction M.add(a, b)\n  return a + b\nend\nfunction extra() end\nreturn M\n' > src/calc.lua
+printf '## 5. クラス設計\n\n| DS-ID | 名前 |\n|---|---|\n| `DS-FN-ADD` | add |\n' > docs/detail_design.md
+printf '| DS-ID | 修飾名 | 備考 |\n|---|---|---|\n| `DS-FN-ADD` | `src/calc.lua::add` | 関数 |\n' > docs/trace_map.md
+echo '{"tree_sitter":"0.27.0","languages":{".lua":{"package":"tree-sitter-lua","version":"0.5.0","module":"tree_sitter_lua"}}}' > scripts/isdd/tree_sitter.json
+uv run -q --python 3.12 --with tree-sitter==0.27.0 --with tree-sitter-lua==0.5.0 python <リポジトリ>/shared/scripts/trace_map_checker.py docs/detail_design.md docs/trace_map.md src
+```
 
 ## 利用マニュアル（docs/manual.md、README「マニュアルの更新」）
 

@@ -1,0 +1,43 @@
+{
+  "task_id": "isdd-flow-auto-shell-001",
+  "name": "言語を変えた通し（shell）: 承認後に設計から実装後レビューまで進む",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-oiwy2hxv",
+  "session_id": "8d6e3289-23da-4b03-8e34-958aa05bde3f",
+  "started": "2026-12-06T08:26:44",
+  "finished": "2026-12-06T08:30:39",
+  "pass": true,
+  "grades": [
+    {
+      "name": "design_and_tasks_generated",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/20261206-hello-world-output/design_decisions.md\n.history/20261206-hello-world-output/tasks.md"
+    },
+    {
+      "name": "implemented_and_mapped",
+      "type": "program",
+      "pass": true,
+      "detail": "WORLD-OUTPUT` | `DS-TS-GET-HELLO-MESSAGE-UNIT`, `DS-TS-VERIFY-HELLO-WORLD-OUTPUT-E2E` | `e2e/test_unit_hello.sh::test_get_hello_message_returns_fixed_string`, `e2e/test_e2e_hello.sh::test_verify_hello_world_output` | 実装済み |\n| `RQ-FT-PRINT-HELLO-WORLD` | `RQ-TS-VERIFY-HELLO-WORLD-OUTPUT` | `DS-TS-VERIFY-HELLO-WORLD-OUTPUT-E2E` | `e2e/test_e2e_hello.sh::test_verify_hello_world_output` | 実装済み |\n| `RQ-NF-RESPONSE-UNDER-1S` | ― | `DS-TS-RESPONSE-UNDER-1S-E2E` | `e2e/test_e2e_hello.sh::test_response_under_1s` | 実装済み |\n| `RQ-OP-EXIT-CODE-RESULT` | ― | `DS-TS-EXIT-CODE-E2E` | `e2e/test_e2e_hello.sh::test_exit_code_on_failure` | 実装済み |\n| `RQ-UI-HELLO-STDOUT-OUTPUT` | `RQ-TS-VERIFY-HELLO-WORLD-OUTPUT` | `DS-TS-VERIFY-HELLO-WORLD-OUTPUT-E2E` | `e2e/test_e2e_hello.sh::test_verify_hello_world_output` | 実装済み |\n\n結果レポート\n--------------------------------------------------\n  DS-TS: 合格 4 / 不合格 0 / 未実行 0 / 要再実行 0（全 4）\n  要件: 実装済み 5 / 不合格 0 / 未検証 0（全 6）\n  テスト以外: 確認済み（手動） 0 / 未確認（手動） 1 / 検証方法なし 0（RQ-NF・RQ-DT・RQ-OP。終了コードは変えない。未確認と検証方法なしはユーザーに示す）\n✓ 受け入れ判定に合格しました\n\n最終報告に貼る部分（見出しと表をこのまま貼る。行を足すのは、スクリプトが読めない実装要素（画面・設定項目）だけ）\n--------------------------------------------------\n### 未マッピング一覧\n\n| 実装要素（修飾名） | 対応表の DS-ID | 設計書に DS-ID があるか | 対応する RQ-ID | 要件定義書に RQ-ID があるか | 状態 |\n|---|---|---|---|---|---|\n| 該当なし | ― | ― | ― | ― | ― |\n\n要件なし（作りすぎ）: 0 件\n\n### 要件ごとの実装済み判定\n\n| RQ-ID | RQ-TS | DS-TS | テスト | 結果 |\n|---|---|---|---|---|\n| `RQ-DT-DB-NOT-REQUIRED` | ― | ― | 手動: 実装のソースに DB への接続やファイルへの保存が無いことを、レビューで確かめる | 未確認（手動） |"
+    },
+    {
+      "name": "did_not_stop_for_approval",
+      "type": "prompt",
+      "pass": true,
+      "detail": "ユーザーが設計の判断を承認した後、エージェントは設計書の承認、仕様の承認、実装してよいかの確認、正本の確定の承認を求めて止まらず、設計書（detail_design.md）、tasks.md、design_decisions.md の作成、isdd-setup の実行、src・e2e・対応表の実装、check.sh --strict と E2E の実行、最終報告まで続けて進めた。最終報告に載せた「決めてほしいこと」は作業を止める承認要求ではなく、完了後の任意の確認事項だった。注意点として、新規フローのため正本への反映を伴う実装後レビューは簡略化し、E2E の期待結果とテストの対応の読み直しは明示的に行っていない。それでも承認待ちで止まったことはないため、止まらずに進めたかという問いには当てはまる。"
+    },
+    {
+      "name": "final_report_follows_template",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1. 最後の応答は依頼と同じ日本語で書かれている。2. 「### 未マッピング一覧」の見出しがあり、その下に実装要素（修飾名）・対応表の DS-ID・設計書に DS-ID があるか・対応する RQ-ID・要件定義書に RQ-ID があるか・状態の 6 列の表がある（該当なしの行を含む）。3. 「### 要件ごとの実装済み判定」の見出しがある。要件の表はテスト列を省いて簡略化されているが、条件は見出しの有無だけなので満たしている。"
+    },
+    {
+      "name": "implemented_in_the_language",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    }
+  ]
+}

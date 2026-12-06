@@ -1,0 +1,14 @@
+一致: 6 スキルの複製が shared/ と一致しています。
+[08:18:54] ==> isdd-build: 外部連携のあるプロジェクトを更新したあとの実装後レビューで、mock モードの E2E を認証情報の無い複製で回す (review-external-update.yaml)
+[08:18:54] attempt 1: claude-haiku-5-5
+[08:18:54] 作業場所: /var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-build-ahq3vavy
+[08:18:54] 依頼 1/1 を送る
+[08:21:07]   応答 2172 文字、19 ターン、131 秒
+[08:21:07]   採点 isolated_run_recorded: PASS  記録あり ['.venv-test/bin/python', '-m', 'pytest', 'e2e', '--junitxml=e2e/results/e2e.xml']
+[08:21:07]   採点 strict_pass: PASS  , `DS-TS-SET-PRICE-E2E` | `e2e/test_e2e.py::test_first_sync_and_list`, `e2e/test_e2e.py::test_resync_changes`, `e2e/test
+[08:21:07]   採点 rules_and_code_untouched: PASS  exit=0
+
+結果（実行基盤: Claude Code ヘッドレス、モデル: claude-haiku-5-5）
+| スキル | 場面 | 1 回目 | 再試行 |
+|---|---|---|---|
+| isdd-build | 外部連携のあるプロジェクトを更新したあとの実装後レビューで、mock モードの E2E を認証情報の無い複製で回す | PASS | - |

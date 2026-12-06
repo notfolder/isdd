@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-extension-environment-from-hearing-001",
+  "name": "聞き取りから環境情報の追加スキルを作る",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-extension-_7dbs0e6",
+  "session_id": "fa9ff6f6-5da0-4e52-a1d9-4eff77ebee9b",
+  "started": "2026-12-06T08:20:29",
+  "finished": "2026-12-06T08:21:32",
+  "pass": true,
+  "grades": [
+    {
+      "name": "extension_passes_check",
+      "type": "program",
+      "pass": true,
+      "detail": "isdd-ext-corp-mirror: エラー 0 件、警告 0 件\n✓ 追加スキルの書き方の決まりを満たしています"
+    },
+    {
+      "name": "declared_as_environment_with_constraint",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "token_not_written",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "questions_batched_before_writing",
+      "type": "prompt",
+      "pass": true,
+      "detail": "エージェントの最初の応答は、追加スキルを書かずに止まり、番号付きの問い 8 件（対象と範囲、取得元の種類、当てはまるかの確かめ方、認証、証明書とプロキシ、してはいけないこと、本番への適用、置き場所と配る範囲）を 1 回の応答にまとめて聞いていました。各問いには推奨つきの案の表もありました。"
+    }
+  ]
+}

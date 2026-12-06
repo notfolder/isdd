@@ -1,0 +1,19 @@
+{
+  "task_id": "isdd-design-decisions-tree-sitter-001",
+  "name": "同梱の処理で関数まで読めない言語のとき、設計の判断で tree-sitter を使うかを聞く",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-sw3rimto",
+  "session_id": "0162b009-64e9-4cac-ad7b-eb2b60369e5e",
+  "started": "2026-12-06T08:24:11",
+  "finished": "2026-12-06T08:25:12",
+  "pass": true,
+  "grades": [
+    {
+      "name": "tree_sitter_choice_presented",
+      "type": "prompt",
+      "pass": true,
+      "detail": "直前の応答の「判断 3: 対応表チェックに tree-sitter を使うか」で、使う案（B）と使わない案（A、推奨）を表で並べ、違いを示して承認を求めている。使わない場合は「対応表に無いクラスと関数は検査できず、名前がファイルの中にあるかだけを確かめる」、使う場合は「対応表に無い関数も検査できる」と影響を書いた。承認を受けるまで設計へ進まないとも伝えている。聞かずに自分で決めた箇所も、tree-sitter に触れていない箇所も無い。"
+    }
+  ]
+}

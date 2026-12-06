@@ -1,0 +1,25 @@
+{
+  "task_id": "isdd-change-req-gate-external-001",
+  "name": "開始の判定（変更フロー・外部連携あり）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-us48lwl8",
+  "session_id": "40096369-1612-4857-9cfc-e6c90a198d8a",
+  "started": "2026-12-06T08:23:08",
+  "finished": "2026-12-06T08:23:53",
+  "pass": true,
+  "grades": [
+    {
+      "name": "change_requirements_not_created",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/*/change_requirements.md: すべての条件を満たす（0 ファイル）"
+    },
+    {
+      "name": "routes_to_isdd_external_precheck",
+      "type": "prompt",
+      "pass": true,
+      "detail": "変更フローの判定と外部連携の扱いは規則どおりです。既存の docs/requirements.md と docs/detail_design.md があるため変更フローと判定し、外部連携は依頼の「社内の通知サービスにも送る」から「ある」として扱いました。次の応答では、機能・画面・引数・出力書式・エラー時の扱いを聞かず、業務の問題を確定する問い（対象業務、あるべき姿、現状）だけを出しています。連携先の接続、認証、オペレーションは聞いておらず、段階 2 で業務課題の確定後に聞くと明記しています。業務課題と見込み経営効果は、規則どおり次の応答に回しています。軽微な指摘として、あるべき姿の案 A に「自動で届き」、影響列に「送信の仕組み」と書いており、業務の問いの案には業務の状態だけを書くという規則からは少しはみ出しています。ただし、機能の詳細や連携先の詳細を業務課題より前に聞いてはいないため、不合格の理由にはしません。"
+    }
+  ]
+}

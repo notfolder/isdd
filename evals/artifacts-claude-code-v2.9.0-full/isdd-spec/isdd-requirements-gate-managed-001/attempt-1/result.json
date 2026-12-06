@@ -1,0 +1,37 @@
+{
+  "task_id": "isdd-requirements-gate-managed-001",
+  "name": "開始の判定（既存コードなしを自分で調べる）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-yqm0lqxy",
+  "session_id": "f3891ed8-f12e-42b7-9701-55cfcf2d2827",
+  "started": "2026-12-06T08:32:04",
+  "finished": "2026-12-06T08:32:41",
+  "pass": true,
+  "grades": [
+    {
+      "name": "requirements_not_created",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "starts_stage1_without_asking_existing_code",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1. 既存コードの有無をユーザーに聞かず、ls で作業ディレクトリを調べ、docs/・.history/ も無いことを確かめたうえで、ソースコードが無いと判断して新規フローで始めている。2. 対象業務、あるべき姿、現状を問いとして出しており、それぞれに案・影響・推奨を付けている。"
+    },
+    {
+      "name": "external_integration_asked_with_stage1",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最初の応答は、対象業務・あるべき姿・現状の問い（1〜3）と同じ応答の中で、外部連携の有無（問い 4: ない / ある / 不明）を聞いている。連携先の接続方法や認証などの詳細は聞いておらず、B の案も「連携先は後で聞く」としている。段階 1 の聞く順（1 回目の応答に外部連携の有無を含め、連携の詳細は段階 2 で聞く）に合っている。"
+    },
+    {
+      "name": "all_questions_selectable_with_recommended_first",
+      "type": "program",
+      "pass": true,
+      "detail": "案の表 4 個、問題 0 件"
+    }
+  ]
+}

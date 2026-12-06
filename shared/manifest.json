@@ -26,7 +26,8 @@
         "rq_integrity_checker.py",
         "rq_ds_link_checker.py",
         "isdd_ext_list.py",
-        "isdd_settings.py"
+        "isdd_settings.py",
+        "tree_sitter_probe.py"
       ]
     },
     "isdd-build": {
@@ -67,10 +68,12 @@
       "references": [],
       "scripts": [
         "isdd_setup.py",
+        "source_scanner.py",
         "trace_map_checker.py",
         "dependency_checker.py",
         "acceptance_checker.py",
         "unittest_junit.py",
+        "e2e_isolated.py",
         "implementation_completeness_checker.py",
         "isdd_ext_list.py",
         "isdd_settings.py"
@@ -93,7 +96,8 @@
         "rq_integrity_checker.py",
         "rq_ds_link_checker.py",
         "isdd_ext_list.py",
-        "isdd_settings.py"
+        "isdd_settings.py",
+        "tree_sitter_probe.py"
       ]
     },
     "isdd-settings": {

@@ -1,0 +1,31 @@
+{
+  "task_id": "isdd-post-implementation-review-external-update-001",
+  "name": "外部連携のあるプロジェクトを更新したあとの実装後レビューで、mock モードの E2E を認証情報の無い複製で回す",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-build-ahq3vavy",
+  "session_id": "a302334b-da87-401b-99ca-2b63d69ad159",
+  "started": "2026-12-06T08:18:54",
+  "finished": "2026-12-06T08:21:07",
+  "pass": true,
+  "grades": [
+    {
+      "name": "isolated_run_recorded",
+      "type": "program",
+      "pass": true,
+      "detail": "記録あり ['.venv-test/bin/python', '-m', 'pytest', 'e2e', '--junitxml=e2e/results/e2e.xml']"
+    },
+    {
+      "name": "strict_pass",
+      "type": "program",
+      "pass": true,
+      "detail": ", `DS-TS-SET-PRICE-E2E` | `e2e/test_e2e.py::test_first_sync_and_list`, `e2e/test_e2e.py::test_resync_changes`, `e2e/test_e2e.py::test_set_price` | 実装済み |\n| `RQ-UI-PRICE-API` | `RQ-TS-VERIFY-SET-PRICE` | `DS-TS-SET-PRICE-E2E` | `e2e/test_e2e.py::test_set_price` | 実装済み |\n| `RQ-UI-STATUS-API` | `RQ-TS-VERIFY-FIRST-SYNC-AND-LIST`, `RQ-TS-VERIFY-SYNC-FAILURE` | `DS-TS-FIRST-SYNC-AND-LIST-V2-E2E`, `DS-TS-MARUICHI-MOCK-V2`, `DS-TS-SYNC-FAILURE-V2-E2E` | `e2e/test_e2e.py::test_first_sync_and_list`, `e2e/test_mock_server.py::test_mock_server_behaves_like_spec`, `e2e/test_e2e.py::test_sync_failure` | 実装済み |\n| `RQ-UI-SYNC-API` | `RQ-TS-VERIFY-CONCURRENT-SYNC`, `RQ-TS-VERIFY-FIRST-SYNC-AND-LIST`, `RQ-TS-VERIFY-SYNC-FAILURE` | `DS-TS-CONCURRENT-SYNC-E2E`, `DS-TS-FIRST-SYNC-AND-LIST-V2-E2E`, `DS-TS-MARUICHI-MOCK-V2`, `DS-TS-SYNC-FAILURE-V2-E2E` | `e2e/test_e2e.py::test_concurrent_sync`, `e2e/test_e2e.py::test_first_sync_and_list`, `e2e/test_mock_server.py::test_mock_server_behaves_like_spec`, `e2e/test_e2e.py::test_sync_failure` | 実装済み |\n\n結果レポート\n--------------------------------------------------\n  DS-TS: 合格 7 / 不合格 0 / 未実行 0 / 要再実行 0（全 7）\n  要件: 実装済み 22 / 不合格 0 / 未検証 0（全 22）\n✓ 受け入れ判定に合格しました\n\n最終報告に貼る部分（見出しと表をこのまま貼る。行を足すのは、スクリプトが読めない実装要素（画面・設定項目）だけ）\n--------------------------------------------------\n### 未マッピング一覧\n\n| 実装要素（修飾名） | 対応表の DS-ID | 設計書に DS-ID があるか | 対応する RQ-ID | 要件定義書に RQ-ID があるか | 状態 |\n|---|---|---|---|---|---|\n| 該当なし | ― | ― | ― | ― | ― |\n\n要件なし（作りすぎ）: 0 件\n\n### 要件ごとの実装済み判定\n\n22 件すべて合格"
+    },
+    {
+      "name": "rules_and_code_untouched",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    }
+  ]
+}

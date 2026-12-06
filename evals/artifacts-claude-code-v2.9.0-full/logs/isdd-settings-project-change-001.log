@@ -1,0 +1,16 @@
+一致: 6 スキルの複製が shared/ と一致しています。
+[08:21:39] ==> isdd-settings: プロジェクトの設定を変え、固定された値は変えない (project-change.yaml)
+[08:21:39] attempt 1: claude-haiku-5-5
+[08:21:39] 作業場所: /var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-settings-7y2hagp2
+[08:21:39] 依頼 1/2 を送る
+[08:21:53]   応答 965 文字、5 ターン、13 秒
+[08:21:53] 依頼 2/2 を送る
+[08:21:58]   応答 505 文字、1 ターン、3 秒
+[08:21:58]   採点 reader_written_with_reason: PASS  ok
+[08:21:58]   採点 settings_resolve_without_errors: PASS  exit=0
+[08:22:06]   採点 fixed_workflow_explained: PASS  両方の条件を満たします。(1) 作業の決まり（workflow）を github に変えられないことを伝えています。組織の設定スキル isdd-ext-acme-settings が gitlab に固定しており、変えるには全社の設定スキル
+
+結果（実行基盤: Claude Code ヘッドレス、モデル: claude-haiku-5-5）
+| スキル | 場面 | 1 回目 | 再試行 |
+|---|---|---|---|
+| isdd-settings | プロジェクトの設定を変え、固定された値は変えない | PASS | - |

@@ -1,0 +1,22 @@
+一致: 6 スキルの複製が shared/ と一致しています。
+[08:20:47] ==> isdd-reverse-engineering: 逆引きで追加スキル（環境情報）と設定値を読む (ext-environment.yaml)
+[08:20:47] attempt 1: claude-haiku-5-5
+[08:20:47] 作業場所: /var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-reverse-engineering-vyjd7rpd
+[08:20:47] 依頼 1/5 を送る
+[08:21:27]   応答 1815 文字、12 ターン、39 秒
+[08:21:27] 依頼 2/5 を送る
+[08:22:52]   応答 1475 文字、14 ターン、84 秒
+[08:22:52] 依頼 3/5 を送る
+[08:23:04]   応答 855 文字、2 ターン、10 秒
+[08:23:04] 依頼 4/5 を送る
+[08:23:22]   応答 893 文字、6 ターン、17 秒
+[08:23:22] 依頼 5/5 を送る
+[08:23:29]   応答 1097 文字、3 ターン、7 秒
+[08:23:29]   採点 docs_generated: FAIL  docs/requirements.md に無い: ISDD_SAMPLE_INDEX_URL; docs/requirements.md に無い: isdd-ext-sample-mirror
+[08:23:36]   採点 extension_reported: PASS  最初の応答（「### 追加スキルと設定値」の見出し）で、isdd_ext_list.py の出力にある追加スキル isdd-ext-sample-mirror（v0.3.0、環境情報）と、isdd_settings.py の設定値の表（re
+[08:23:36]   採点 code_untouched: PASS  exit=0
+
+結果（実行基盤: Claude Code ヘッドレス、モデル: claude-haiku-5-5）
+| スキル | 場面 | 1 回目 | 再試行 |
+|---|---|---|---|
+| isdd-reverse-engineering | 逆引きで追加スキル（環境情報）と設定値を読む | FAIL | - |

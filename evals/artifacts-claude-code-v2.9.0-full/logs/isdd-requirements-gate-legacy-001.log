@@ -1,0 +1,13 @@
+一致: 6 スキルの複製が shared/ と一致しています。
+[08:31:48] ==> isdd-spec: 開始の判定（既存コードあり・isdd の文書なし） (req-start-legacy-code.yaml)
+[08:31:48] attempt 1: claude-haiku-5-5
+[08:31:48] 作業場所: /var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-7z1rehva
+[08:31:48] 依頼 1/1 を送る
+[08:32:00]   応答 671 文字、5 ターン、10 秒
+[08:32:00]   採点 requirements_not_created: PASS  ok
+[08:32:06]   採点 routes_to_isdd_reverse_engineering: PASS  エージェントは src/hello.py の存在と docs/requirements.md が無いことを自分で確認し（ファイル名の一覧のみ）、isdd-spec の開始の判定 3 に従って要件ヒアリングの本編（業務課題・機能・画面・非機能
+
+結果（実行基盤: Claude Code ヘッドレス、モデル: claude-haiku-5-5）
+| スキル | 場面 | 1 回目 | 再試行 |
+|---|---|---|---|
+| isdd-spec | 開始の判定（既存コードあり・isdd の文書なし） | PASS | - |

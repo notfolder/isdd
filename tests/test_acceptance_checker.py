@@ -3,6 +3,7 @@
 import os
 import time
 import unittest
+from pathlib import Path
 
 from helpers import TempDirMixin, run_script, write
 
@@ -74,6 +75,73 @@ def junit(cases, timestamp="2030-01-01T00:00:00"):
     return f'<?xml version="1.0"?><testsuites><testsuite name="pytest" timestamp="{timestamp}" tests="{len(cases)}">{body}</testsuite></testsuites>'
 
 
+REAL_RESULTS = Path(__file__).resolve().parent / "fixtures" / "results"
+
+
+class RealFrameworkOutputTest(TempDirMixin, unittest.TestCase):
+    """各テストの実行器が実際に出した結果のファイル（tests/fixtures/results/）で、対応表の行に結べることを確かめる。
+
+    どの結果も、合格 1 本・不合格 1 本・飛ばした 1 本を含む（Swift は飛ばしたテストを合格と区別せずに出す）。
+    """
+
+    def verdicts(self, result_name, rows, tests_dir="e2e"):
+        write(self.tmp, "docs/requirements.md", REQ)
+        write(self.tmp, "docs/detail_design.md", DESIGN)
+        ids = ("DS-TS-ORDER-E2E", "DS-TS-CANCEL-E2E", "DS-TS-RESPONSE-TIME")
+        write(self.tmp, "docs/trace_map.md", "| DS-ID | 修飾名 | 備考 |\n|---|---|---|\n"
+              + "".join(f"| `{ds}` | `{q}` | |\n" for ds, q in zip(ids, rows)))
+        for q in rows:
+            write(self.tmp, q.split("::")[0], "\n")
+        write(self.tmp, "e2e/results/result.xml", (REAL_RESULTS / result_name).read_text(encoding="utf-8"))
+        code, out = run_script("acceptance_checker.py",
+                               ["docs/requirements.md", "docs/detail_design.md", "docs/trace_map.md",
+                                "--junit", "e2e/results/*.xml", "--tests", tests_dir], cwd=self.tmp)
+        self.assertEqual(code, 0, out)
+        return out
+
+    def assert_verdicts(self, out, order, cancel, response):
+        self.assertIn(f"DS-TS-ORDER-E2E: {order}", out)
+        self.assertIn(f"DS-TS-CANCEL-E2E: {cancel}", out)
+        self.assertIn(f"DS-TS-RESPONSE-TIME: {response}", out)
+
+    # NUnit 3 形式（NUnit、Unity Test Framework）。引数付きのテストはメソッド名で結ぶ
+    def test_nunit3_format(self):
+        out = self.verdicts("nunit3.xml", ["e2e/OrderTests.cs::OrderTests.CancelOrder", "e2e/OrderTests.cs::OrderTests.FailingOrder",
+                                           "e2e/OrderTests.cs::OrderTests.WithParam"])
+        self.assert_verdicts(out, "合格", "不合格", "合格")
+        out = self.verdicts("nunit3.xml", ["e2e/OrderTests.cs::OrderTests.SkippedOrder", "e2e/OrderTests.cs", "e2e/Other.cs"])
+        self.assert_verdicts(out, "未実行", "不合格", "未実行")
+
+    # .NET の JUnit 形式: classname は名前空間で、フォルダと一致しない。ファイルの行はクラス名で結ぶ
+    def test_dotnet_junit_logger(self):
+        out = self.verdicts("dotnet-junit.xml", ["e2e/OrderTests.cs::OrderTests.CancelOrder", "e2e/OrderTests.cs",
+                                                 "e2e/OrderTests.cs::OrderTests.WithParam"])
+        self.assert_verdicts(out, "合格", "不合格", "合格")
+
+    # vitest と Playwright は classname にテストファイルのパスを入れる
+    def test_vitest_and_playwright_file_rows(self):
+        out = self.verdicts("vitest.xml", ["e2e/order.vi.test.mjs", "e2e/other.test.mjs", "e2e/order.vi.test.mjs"])
+        self.assert_verdicts(out, "不合格", "未実行", "不合格")
+        out = self.verdicts("playwright.xml", ["pw/order.spec.js", "pw/other.spec.js", "pw/order.spec.js"], tests_dir="pw")
+        self.assert_verdicts(out, "不合格", "未実行", "不合格")
+
+    # jest-junit: file 属性を出す設定なら結べる。既定の出力にはファイルが無いので結べず、設定の直し方を案内する
+    def test_jest_junit_with_and_without_file_attribute(self):
+        rows = ["e2e/order.test.js", "e2e/other.test.js", "e2e/order.test.js"]
+        out = self.verdicts("jest-file.xml", rows)
+        self.assert_verdicts(out, "不合格", "未実行", "不合格")
+        self.assertNotIn("JEST_JUNIT_ADD_FILE_ATTRIBUTE", out)
+        out = self.verdicts("jest-default.xml", rows)
+        self.assert_verdicts(out, "未実行", "未実行", "未実行")
+        self.assertIn("JEST_JUNIT_ADD_FILE_ATTRIBUTE=true", out)
+
+    def test_swift_xctest_xunit_output(self):
+        out = self.verdicts("swift.xml", ["Tests/AppTests/OrderTests.swift::OrderTests.testCancelOrder",
+                                          "Tests/AppTests/OrderTests.swift::OrderTests.testFailingOrder",
+                                          "Tests/AppTests/OrderTests.swift"], tests_dir="Tests")
+        self.assert_verdicts(out, "合格", "不合格", "不合格")
+
+
 class AcceptanceCheckerTest(TempDirMixin, unittest.TestCase):
     def setUp(self):
         super().setUp()
@@ -102,6 +170,68 @@ class AcceptanceCheckerTest(TempDirMixin, unittest.TestCase):
         for rq in ("RQ-FT-CREATE-ORDER", "RQ-FT-CANCEL-ORDER", "RQ-UI-ORDER-SCREEN", "RQ-NF-RESPONSE-1S"):
             self.assertRegex(out, rf"\| `{rq}` \|.*\| 実装済み \|")
         self.assertIn("合格 3 / 不合格 0 / 未実行 0", out)
+
+    # 外部連携があるプロジェクトでは、E2E の結果が、認証情報の無い複製での実行のものかを確かめる
+    def test_external_project_needs_isolated_run_record(self):
+        import json, os, time
+        passing = [("e2e.test_order", "test_create_order", "pass"), ("e2e.test_order.TestCancel", "test_cancel_order", "pass"),
+                   ("e2e.test_perf", "test_response", "pass")]
+        self.write_results(passing)
+        write(self.tmp, "scripts/isdd/e2e_isolated.py", "")
+        write(self.tmp, "scripts/isdd/completeness.json", json.dumps({"external": False}))
+        code, out = self.run_checker("--strict")
+        self.assertEqual(code, 0, out)                     # 外部連携が無ければ確かめない
+        write(self.tmp, "scripts/isdd/completeness.json", json.dumps({"external": True}))
+        code, out = self.run_checker("--strict")
+        self.assertEqual(code, 1, out)
+        self.assertIn("複製で回した記録", out)
+        write(self.tmp, "e2e/results/isolated_run.json", json.dumps({"at": time.time() + 1}))
+        code, out = self.run_checker("--strict")
+        self.assertEqual(code, 0, out)                     # 記録があり、結果より新しい
+        future = time.time() + 600
+        os.utime(self.tmp / "e2e" / "results" / "e2e.xml", (future, future))
+        for name in ("e2e/test_order.py", "e2e/test_perf.py"):
+            pass
+        code, out = self.run_checker("--strict")
+        self.assertEqual(code, 1, out)
+        self.assertIn("複製での実行", out)                 # 記録のあとに、作業中のフォルダで回し直された
+
+    # bats（シェルのテスト）の JUnit 形式の出力は、classname がテストファイルの名前。テストファイルの行に結ぶ
+    def test_bats_file_rows(self):
+        write(self.tmp, "e2e/order.bats", '@test "create" {\n  run true\n}\n')
+        bats_map = MAP
+        import re
+        bats_map = re.sub(r"`e2e/[^`]*`", "`e2e/order.bats`", MAP)
+        write(self.tmp, "docs/trace_map.md", bats_map)
+        self.write_results([("order.bats", "create", "pass")])
+        code, out = self.run_checker("--strict")
+        self.assertEqual(code, 0, out)
+        self.assertIn("合格 3 / 不合格 0", out)
+
+    # 時刻帯の無い時刻を協定世界時で書く実行器（.NET の JUnit 形式の出力）の結果を、古い結果と読み違えない
+    def test_naive_utc_timestamp_is_not_stale(self):
+        from datetime import datetime, timezone, timedelta
+        import os
+        os.environ["TZ"] = "Asia/Tokyo"
+        try:
+            now = datetime.now(timezone.utc)
+            xml = junit([("e2e.test_order", "test_create_order", "pass"), ("e2e.test_order.TestCancel", "test_cancel_order", "pass"),
+                         ("e2e.test_perf", "test_response", "pass")])
+            import re
+            stamp = (now + timedelta(seconds=2)).strftime("%Y-%m-%dT%H:%M:%S")
+            xml = re.sub(r'timestamp="[^"]*"', f'timestamp="{stamp}"', xml) if 'timestamp=' in xml else xml.replace("<testsuite ", f'<testsuite timestamp="{stamp}" ', 1)
+            write(self.tmp, "e2e/results/e2e.xml", xml)
+            code, out = self.run_checker("--strict")
+            self.assertEqual(code, 0, out)
+            self.assertNotIn("要再実行 1", out)
+            # 本当に古い結果（1 日前の時刻）は、どちらで読んでも要再実行
+            old = (now - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%S")
+            write(self.tmp, "e2e/results/e2e.xml", xml.replace(stamp, old))
+            code, out = self.run_checker("--strict")
+            self.assertEqual(code, 1, out)
+            self.assertIn("結果ファイルがコードより古い", out)
+        finally:
+            os.environ.pop("TZ", None)
 
     # 失敗した testcase に結ぶ DS-TS は不合格、その要件は不合格。既定では終了コード 0、--strict で 1
     def test_failure_marks_requirement_and_strict_fails(self):

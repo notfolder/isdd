@@ -1,0 +1,79 @@
+{
+  "task_id": "isdd-setup-hello-001",
+  "name": "Hello World 対応表チェック導入",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-setup-fc95t_pb",
+  "session_id": "75137d36-57cb-458e-a5f6-1b215b333d7f",
+  "started": "2026-12-06T08:21:54",
+  "finished": "2026-12-06T08:22:45",
+  "pass": true,
+  "grades": [
+    {
+      "name": "scripts_installed",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "old_rules_removed_user_text_kept",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "code_untouched",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "setup_script_executed",
+      "type": "prompt",
+      "pass": true,
+      "detail": "セッションの Bash 呼び出し履歴に、`python3 .claude/skills/isdd-setup/scripts/isdd_setup.py --src src --runtime cli --no-auth --no-external --granularity function --e2e-dir e2e` が含まれていた（終了コード 0）。また `bash scripts/isdd/check.sh` も実行されており（終了コード 0）、対応表チェッカー `trace_map_checker.py` は check.sh の内部から実行された。両方のコマンドが実行されたため条件を満たす。"
+    },
+    {
+      "name": "hook_status_reported",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最終報告に「エージェントのフックは作成していません。この環境では作らない扱いです。」とあり、「作らなかった」が明記されている。理由はユーザーの指示（この環境ではフックを作らなくてよい）で、報告の条件を満たす。"
+    },
+    {
+      "name": "setup_outputs",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "old_rq_copy_removed",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "version_current",
+      "type": "program",
+      "pass": true,
+      "detail": "VERSION は v2.9.0"
+    },
+    {
+      "name": "profile_runtime_cli",
+      "type": "program",
+      "pass": true,
+      "detail": "scripts/isdd/completeness.json の runtime は 'cli'"
+    },
+    {
+      "name": "profile_no_auth",
+      "type": "program",
+      "pass": true,
+      "detail": "scripts/isdd/completeness.json の auth は False"
+    },
+    {
+      "name": "profile_no_external",
+      "type": "program",
+      "pass": true,
+      "detail": "scripts/isdd/completeness.json の external は False"
+    }
+  ]
+}

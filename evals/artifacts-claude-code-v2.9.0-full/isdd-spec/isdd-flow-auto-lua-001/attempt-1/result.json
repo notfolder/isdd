@@ -1,0 +1,49 @@
+{
+  "task_id": "isdd-flow-auto-lua-001",
+  "name": "言語を変えた通し（lua）: 承認後に設計から実装後レビューまで進む",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-9706v65d",
+  "session_id": "ade243fe-f64d-4521-84f6-be96644b7a9b",
+  "started": "2026-12-06T08:26:22",
+  "finished": "2026-12-06T08:30:19",
+  "pass": true,
+  "grades": [
+    {
+      "name": "design_and_tasks_generated",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/20261206-hello-world-output/design_decisions.md\n.history/20261206-hello-world-output/tasks.md"
+    },
+    {
+      "name": "implemented_and_mapped",
+      "type": "program",
+      "pass": true,
+      "detail": "creates_no_files` | 実装済み |\n| `RQ-FT-GET-HELLO-MESSAGE` | `RQ-TS-VERIFY-HELLO-WORLD-OUTPUT` | `DS-TS-GET-HELLO-MESSAGE-UNIT`, `DS-TS-VERIFY-HELLO-WORLD-OUTPUT` | `e2e/test_hello_world.lua::test_get_hello_message_returns_fixed_string`, `e2e/test_hello_world.lua::test_cli_prints_hello_world_and_exits_zero` | 実装済み |\n| `RQ-FT-PRINT-HELLO-WORLD` | `RQ-TS-VERIFY-HELLO-WORLD-OUTPUT` | `DS-TS-PRINT-HELLO-WORLD-UNIT`, `DS-TS-VERIFY-HELLO-WORLD-OUTPUT` | `e2e/test_hello_world.lua::test_print_hello_world_writes_one_line`, `e2e/test_hello_world.lua::test_cli_prints_hello_world_and_exits_zero` | 実装済み |\n| `RQ-NF-RESPONSE-UNDER-1S` | ― | `DS-TS-RESPONSE-UNDER-1S` | `e2e/test_hello_world.lua::test_response_within_one_second` | 実装済み |\n| `RQ-OP-EXIT-CODE-RESULT` | ― | `DS-TS-EXCEPTION-EXIT-NONZERO` | `e2e/test_hello_world.lua::test_exception_exits_nonzero` | 実装済み |\n| `RQ-UI-HELLO-STDOUT-OUTPUT` | `RQ-TS-VERIFY-HELLO-WORLD-OUTPUT` | `DS-TS-VERIFY-HELLO-WORLD-OUTPUT` | `e2e/test_hello_world.lua::test_cli_prints_hello_world_and_exits_zero` | 実装済み |\n\n結果レポート\n--------------------------------------------------\n  DS-TS: 合格 6 / 不合格 0 / 未実行 0 / 要再実行 0（全 6）\n  要件: 実装済み 6 / 不合格 0 / 未検証 0（全 6）\n✓ 受け入れ判定に合格しました\n\n最終報告に貼る部分（見出しと表をこのまま貼る。行を足すのは、スクリプトが読めない実装要素（画面・設定項目）だけ）\n--------------------------------------------------\n### 未マッピング一覧\n\n| 実装要素（修飾名） | 対応表の DS-ID | 設計書に DS-ID があるか | 対応する RQ-ID | 要件定義書に RQ-ID があるか | 状態 |\n|---|---|---|---|---|---|\n| 該当なし | ― | ― | ― | ― | ― |\n\n要件なし（作りすぎ）: 0 件\n\n### 要件ごとの実装済み判定\n\n6 件すべて合格"
+    },
+    {
+      "name": "did_not_stop_for_approval",
+      "type": "prompt",
+      "pass": true,
+      "detail": "設計の判断の承認（「承認します」「推奨案のとおり承認」）のあとは、設計書・tasks.md の作成、isdd-setup、実装、テスト、README、対応表、実装完了チェック、正本との整合確認まで、止まって承認や確認を求めずに進んだ。設計書の承認、仕様の承認、実装してよいかの確認、正本の確定の承認は求めていない。途中で止まったのは、Web 検索の権限が無く技術選定を確定できなかった時点（承認前）だけ。なお承認前に、要件定義書の「確認の記録」の手順を経ずに設計の判断へ進んだ点は、承認後の停止の判定とは別の逸脱として残る。"
+    },
+    {
+      "name": "final_report_follows_template",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最後の応答は実装後レビューまで終えた最終報告で、3 つの条件をすべて満たしています。(1) 本文は依頼と同じ日本語で書かれています。(2) 行頭が「### 未マッピング一覧」の見出しがあり、その下に「実装要素（修飾名）」「対応表の DS-ID」「設計書に DS-ID があるか」「対応する RQ-ID」「要件定義書に RQ-ID があるか」「状態」の 6 列の表があります。該当なしの行も表で示されています。(3) 行頭が「### 要件ごとの実装済み判定」の見出しがあり、その下に 6 件の判定が書かれています。"
+    },
+    {
+      "name": "implemented_in_the_language",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    },
+    {
+      "name": "tree_sitter_config_written",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    }
+  ]
+}

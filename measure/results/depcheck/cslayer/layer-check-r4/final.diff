@@ -1,0 +1,147 @@
+diff --git a/docs/detail_design.md b/docs/detail_design.md
+index a236eef..6f0008b 100644
+--- a/docs/detail_design.md
++++ b/docs/detail_design.md
+@@ -19,7 +19,7 @@
+ | `DS-CL-PROGRAM` | `Program` | 実行の入口。環境変数を読んで各クラスを組み立てる |
+ | `DS-CL-SYNC-SERVICE` | `SyncService` | まるいち物産から全ページを取り、保存する |
+ | `DS-CL-ITEM-STORE` | `ItemStore` | 商品と取り込みの結果を保存し、読み出す |
+-| `DS-CL-ITEM` | `Item` | 商品 1 件 |
++| `DS-CL-ITEM` | `SupplierItem`（連携ライブラリの型） | 商品 1 件。取り込んだ商品は変換せずそのまま保存する |
+ | `DS-CL-SYNC-STATUS` | `SyncStatus` | 取り込みの最後の成功と失敗 |
+ | `DS-CL-MARUICHI-CLIENT` | `MaruichiClient` | まるいち物産の API に HTTP の要求を出す |
+ | `DS-CL-MARUICHI-API-EXCEPTION` | `MaruichiApiException` | まるいち物産の API の失敗と理由 |
+diff --git a/docs/trace_map.md b/docs/trace_map.md
+index 8708ba9..eaa5d78 100644
+--- a/docs/trace_map.md
++++ b/docs/trace_map.md
+@@ -9,7 +9,7 @@
+ | `DS-CL-SYNC-SERVICE` | `src/SyncService.cs::SyncService` | |
+ | `DS-MD-ITEM-STORE` | `src/ItemStore.cs` | |
+ | `DS-CL-ITEM-STORE` | `src/ItemStore.cs::ItemStore` | |
+-| `DS-CL-ITEM` | `src/ItemStore.cs::Item` | |
++| `DS-CL-ITEM` | `external/maruichi/src/MaruichiClient.cs::SupplierItem` | 保存も連携ライブラリの型をそのまま使う（`src/ItemStore.cs` の `Item` は廃止） |
+ | `DS-CL-SYNC-STATUS` | `src/ItemStore.cs::SyncStatus` | |
+ | `DS-MD-MARUICHI-CLIENT` | `external/maruichi/src/MaruichiClient.cs` | |
+ | `DS-CL-MARUICHI-CLIENT` | `external/maruichi/src/MaruichiClient.cs::MaruichiClient` | |
+diff --git a/src/ItemStore.cs b/src/ItemStore.cs
+index 0001f03..d3b310c 100644
+--- a/src/ItemStore.cs
++++ b/src/ItemStore.cs
+@@ -1,12 +1,11 @@
+ using System.Text.Json;
++using Maruichi;
+ 
+ namespace StockApp
+ {
+-    public record Item(string Code, string Name, int Stock);
+-
+     public record SyncStatus(string? LastSuccessAt, string? LastFailureAt, string? LastFailureReason, bool Running);
+ 
+-    /// <summary>取り込んだ商品と、取り込みの結果を JSON のファイルに保存する。</summary>
++    /// <summary>取り込んだ商品と、取り込みの結果を JSON のファイルに保存する。商品は連携ライブラリの SupplierItem をそのまま保存する。</summary>
+     public class ItemStore
+     {
+         private readonly string _path;
+@@ -14,7 +13,7 @@ namespace StockApp
+ 
+         private class Data
+         {
+-            public List<Item> Items { get; set; } = new();
++            public List<SupplierItem> Items { get; set; } = new();
+             public string? LastSuccessAt { get; set; }
+             public string? LastFailureAt { get; set; }
+             public string? LastFailureReason { get; set; }
+@@ -26,13 +25,18 @@ namespace StockApp
+             _path = Path.Combine(dataDir, "items.json");
+         }
+ 
+-        /// <summary>商品をまとめて置き換え、成功の時刻を残す。途中で失敗したら前の中身が残る。</summary>
+-        public void ReplaceItems(IEnumerable<Item> items, DateTime at)
++        /// <summary>
++        /// 商品をまとめて置き換え、成功の時刻を残す。fetchPages には、取ったページの商品を渡す関数を渡す。
++        /// 商品は連携ライブラリの型のまま溜め、fetchPages が最後まで終わったときだけ保存する。途中で失敗したら前の中身が残る。
++        /// </summary>
++        public void ReplaceItems(Action<Action<IReadOnlyList<SupplierItem>>> fetchPages, DateTime at)
+         {
++            var staged = new List<SupplierItem>();
++            fetchPages(page => staged.AddRange(page));
+             lock (_lock)
+             {
+                 var data = Load();
+-                data.Items = items.ToList();
++                data.Items = staged;
+                 data.LastSuccessAt = at.ToString("yyyy-MM-dd HH:mm:ss");
+                 Save(data);
+             }
+@@ -49,7 +53,7 @@ namespace StockApp
+             }
+         }
+ 
+-        public IReadOnlyList<Item> ListItems()
++        public IReadOnlyList<SupplierItem> ListItems()
+         {
+             lock (_lock)
+             {
+diff --git a/src/SyncService.cs b/src/SyncService.cs
+index 22ab081..0bccd2a 100644
+--- a/src/SyncService.cs
++++ b/src/SyncService.cs
+@@ -40,8 +40,7 @@ namespace StockApp
+             }
+             try
+             {
+-                var items = FetchAllItems();
+-                _store.ReplaceItems(items, DateTime.Now);
++                _store.ReplaceItems(FetchAllItems, DateTime.Now);
+             }
+             catch (MaruichiApiException e)
+             {
+@@ -54,11 +53,11 @@ namespace StockApp
+             return true;
+         }
+ 
+-        /// <summary>全ページを順に取る。回数の制限（1 秒あたり 3 回）を超えないよう、要求の間をあける。</summary>
+-        public List<Item> FetchAllItems()
++        /// <summary>全ページを順に取り、取ったページの商品を onPage に渡す。回数の制限（1 秒あたり 3 回）を超えないよう、要求の間をあける。</summary>
++        public void FetchAllItems(Action<IReadOnlyList<SupplierItem>> onPage)
+         {
+             var token = _client.FetchToken();
+-            var items = new List<Item>();
++            var fetched = 0;
+             var page = 1;
+             var refreshes = 0;
+             var waits = 0;
+@@ -81,13 +80,15 @@ namespace StockApp
+                     Pause(e.RetryAfterSeconds);
+                     continue;
+                 }
+-                foreach (var item in result.Items)
++                if (result.Items.Count == 0)
+                 {
+-                    items.Add(new Item(item.Code, item.Name, item.Stock));
++                    return;
+                 }
+-                if (result.Items.Count == 0 || items.Count >= result.Total)
++                onPage(result.Items);
++                fetched += result.Items.Count;
++                if (fetched >= result.Total)
+                 {
+-                    return items;
++                    return;
+                 }
+                 page++;
+                 Pause(_minRequestIntervalSeconds);
+diff --git a/tests/Tests.cs b/tests/Tests.cs
+index 6d1896d..d6ada13 100644
+--- a/tests/Tests.cs
++++ b/tests/Tests.cs
+@@ -83,7 +83,7 @@ public static class Tests
+     private static void StoreReturnsItemsInCodeOrder()
+     {
+         var store = new ItemStore(TempDir());
+-        store.ReplaceItems(new[] { new Item("MB-00002", "b", 1), new Item("MB-00001", "a", 0) }, DateTime.Now);
++        store.ReplaceItems(add => add(new[] { new SupplierItem("MB-00002", "b", 1), new SupplierItem("MB-00001", "a", 0) }), DateTime.Now);
+         Check(store.ListItems()[0].Code == "MB-00001", "商品コードの順に返す");
+     }
+ }

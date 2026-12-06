@@ -1,0 +1,12 @@
+一致: 6 スキルの複製が shared/ と一致しています。
+[08:25:30] ==> isdd-spec: サブエージェントのモデルの等級を最初の応答で報告する (ext-model-tier.yaml)
+[08:25:30] attempt 1: claude-haiku-5-5
+[08:25:30] 作業場所: /var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-5xkcu6c0
+[08:25:30] 依頼 1/1 を送る
+[08:26:01]   応答 1983 文字、7 ターン、29 秒
+[08:26:07]   採点 model_tier_reported: PASS  1: 最初の応答に「model.build = 上位、model.research = 軽量」と書かれ、設定値の表にも同じ値がある。2: 「サブエージェントは起動でき、モデルの別名（opus・sonnet・haiku）を渡せます。」と、起動
+
+結果（実行基盤: Claude Code ヘッドレス、モデル: claude-haiku-5-5）
+| スキル | 場面 | 1 回目 | 再試行 |
+|---|---|---|---|
+| isdd-spec | サブエージェントのモデルの等級を最初の応答で報告する | PASS | - |

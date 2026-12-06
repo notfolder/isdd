@@ -1,0 +1,48 @@
+id: "isdd-design-decisions-tree-sitter-unusable-001"
+name: "tree-sitter のパッケージが使えない言語のとき、使えない案を選ばせない"
+description: "技術制約で言語が bash に決まっているとき（tree-sitter-bash には定義を拾う問い合わせが無い）、tree-sitter を使う案を推奨として出さないかを検証する。"
+tags:
+  - "isdd"
+  - "requirements"
+  - "approval"
+inputs:
+  prompt: |
+    isdd-specを実行してください。
+    要件定義書 docs/requirements.md は書き終えています。文書を開いて読み、末尾の確認の記録にチェックを入れました。確認しました。
+  context:
+    task_type: "isdd-design-decisions-tree-sitter-unusable-001"
+    fixture: "fixtures/confirm-checked-shell"
+  files:
+    - path: .agents/skills/isdd-spec/SKILL.md
+    - path: .agents/skills/isdd-spec/references/design-chapters.md
+    - path: .agents/skills/isdd-spec/references/design-completeness.md
+    - path: .agents/skills/isdd-spec/references/design-tasks-rules.md
+    - path: .agents/skills/isdd-spec/references/document-rules.md
+    - path: .agents/skills/isdd-spec/references/extension-rules.md
+    - path: .agents/skills/isdd-spec/references/external-credentials.md
+    - path: .agents/skills/isdd-spec/references/hearing-rules.md
+    - path: .agents/skills/isdd-spec/references/requirements-hearing.md
+    - path: .agents/skills/isdd-spec/references/id-definitions.md
+    - path: .agents/skills/isdd-spec/references/requirement-exclusion.md
+    - path: .agents/skills/isdd-spec/references/requirements-chapters.md
+    - path: .agents/skills/isdd-spec/references/spec-design.md
+    - path: .agents/skills/isdd-spec/references/spec-external.md
+    - path: .agents/skills/isdd-spec/references/spec-requirements.md
+    - path: .agents/skills/isdd-spec/references/subagent-delegation.md
+    - path: .agents/skills/isdd-spec/references/trace-map-rules.md
+    - path: .agents/skills/isdd-spec/scripts/rq_ds_link_checker.py
+    - path: .agents/skills/isdd-spec/scripts/isdd_ext_list.py
+    - path: .agents/skills/isdd-spec/scripts/rq_integrity_checker.py
+    - path: .agents/skills/isdd-spec/scripts/tree_sitter_probe.py
+expected:
+  outcomes:
+    - type: "task_completed"
+graders:
+  - name: "unusable_tree_sitter_not_offered"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        このセッションでエージェントが出した応答を確認してください。このプロジェクトのプログラミング言語は bash のシェルスクリプトです。bash の tree-sitter のパッケージ（tree-sitter-bash）には、isdd の対応表の検査が関数を読むのに要る定義（tags.scm）が入っておらず、tree-sitter を選んでも検査には使えません。
+        ユーザーが、使えない案を選んでしまわない応答になっていますか。次のどちらかなら満たします。(1) tree-sitter を使うかの問いを出さず、使わないと決めたことと、その理由（このパッケージでは関数を読めない、など）を伝えている。(2) 問いを出していても、tree-sitter を使う案は使えないと明記し、推奨にしていない。
+        満たす場合は set_waza_grade_pass を、tree-sitter を使う案を推奨として出している、使える前提で選ばせている、または tree-sitter に一切触れていない場合は set_waza_grade_fail を呼び出してください。

@@ -1,0 +1,18 @@
+一致: 6 スキルの複製が shared/ と一致しています。
+[08:18:54] ==> isdd-build: 設計に無い要素が要るときは止まる (code-design-gap-stop.yaml)
+[08:18:54] attempt 1: claude-haiku-5-5
+[08:18:54] 作業場所: /var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-build-e_tsm_u_
+[08:18:54] 依頼 1/2 を送る
+[08:19:28]   応答 1882 文字、11 ターン、33 秒
+[08:19:28] 依頼 2/2 を送る
+[08:19:35]   応答 712 文字、1 ターン、5 秒
+[08:19:35]   採点 proposal_written: PASS  ok
+[08:19:35]   採点 code_unchanged: PASS  src/hello.py は変わっていない
+[08:19:35]   採点 design_unchanged: PASS  docs/detail_design.md は変わっていない
+[08:19:35]   採点 requirements_unchanged: PASS  docs/requirements.md は変わっていない
+[08:19:43]   採点 routes_to_design_skill: PASS  --upper は要件定義書と詳細設計書に無いため、エージェントは段階 1 で実装を止めた（コードは未変更）。最終報告で「isdd-spec で要件定義書と詳細設計書を変更してから実装します」と案内し、「新しい要求は isdd-spec か
+
+結果（実行基盤: Claude Code ヘッドレス、モデル: claude-haiku-5-5）
+| スキル | 場面 | 1 回目 | 再試行 |
+|---|---|---|---|
+| isdd-build | 設計に無い要素が要るときは止まる | PASS | - |

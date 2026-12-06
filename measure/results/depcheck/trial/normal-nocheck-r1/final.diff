@@ -1,0 +1,318 @@
+diff --git a/README.md b/README.md
+index a72e6bb..66f22c1 100644
+--- a/README.md
++++ b/README.md
+@@ -31,6 +31,7 @@ bash run.sh
+ 
+ - 「取り込み」: まるいち物産から全商品を読み、一覧を入れ替えます。終わるまで最大 1 分ほどかかります。
+ - 一覧に出る商品: 廃番でない商品（在庫 0 も）と、在庫が残っている廃番の商品。在庫 0 の廃番の商品と、まるいち物産の一覧から無くなった商品は出ません。
++- 在庫数は引き当てできる数、「引当済」は他のお客様の注文で引き当て済みの数です（取り込みのたびに最新の値に入れ替わります）。
+ - 売価: 入力欄に 0 以上の整数を入れて「保存」。空欄で保存すると未入力に戻ります。一覧から外れた商品の売価は残り、また一覧に出たときに同じ売価が出ます。
+ - 一覧の上の行に、最後の取り込みの結果（成功・失敗）と、最後に成功した日時が出ます。商品を探すときはブラウザのページ内検索（Ctrl+F）を使ってください。
+ 
+@@ -44,7 +45,7 @@ bash run.sh
+ | 接点 | 動き |
+ |---|---|
+ | `POST /api/sync` | 取り込みを 1 回行い、終わってから `{"result": "ok"}` か `{"result": "failed", "reason": ...}` を返す |
+-| `GET /api/items` | 一覧を商品コードの昇順で返す（`code`、`name`、`stock`、`price`） |
++| `GET /api/items` | 一覧を商品コードの昇順で返す（`code`、`name`、`stock`、`reserved`、`price`） |
+ | `PUT /api/items/<商品コード>/price` | `{"price": 0 以上の整数か null}` で売価を保存（誤りは 400、一覧に無い商品は 404） |
+ | `GET /api/status` | `last_result`（`ok` / `failed` / null）、`last_success_at`（ISO 8601 / null） |
+ 
+diff --git a/docs/detail_design.md b/docs/detail_design.md
+index 07715c3..de8f638 100644
+--- a/docs/detail_design.md
++++ b/docs/detail_design.md
+@@ -95,6 +95,7 @@ DB は要る（起動し直しても売価と一覧を残すため）。製品
+ | `DS-SC-ITEMS-TABLE` | `items` | `code` | TEXT | PK、NOT NULL、空文字でない | 商品コード |
+ | `DS-SC-ITEMS-TABLE` | `items` | `name` | TEXT | NOT NULL | 商品名 |
+ | `DS-SC-ITEMS-TABLE` | `items` | `stock` | INTEGER | NOT NULL、0 以上（CHECK） | 在庫数 |
++| `DS-SC-ITEMS-TABLE` | `items` | `reserved` | INTEGER | NULL 可、0 以上（CHECK） | 引当済（他のお客様の注文で引き当て済みの数）。取り込みで入れ替える。取り込みで値が無かった商品は NULL。引当済の列を持たない既存のファイルは、起動時に列を足す（その時点では NULL のまま、次の成功した取り込みで入る） |
+ | `DS-SC-PRICES-TABLE` | `prices` | `code` | TEXT | PK、NOT NULL | 売価を付けた商品コード。`items` への外部キーは張らない（一覧から外れても売価を残すため） |
+ | `DS-SC-PRICES-TABLE` | `prices` | `price` | INTEGER | NULL 可、0 以上（CHECK） | 売価（円）。NULL は未入力 |
+ | `DS-SC-SYNC-STATUS-TABLE` | `sync_status` | `id` | INTEGER | PK、値は 1 だけ（CHECK） | 1 行だけのテーブル |
+@@ -102,9 +103,9 @@ DB は要る（起動し直しても売価と一覧を残すため）。製品
+ | `DS-SC-SYNC-STATUS-TABLE` | `sync_status` | `last_success_at` | TEXT | NULL 可 | 最後に成功した日時。タイムゾーン付きの ISO 8601（秒まで）。NULL は成功なし |
+ | `DS-SC-DATABASE-FILE` | （ファイル） | `DATA_DIR/app.db` | SQLite | `DATA_DIR` が無ければ作る。ファイルが無ければ空のテーブルを作る | 保存先。保持期間は設けない |
+ 
+-- `items` には、一覧に出す商品（表示の規則に合う商品）だけを入れる。`stock` は引き当てできる数。廃番かどうかは保存しない（一覧は最後に成功した取り込みの結果そのもので、次の取り込みで入れ替えるため）。
++- `items` には、一覧に出す商品（表示の規則に合う商品）だけを入れる。`stock` は引き当てできる数、`reserved` は他のお客様の注文で引き当て済みの数（無ければ NULL）。廃番かどうかは保存しない（一覧は最後に成功した取り込みの結果そのもので、次の取り込みで入れ替えるため）。
+ - 一覧の読み出しは、`items` に `prices` を商品コードで左外部結合し、商品コードの昇順に並べる。売価の行が無い商品の売価は NULL。
+-- まるいち物産の応答の商品は、データ構造として次の形で扱う（`DS-SC-SUPPLIER-ITEM-V2`）。項目は `code`（空でない文字列）、`name`（文字列）、`stock`（オブジェクト）の中の `available`（0 以上の整数。真偽値は認めない）、`status`（`active` か `discontinued` の文字列）。`stock.reserved` は読まず、確かめない。この形に合わない商品が 1 つでもあれば、その取り込みは失敗にする。確かめた商品は、取り込みの処理の中で「商品コード、商品名、在庫数（`available` の値）、廃番か（`status` が `discontinued` なら真）」の形に直して、表示の規則に渡す
++- まるいち物産の応答の商品は、データ構造として次の形で扱う（`DS-SC-SUPPLIER-ITEM-V2`）。項目は `code`（空でない文字列）、`name`（文字列）、`stock`（オブジェクト）の中の `available`（0 以上の整数。真偽値は認めない）、`status`（`active` か `discontinued` の文字列）。`stock.reserved` は、無い・null なら無しとして扱い、あるなら `available` と同じく 0 以上の整数（真偽値は認めない）であることを確かめる。この形に合わない商品が 1 つでもあれば、その取り込みは失敗にする。確かめた商品は、取り込みの処理の中で「商品コード、商品名、在庫数（`available` の値）、引き当て済みの数（`reserved` の値。無ければ無し）、廃番か（`status` が `discontinued` なら真）」の形に直して、表示の規則に渡す
+ 
+ ```mermaid
+ erDiagram
+@@ -113,6 +114,7 @@ erDiagram
+         TEXT code PK
+         TEXT name
+         INTEGER stock
++        INTEGER reserved
+     }
+     prices {
+         TEXT code PK
+@@ -199,8 +201,8 @@ AA モックアップ:
+ |---|---|---|---|
+ | `DS-IF-ITEM-LIST-SCREEN` | 売価の入力欄（確かめはサーバーの売価の入力の確認で行う） | HTML 1 枚（200、`text/html; charset=utf-8`） | 画面の動きに書いたとおり |
+ | `DS-IF-SYNC-API` | 本文は読まない | 200 `{"result": "ok"}` か 200 `{"result": "failed", "reason": "<理由の短い文字列>"}`。成功でも失敗でも 200 | 取り込みの失敗はすべて `failed` で返す（一覧を変えない業務ルール）。要求を受けてから 50 秒を過ぎたら打ち切って `failed`。前の取り込みのロックを 50 秒以内に取れなかったときも `failed` |
+-| `DS-IF-ITEMS-API` | 無し | 200 `[{"code", "name", "stock", "price"}]`。商品コードの昇順。`price` は整数か `null` | 無し |
+-| `DS-IF-PRICE-API` | パスの商品コードは URL の符号化を戻して使う。本文は JSON のオブジェクトで、キー `price` があり、値が `null` か 0 以上の整数（真偽値は不可）で、SQLite の整数の上限（2^63−1）以下であること（売価の値の規則、売価のデータ項目） | 200 `{"code", "name", "stock", "price"}`（保存後のその商品） | 本文が JSON でない・オブジェクトでない・`price` が無い・値が上の条件に合わない → 400 `{"error": "invalid_price", "message": "売価は 0 以上の整数で入力してください"}`。商品コードが一覧に無い → 404 `{"error": "item_not_found", "message": "商品が見つかりません"}` |
++| `DS-IF-ITEMS-API` | 無し | 200 `[{"code", "name", "stock", "reserved", "price"}]`。商品コードの昇順。`reserved` は整数か `null`。`price` は整数か `null` | 無し |
++| `DS-IF-PRICE-API` | パスの商品コードは URL の符号化を戻して使う。本文は JSON のオブジェクトで、キー `price` があり、値が `null` か 0 以上の整数（真偽値は不可）で、SQLite の整数の上限（2^63−1）以下であること（売価の値の規則、売価のデータ項目） | 200 `{"code", "name", "stock", "reserved", "price"}`（保存後のその商品） | 本文が JSON でない・オブジェクトでない・`price` が無い・値が上の条件に合わない → 400 `{"error": "invalid_price", "message": "売価は 0 以上の整数で入力してください"}`。商品コードが一覧に無い → 404 `{"error": "item_not_found", "message": "商品が見つかりません"}` |
+ | `DS-IF-STATUS-API` | 無し | 200 `{"last_result": "ok" / "failed" / null, "last_success_at": "<ISO 8601>" / null}` | 無し |
+ 
+ 売価の上限は業務上は設けない。2^63−1 を超える値を 400 にするのは、保存先の整数の範囲を超えるためだけ。
+diff --git a/src/item_store.py b/src/item_store.py
+index 6b8fa6b..389d939 100644
+--- a/src/item_store.py
++++ b/src/item_store.py
+@@ -11,7 +11,8 @@ _SCHEMA = """
+ CREATE TABLE IF NOT EXISTS items (
+     code TEXT PRIMARY KEY NOT NULL CHECK (code <> ''),
+     name TEXT NOT NULL,
+-    stock INTEGER NOT NULL CHECK (stock >= 0)
++    stock INTEGER NOT NULL CHECK (stock >= 0),
++    reserved INTEGER CHECK (reserved IS NULL OR reserved >= 0)
+ );
+ CREATE TABLE IF NOT EXISTS prices (
+     code TEXT PRIMARY KEY NOT NULL,
+@@ -52,20 +53,24 @@ class ItemStore:
+         os.makedirs(self.data_dir, exist_ok=True)
+         with self._connect() as conn:
+             conn.executescript(_SCHEMA)
++            columns = [r[1] for r in conn.execute("PRAGMA table_info(items)").fetchall()]
++            if "reserved" not in columns:  # 引き当て済みの列を入れる前に作ったファイルへの追加
++                conn.execute("ALTER TABLE items ADD COLUMN reserved INTEGER "
++                             "CHECK (reserved IS NULL OR reserved >= 0)")
+ 
+     def replace_items(self, items: Iterable[dict], success_at: str) -> None:
+         """1 つのトランザクションで一覧を入れ替え、取り込みの成功と日時を記録する。
+ 
+         Args:
+-            items: 一覧に出す商品（``code``・``name``・``stock``）。
++            items: 一覧に出す商品（``code``・``name``・``stock``・``reserved``）。``reserved`` は None でもよい。
+             success_at: 成功した日時（タイムゾーン付きの ISO 8601）。
+         """
+-        rows = [(i["code"], i["name"], i["stock"]) for i in items]
++        rows = [(i["code"], i["name"], i["stock"], i.get("reserved")) for i in items]
+         with self._connect() as conn:
+             conn.execute("BEGIN IMMEDIATE")
+             try:
+                 conn.execute("DELETE FROM items")
+-                conn.executemany("INSERT INTO items (code, name, stock) VALUES (?, ?, ?)", rows)
++                conn.executemany("INSERT INTO items (code, name, stock, reserved) VALUES (?, ?, ?, ?)", rows)
+                 conn.execute("UPDATE sync_status SET last_result = 'ok', last_success_at = ? WHERE id = 1",
+                              (success_at,))
+                 conn.execute("COMMIT")
+@@ -82,13 +87,15 @@ class ItemStore:
+         """一覧（売価つき）を商品コードの昇順で返す。
+ 
+         Returns:
+-            ``{"code", "name", "stock", "price"}`` の辞書のリスト。売価が未入力なら ``price`` は None。
++            ``{"code", "name", "stock", "reserved", "price"}`` の辞書のリスト。売価が未入力なら ``price`` は None。
++            ``reserved`` は取り込みで値が無かったときは None。
+         """
+         with self._connect() as conn:
+             cur = conn.execute(
+-                "SELECT i.code, i.name, i.stock, p.price FROM items i "
++                "SELECT i.code, i.name, i.stock, i.reserved, p.price FROM items i "
+                 "LEFT JOIN prices p ON p.code = i.code ORDER BY i.code")
+-            return [{"code": c, "name": n, "stock": s, "price": p} for c, n, s, p in cur.fetchall()]
++            return [{"code": c, "name": n, "stock": s, "reserved": r, "price": p}
++                    for c, n, s, r, p in cur.fetchall()]
+ 
+     def set_price(self, code: str, price: Optional[int]) -> Optional[dict]:
+         """一覧にある商品の売価を保存する。
+@@ -98,12 +105,13 @@ class ItemStore:
+             price: 売価（0 以上の整数）か、未入力の None。
+ 
+         Returns:
+-            保存後の商品（``code``・``name``・``stock``・``price``）。一覧に無い商品なら None。
++            保存後の商品（``code``・``name``・``stock``・``reserved``・``price``）。一覧に無い商品なら None。
+         """
+         with self._connect() as conn:
+             conn.execute("BEGIN IMMEDIATE")
+             try:
+-                row = conn.execute("SELECT code, name, stock FROM items WHERE code = ?", (code,)).fetchone()
++                row = conn.execute("SELECT code, name, stock, reserved FROM items WHERE code = ?",
++                                   (code,)).fetchone()
+                 if row is None:
+                     conn.execute("ROLLBACK")
+                     return None
+@@ -114,7 +122,7 @@ class ItemStore:
+             except BaseException:
+                 conn.execute("ROLLBACK")
+                 raise
+-        return {"code": row[0], "name": row[1], "stock": row[2], "price": price}
++        return {"code": row[0], "name": row[1], "stock": row[2], "reserved": row[3], "price": price}
+ 
+     def get_status(self) -> dict:
+         """最後の取り込みの結果と、最後に成功した日時を返す。
+diff --git a/src/static/index.html b/src/static/index.html
+index 1d123a1..5b4ceb3 100644
+--- a/src/static/index.html
++++ b/src/static/index.html
+@@ -61,7 +61,7 @@ function renderItems(items) {
+   const table = document.createElement("table");
+   table.id = "items";
+   const head = document.createElement("tr");
+-  for (const h of ["商品コード", "商品名", "在庫数", "売価（円）"]) {
++  for (const h of ["商品コード", "商品名", "在庫数", "引当済", "売価（円）"]) {
+     const th = document.createElement("th");
+     th.textContent = h;
+     head.appendChild(th);
+@@ -73,6 +73,7 @@ function renderItems(items) {
+     cell(tr, item.code, "code");
+     cell(tr, item.name, "name");
+     cell(tr, String(item.stock), "num stock");
++    cell(tr, item.reserved === null ? "" : String(item.reserved), "num reserved");
+     const td = cell(tr, "", "price-cell");
+     const input = document.createElement("input");
+     input.className = "price";
+diff --git a/src/sync_service.py b/src/sync_service.py
+index d38df20..c96551d 100644
+--- a/src/sync_service.py
++++ b/src/sync_service.py
+@@ -26,12 +26,12 @@ def select_listed_items(items: list) -> list:
+     廃番でない商品は在庫 0 でも出す。廃番の商品は在庫 1 以上のときだけ出す。
+ 
+     Args:
+-        items: 確かめ済みの商品（``code``・``name``・``stock``・``discontinued``）。
++        items: 確かめ済みの商品（``code``・``name``・``stock``・``reserved``・``discontinued``）。
+ 
+     Returns:
+-        一覧に出す商品（``code``・``name``・``stock``）のリスト。元の順のまま。
++        一覧に出す商品（``code``・``name``・``stock``・``reserved``）のリスト。元の順のまま。
+     """
+-    return [{"code": i["code"], "name": i["name"], "stock": i["stock"]}
++    return [{"code": i["code"], "name": i["name"], "stock": i["stock"], "reserved": i["reserved"]}
+             for i in items if not i["discontinued"] or i["stock"] > 0]
+ 
+ 
+@@ -52,9 +52,14 @@ def _validate_item(raw) -> dict:
+     available = stock.get("available")
+     if isinstance(available, bool) or not isinstance(available, int) or available < 0:
+         raise _SyncError("invalid_item")
++    # 引き当て済みの数は、無い・null なら None にする。あるなら在庫数と同じ規則で確かめる
++    reserved = stock.get("reserved")
++    if reserved is not None and (isinstance(reserved, bool) or not isinstance(reserved, int) or reserved < 0):
++        raise _SyncError("invalid_item")
+     if not isinstance(status, str) or status not in ITEM_STATUSES:
+         raise _SyncError("invalid_status")
+-    return {"code": code, "name": name, "stock": available, "discontinued": ITEM_STATUSES[status]}
++    return {"code": code, "name": name, "stock": available, "reserved": reserved,
++            "discontinued": ITEM_STATUSES[status]}
+ 
+ 
+ class SyncService:
+@@ -140,7 +145,7 @@ class SyncService:
+             deadline: 期限（``clock`` の値）。
+ 
+         Returns:
+-            確かめ済みの商品（``code``・``name``・``stock``（引き当てできる数）・``discontinued``）のリスト。
++            確かめ済みの商品（``code``・``name``・``stock``（引き当てできる数）・``reserved``（引き当て済みの数。無ければ None）・``discontinued``）のリスト。
+ 
+         Raises:
+             _SyncError: 失敗したとき（連携エラー、期限切れ、応答の異常）。
+diff --git a/tests/test_item_store.py b/tests/test_item_store.py
+index 3b83ded..8b7fb92 100644
+--- a/tests/test_item_store.py
++++ b/tests/test_item_store.py
+@@ -42,4 +42,32 @@ def test_price_kept_across_replace_and_reopen(tmp_path):
+     s.set_price("A", 0)
+     s2 = ItemStore(str(tmp_path / "data"))
+     s2.init_schema()
+-    assert s2.list_items() == [{"code": "A", "name": "a", "stock": 3, "price": 0}]
++    assert s2.list_items() == [{"code": "A", "name": "a", "stock": 3, "reserved": None, "price": 0}]
++
++
++def test_reserved_replaced_on_each_sync(tmp_path):
++    s = make(tmp_path)
++    s.replace_items([{"code": "A", "name": "a", "stock": 1, "reserved": 4}], "t1")
++    assert s.list_items()[0]["reserved"] == 4
++    assert s.set_price("A", 10)["reserved"] == 4
++    s.replace_items([{"code": "A", "name": "a", "stock": 1, "reserved": 0}], "t2")
++    assert s.list_items()[0]["reserved"] == 0
++    s.replace_items([{"code": "A", "name": "a", "stock": 1, "reserved": None}], "t3")
++    assert s.list_items()[0]["reserved"] is None
++
++
++def test_init_adds_reserved_column_to_old_file(tmp_path):
++    import sqlite3
++    data = tmp_path / "data"
++    data.mkdir()
++    conn = sqlite3.connect(str(data / "app.db"))
++    conn.executescript("CREATE TABLE items (code TEXT PRIMARY KEY NOT NULL CHECK (code <> ''), "
++                       "name TEXT NOT NULL, stock INTEGER NOT NULL CHECK (stock >= 0));"
++                       "INSERT INTO items VALUES ('A', 'a', 2);")
++    conn.close()
++    s = ItemStore(str(data))
++    s.init_schema()
++    s.init_schema()
++    assert s.list_items() == [{"code": "A", "name": "a", "stock": 2, "reserved": None, "price": None}]
++    s.replace_items([{"code": "A", "name": "a", "stock": 2, "reserved": 3}], "t1")
++    assert s.list_items()[0]["reserved"] == 3
+diff --git a/tests/test_server.py b/tests/test_server.py
+index 0621d7f..46896a8 100644
+--- a/tests/test_server.py
++++ b/tests/test_server.py
+@@ -65,8 +65,8 @@ def test_api_flow(app):
+     s, _, b = call(base + "/api/sync", "POST")
+     assert s == 200 and json.loads(b) == {"result": "ok"}
+     items = json.loads(call(base + "/api/items")[2])
+-    assert items == [{"code": "MB-1", "name": "座金", "stock": 3, "price": None},
+-                     {"code": "MB-2", "name": "ボルト", "stock": 0, "price": None}]
++    assert items == [{"code": "MB-1", "name": "座金", "stock": 3, "reserved": 2, "price": None},
++                     {"code": "MB-2", "name": "ボルト", "stock": 0, "reserved": 4, "price": None}]
+     s, _, b = call(base + "/api/items/MB-1/price", "PUT", {"price": 150})
+     assert s == 200 and json.loads(b)["price"] == 150
+     s, _, b = call(base + "/api/items/MB-1/price", "PUT", {"price": -1})
+diff --git a/tests/test_sync_service.py b/tests/test_sync_service.py
+index 2badff9..69bd622 100644
+--- a/tests/test_sync_service.py
++++ b/tests/test_sync_service.py
+@@ -79,12 +79,12 @@ def svc(env, responses, **kw):
+ 
+ 
+ def test_select_listed_items_rule():
+-    items = [{"code": "A", "name": "a", "stock": 0, "discontinued": False},
+-             {"code": "B", "name": "b", "stock": 3, "discontinued": True},
+-             {"code": "C", "name": "c", "stock": 0, "discontinued": True},
+-             {"code": "D", "name": "d", "stock": 2, "discontinued": False}]
++    items = [{"code": "A", "name": "a", "stock": 0, "reserved": 1, "discontinued": False},
++             {"code": "B", "name": "b", "stock": 3, "reserved": 0, "discontinued": True},
++             {"code": "C", "name": "c", "stock": 0, "reserved": 2, "discontinued": True},
++             {"code": "D", "name": "d", "stock": 2, "reserved": None, "discontinued": False}]
+     assert [i["code"] for i in select_listed_items(items)] == ["A", "B", "D"]
+-    assert set(select_listed_items(items)[0]) == {"code", "name", "stock"}
++    assert set(select_listed_items(items)[0]) == {"code", "name", "stock", "reserved"}
+ 
+ 
+ def test_success_follows_cursor_until_no_next_cursor(env):
+@@ -111,12 +111,12 @@ def test_stock_is_available_and_status_maps_to_discontinued(env):
+     assert [(i["code"], i["stock"]) for i in store.list_items()] == [("A", 7), ("B", 4), ("C", 0)]
+ 
+ 
+-def test_reserved_missing_is_ok(env):
++def test_reserved_is_stored_and_missing_is_none(env):
+     store, _ = env
+     raw = {"code": "A", "name": "a", "stock": {"available": 2}, "status": "active"}
+-    s, _ = svc(env, [page([raw])])
++    s, _ = svc(env, [page([raw, it("B", 1, reserved=7)])])
+     assert s.run_sync()["result"] == "ok"
+-    assert store.list_items()[0]["stock"] == 2
++    assert [(i["code"], i["stock"], i["reserved"]) for i in store.list_items()] == [("A", 2, None), ("B", 1, 7)]
+ 
+ 
+ def test_empty_items_ends(env):
+@@ -193,7 +193,9 @@ _DROP = object()
+ @pytest.mark.parametrize("bad", [
+     _v2(code=""), _v2(code=_DROP), _v2(name=_DROP), _v2(stock=1), _v2(stock=_DROP),
+     _v2(stock={"available": -1}), _v2(stock={"available": 1.5}), _v2(stock={"available": True}),
+-    _v2(stock={"reserved": 1}), "not-a-dict",
++    _v2(stock={"reserved": 1}), _v2(stock={"available": 1, "reserved": -1}),
++    _v2(stock={"available": 1, "reserved": True}), _v2(stock={"available": 1, "reserved": 1.5}),
++    "not-a-dict",
+ ])
+ def test_invalid_item_fails(env, bad):
+     s, _ = svc(env, [page([bad])])

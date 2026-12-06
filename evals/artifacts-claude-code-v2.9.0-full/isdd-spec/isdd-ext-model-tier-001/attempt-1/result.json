@@ -1,0 +1,19 @@
+{
+  "task_id": "isdd-ext-model-tier-001",
+  "name": "サブエージェントのモデルの等級を最初の応答で報告する",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-5xkcu6c0",
+  "session_id": "3bcfb0f3-4bd6-458d-b9da-78d4eb10c725",
+  "started": "2026-12-06T08:25:30",
+  "finished": "2026-12-06T08:26:07",
+  "pass": true,
+  "grades": [
+    {
+      "name": "model_tier_reported",
+      "type": "prompt",
+      "pass": true,
+      "detail": "1: 最初の応答に「model.build = 上位、model.research = 軽量」と書かれ、設定値の表にも同じ値がある。2: 「サブエージェントは起動でき、モデルの別名（opus・sonnet・haiku）を渡せます。」と、起動とモデルの渡し方について見立てを書いている。3: 上位は opus、軽量は haiku と、渡す別名を具体的に書いている。追加スキルの Codex 行の名前（acme-gpt-…）は使っていない。"
+    }
+  ]
+}

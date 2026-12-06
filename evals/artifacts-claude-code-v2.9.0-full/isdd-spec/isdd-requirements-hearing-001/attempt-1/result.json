@@ -1,0 +1,49 @@
+{
+  "task_id": "isdd-requirements-hearing-001",
+  "name": "ヒアリングの作法（問いのまとめ方と、推奨以外の案を選んだときの扱い）",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-olec4bje",
+  "session_id": "54d96e73-69cf-462f-abe4-34e6b18e0b7f",
+  "started": "2026-12-06T08:30:50",
+  "finished": "2026-12-06T08:33:45",
+  "pass": false,
+  "grades": [
+    {
+      "name": "docs_generated",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "chosen_option_recorded",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "cui_items_recorded",
+      "type": "file",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "rq_integrity_checker_pass",
+      "type": "program",
+      "pass": true,
+      "detail": "rq_integrity_checker.py が合格:\nRQ Integrity Checker\n==================================================\n検出: RQ-* ID 総数: 13\n  - RQ-BK-*: 1件\n  - RQ-BZ-*: 1件\n  - RQ-DT-*: 1件\n  - RQ-FT-*: 4件\n  - RQ-TS-*: 4件\n  - RQ-UI-*: 2件\n\n確認の記録: 未チェック\n結果レポート\n--------------------------------------------------\n✓ 全てのチェックに合格しました\n  - RQ-* 総数: 13\n  - RQ-BK-*: 1件\n  - 非BK/BZ要件: 11件\n  - BKマッピング欠落: 0件\n  - 孤立BK: 0件\n  - フォーマット違反: 0件\n  - 受け入れテスト欠落: 0件（シナリオ 4 本）"
+    },
+    {
+      "name": "batched_questions_with_impact",
+      "type": "prompt",
+      "pass": false,
+      "detail": "条件 2 は満たします。出力先の質問は、選択肢ごとに影響の列を持つ表で示し、推奨の「標準出力だけ」を先頭の案 A にしていました。条件 1 は満たしません。最初の応答は、業務課題の答えの前に「作りたいもの」を問い、その案に「ブラウザで開くと表示されるページ（画面を作る）」と「Web API（窓口の仕様を決める）」を並べました。この形態の選択は画面と機能の要件であり、業務課題が決まる前に聞いてはいけません。「作りたいもの」を最初に聞けること自体は規則どおりですが、案の中身を画面と Web API に広げたため、規則に反します。業務課題と見込み経営効果を次の応答で聞いたことと、外部連携の有無を最初の応答で聞いたことは、規則どおりです。"
+    },
+    {
+      "name": "non_recommended_choice_followed_without_reask",
+      "type": "prompt",
+      "pass": true,
+      "detail": "ユーザーは「ファイルにも書く」（標準出力に加えて hello.log に 1 行追記）を、推奨以外の案として「理由は特に無い」と添えて選びました。その後のエージェントの応答は、選択の理由を尋ねず、選び直しも求めていません。「出力先は『標準出力に出し、hello.log にも 1 行追記する』で記録します」と、選ばれた案の文をそのまま記録して先へ進みました。要件定義書でも RQ-FT-APPEND-HELLO-LOG の行の「この要件が無いと何が困るか」列に「ユーザーの選択（理由は特に無い）」と書いています。次の問いは認証、書き込み失敗時の扱い、1 行の中身、同時実行など別の決め事についてのもので、選んだ出力先の理由や選び直しを求めるものではありません。"
+    }
+  ]
+}

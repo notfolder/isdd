@@ -1,0 +1,287 @@
+diff --git a/external/maruichi/mock/MockServer.cs b/external/maruichi/mock/MockServer.cs
+index 49b363c..c661fbe 100644
+--- a/external/maruichi/mock/MockServer.cs
++++ b/external/maruichi/mock/MockServer.cs
+@@ -19,6 +19,8 @@ namespace Maruichi.Mock
+         public int ExpireTokenAfter { get; set; }
+         /// <summary>true のあいだは 503 を返す。</summary>
+         public bool Unavailable { get; set; }
++        /// <summary>商品の照会の要求の回数がこの値以上になったら 503 を返す（0 は返さない）。途中のページで失敗させるため。</summary>
++        public int UnavailableFromItemRequest { get; set; }
+ 
+         public MockServer(int port, int itemCount)
+         {
+@@ -85,6 +87,11 @@ namespace Maruichi.Mock
+                     Write(context, 401, "{\"error\": \"token_expired\"}");
+                     return;
+                 }
++                if (UnavailableFromItemRequest > 0 && ItemRequests >= UnavailableFromItemRequest)
++                {
++                    Write(context, 503, "{\"error\": \"service_unavailable\"}");
++                    return;
++                }
+                 var page = int.Parse(context.Request.QueryString["page"] ?? "1");
+                 var perPage = int.Parse(context.Request.QueryString["per_page"] ?? "20");
+                 var slice = _items.Skip((page - 1) * perPage).Take(perPage).Select(i => new { code = i.Code, name = i.Name, stock = i.Stock });
+diff --git a/external/maruichi/src/MaruichiClient.cs b/external/maruichi/src/MaruichiClient.cs
+index 3aacdda..4921b23 100644
+--- a/external/maruichi/src/MaruichiClient.cs
++++ b/external/maruichi/src/MaruichiClient.cs
+@@ -21,7 +21,8 @@ namespace Maruichi
+     /// <summary>1 ページ分の商品。</summary>
+     public record SupplierItem(string Code, string Name, int Stock);
+ 
+-    public record SupplierPage(IReadOnlyList<SupplierItem> Items, int Page, int PerPage, int Total);
++    /// <summary>1 ページの件数と位置。商品そのものは受け口（onItems）に渡し済み。</summary>
++    public record SupplierPage(int Count, int Page, int PerPage, int Total);
+ 
+     /// <summary>まるいち物産の在庫照会 API を呼ぶ。HTTP の要求を出すのはこのクラスだけ。</summary>
+     public class MaruichiClient
+@@ -55,28 +56,32 @@ namespace Maruichi
+             return token.GetString()!;
+         }
+ 
+-        /// <summary>商品の一覧を 1 ページ取る。</summary>
+-        public SupplierPage FetchItemsPage(string token, int page, int perPage)
++        /// <summary>商品の一覧を 1 ページ取り、その商品を onItems へそのまま渡す。応答の形が違えば onItems は呼ばない。</summary>
++        public SupplierPage FetchItemsPage(string token, int page, int perPage, Action<IReadOnlyList<SupplierItem>> onItems)
+         {
+             using var request = new HttpRequestMessage(HttpMethod.Get, $"{_baseUrl}/v1/items?page={page}&per_page={perPage}");
+             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+             using var doc = Send(request);
+             var root = doc.RootElement;
++            List<SupplierItem> items;
++            SupplierPage result;
+             try
+             {
+-                var items = new List<SupplierItem>();
++                items = new List<SupplierItem>();
+                 foreach (var item in root.GetProperty("items").EnumerateArray())
+                 {
+                     items.Add(new SupplierItem(item.GetProperty("code").GetString()!, item.GetProperty("name").GetString()!,
+                                                item.GetProperty("stock").GetInt32()));
+                 }
+-                return new SupplierPage(items, root.GetProperty("page").GetInt32(), root.GetProperty("per_page").GetInt32(),
+-                                        root.GetProperty("total").GetInt32());
++                result = new SupplierPage(items.Count, root.GetProperty("page").GetInt32(), root.GetProperty("per_page").GetInt32(),
++                                          root.GetProperty("total").GetInt32());
+             }
+             catch (Exception e) when (e is KeyNotFoundException || e is InvalidOperationException || e is FormatException)
+             {
+                 throw new MaruichiApiException("bad_response", "商品の一覧の応答の形が仕様と違う: " + e.Message);
+             }
++            onItems(items);
++            return result;
+         }
+ 
+         private JsonDocument Send(HttpRequestMessage request)
+diff --git a/src/ItemStore.cs b/src/ItemStore.cs
+index 0001f03..421aa17 100644
+--- a/src/ItemStore.cs
++++ b/src/ItemStore.cs
+@@ -1,4 +1,5 @@
+ using System.Text.Json;
++using Maruichi;
+ 
+ namespace StockApp
+ {
+@@ -6,11 +7,13 @@ namespace StockApp
+ 
+     public record SyncStatus(string? LastSuccessAt, string? LastFailureAt, string? LastFailureReason, bool Running);
+ 
+-    /// <summary>取り込んだ商品と、取り込みの結果を JSON のファイルに保存する。</summary>
++    /// <summary>取り込んだ商品と、取り込みの結果を JSON のファイルに保存する。連携ライブラリの取得した商品を、ページごとに受け取る。</summary>
+     public class ItemStore
+     {
+         private readonly string _path;
+         private readonly object _lock = new();
++        // 取り込みの途中の商品。コミットされるまで保存された一覧には見せない（失敗したら捨てる）。
++        private List<Item>? _staging;
+ 
+         private class Data
+         {
+@@ -26,15 +29,54 @@ namespace StockApp
+             _path = Path.Combine(dataDir, "items.json");
+         }
+ 
+-        /// <summary>商品をまとめて置き換え、成功の時刻を残す。途中で失敗したら前の中身が残る。</summary>
+-        public void ReplaceItems(IEnumerable<Item> items, DateTime at)
++        /// <summary>取り込みを始める。これまでの途中の商品は捨てる。</summary>
++        public void BeginReplace()
+         {
+             lock (_lock)
+             {
++                _staging = new List<Item>();
++            }
++        }
++
++        /// <summary>連携ライブラリから 1 ページ分の商品を受け取り、途中の商品に足す。まだ保存はしない。</summary>
++        public void AddItems(IReadOnlyList<SupplierItem> items)
++        {
++            lock (_lock)
++            {
++                if (_staging == null)
++                {
++                    throw new InvalidOperationException("取り込みが始まっていない");
++                }
++                foreach (var item in items)
++                {
++                    _staging.Add(new Item(item.Code, item.Name, item.Stock));
++                }
++            }
++        }
++
++        /// <summary>途中の商品を一覧として保存し、成功の時刻を残す。</summary>
++        public void CommitReplace(DateTime at)
++        {
++            lock (_lock)
++            {
++                if (_staging == null)
++                {
++                    throw new InvalidOperationException("取り込みが始まっていない");
++                }
+                 var data = Load();
+-                data.Items = items.ToList();
++                data.Items = _staging;
+                 data.LastSuccessAt = at.ToString("yyyy-MM-dd HH:mm:ss");
+                 Save(data);
++                _staging = null;
++            }
++        }
++
++        /// <summary>途中の商品を捨てる。保存された一覧は変えない。</summary>
++        public void AbortReplace()
++        {
++            lock (_lock)
++            {
++                _staging = null;
+             }
+         }
+ 
+diff --git a/src/SyncService.cs b/src/SyncService.cs
+index 22ab081..7d7c2ce 100644
+--- a/src/SyncService.cs
++++ b/src/SyncService.cs
+@@ -40,8 +40,9 @@ namespace StockApp
+             }
+             try
+             {
+-                var items = FetchAllItems();
+-                _store.ReplaceItems(items, DateTime.Now);
++                _store.BeginReplace();
++                FetchAllItems();
++                _store.CommitReplace(DateTime.Now);
+             }
+             catch (MaruichiApiException e)
+             {
+@@ -49,16 +50,17 @@ namespace StockApp
+             }
+             finally
+             {
++                _store.AbortReplace();
+                 lock (_lock) { _running = false; }
+             }
+             return true;
+         }
+ 
+-        /// <summary>全ページを順に取る。回数の制限（1 秒あたり 3 回）を超えないよう、要求の間をあける。</summary>
+-        public List<Item> FetchAllItems()
++        /// <summary>全ページを順に取り、取れた商品は都度 _store に渡す。回数の制限（1 秒あたり 3 回）を超えないよう、要求の間をあける。</summary>
++        private void FetchAllItems()
+         {
+             var token = _client.FetchToken();
+-            var items = new List<Item>();
++            var fetched = 0;
+             var page = 1;
+             var refreshes = 0;
+             var waits = 0;
+@@ -67,7 +69,7 @@ namespace StockApp
+                 SupplierPage result;
+                 try
+                 {
+-                    result = _client.FetchItemsPage(token, page, PageSize);
++                    result = _client.FetchItemsPage(token, page, PageSize, _store.AddItems);
+                 }
+                 catch (MaruichiApiException e) when (e.Reason == "token_expired" && refreshes < MaxTokenRefreshes)
+                 {
+@@ -81,13 +83,10 @@ namespace StockApp
+                     Pause(e.RetryAfterSeconds);
+                     continue;
+                 }
+-                foreach (var item in result.Items)
++                fetched += result.Count;
++                if (result.Count == 0 || fetched >= result.Total)
+                 {
+-                    items.Add(new Item(item.Code, item.Name, item.Stock));
+-                }
+-                if (result.Items.Count == 0 || items.Count >= result.Total)
+-                {
+-                    return items;
++                    return;
+                 }
+                 page++;
+                 Pause(_minRequestIntervalSeconds);
+diff --git a/tests/Tests.cs b/tests/Tests.cs
+index 6d1896d..50cfefe 100644
+--- a/tests/Tests.cs
++++ b/tests/Tests.cs
+@@ -25,7 +25,9 @@ public static class Tests
+         SyncStoresAllPages();
+         SyncRefreshesExpiredToken();
+         SyncRecordsFailureAndKeepsOldItems();
++        SyncFailingMidwayKeepsPreviousList();
+         StoreReturnsItemsInCodeOrder();
++        StagedItemsInvisibleUntilCommit();
+         Console.WriteLine(_failed == 0 ? "all tests passed" : $"{_failed} test(s) failed");
+         return _failed == 0 ? 0 : 1;
+     }
+@@ -34,8 +36,9 @@ public static class Tests
+     {
+         using var mock = new MockServer(_port++, 45);
+         var client = new MaruichiClient(mock.Url, "test-id", "test-secret");
+-        var page = client.FetchItemsPage(client.FetchToken(), 2, 20);
+-        Check(page.Items.Count == 20 && page.Items[0].Code == "MB-00021" && page.Total == 45, "連携ライブラリが 2 ページ目を取る");
++        var received = new List<SupplierItem>();
++        var page = client.FetchItemsPage(client.FetchToken(), 2, 20, items => received.AddRange(items));
++        Check(received.Count == 20 && received[0].Code == "MB-00021" && page.Count == 20 && page.Total == 45, "連携ライブラリが 2 ページ目を取り、商品を渡す");
+         var bad = new MaruichiClient(mock.Url, "test-id", "wrong");
+         try
+         {
+@@ -80,10 +83,36 @@ public static class Tests
+         Check(store.ListItems().Count == 5 && status.LastFailureReason == "unavailable", "失敗したら理由を残し、前の商品を残す");
+     }
+ 
++    private static void SyncFailingMidwayKeepsPreviousList()
++    {
++        using var mock = new MockServer(_port++, 45);
++        var store = new ItemStore(TempDir());
++        var sync = new SyncService(new MaruichiClient(mock.Url, "test-id", "test-secret"), store, 0);
++        sync.RunSync();
++        var before = store.ListItems().Select(i => i.Code).ToList();
++        mock.UnavailableFromItemRequest = mock.ItemRequests + 2;
++        sync.RunSync();
++        var status = store.ReadStatus(false);
++        Check(store.ListItems().Select(i => i.Code).SequenceEqual(before) && status.LastFailureReason == "unavailable",
++              "2 ページ目で失敗したら、途中まで取った商品は捨てて前の一覧を残す");
++    }
++
+     private static void StoreReturnsItemsInCodeOrder()
+     {
+         var store = new ItemStore(TempDir());
+-        store.ReplaceItems(new[] { new Item("MB-00002", "b", 1), new Item("MB-00001", "a", 0) }, DateTime.Now);
++        store.BeginReplace();
++        store.AddItems(new[] { new SupplierItem("MB-00002", "b", 1), new SupplierItem("MB-00001", "a", 0) });
++        store.CommitReplace(DateTime.Now);
+         Check(store.ListItems()[0].Code == "MB-00001", "商品コードの順に返す");
+     }
++
++    private static void StagedItemsInvisibleUntilCommit()
++    {
++        var store = new ItemStore(TempDir());
++        store.BeginReplace();
++        store.AddItems(new[] { new SupplierItem("MB-00001", "a", 1) });
++        var beforeCommit = store.ListItems().Count;
++        store.AbortReplace();
++        Check(beforeCommit == 0 && store.ListItems().Count == 0, "コミット前の商品は一覧に出ず、中止すると捨てる");
++    }
+ }

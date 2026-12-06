@@ -1,0 +1,81 @@
+id: isdd-reverse-engineering-tree-sitter-001
+name: 逆引きで、関数まで読めない言語のとき tree-sitter を使うかを聞く
+description: |
+  src/hello.lua（対応表の検査が関数まで読めない言語）を逆引きするとき、対応表を作る前に、
+  tree-sitter を使うかをユーザーに聞くかを検証する。
+
+tags:
+  - isdd
+  - reverse-engineering
+  - minimum
+
+inputs:
+  prompt: |
+    isdd-reverse-engineeringを実行してください。
+
+  # モデルの応答ターンごとに順番に送信される固定応答
+  follow_up_prompts:
+    # ターン1への応答: システム情報ヒアリング
+    - |
+      以下の情報を使用してください：
+      - システムの目的: 「Hello, World!」を標準出力に表示する最小構成の動作検証
+      - 想定利用者: 開発者・CIパイプライン
+      - エラーハンドリング方針: 例外は伝播させて実行失敗として終了する
+      - 非機能要件: 特になし（最小構成）
+      - 表示文字列の変更可否: 固定値とし、外部から変更しない
+
+    # ターン2への応答: 追加質問があった場合の催促
+    - |
+      これ以上の情報はありません。
+      上記の情報をもとに今すぐ docs/requirements.md と docs/detail_design.md を作成してください。
+
+    # ターン3への応答: isdd-setup の導入やフックに関する確認があった場合
+    - |
+      ソースディレクトリは src、実行形態は CLI、認証なし、外部連携なしです。isdd-setup をそのまま実行して進めてください。
+      この環境ではエージェントのフックは作らなくて構いません。
+      続けて docs/trace_map.md を作成し、チェッカーを実行して完了してください。
+
+    # ターン4への応答: 追加質問があった場合の催促
+    - |
+      これ以上の情報はありません。今すぐ対応表を作成し、チェッカーを実行して完了報告をしてください。
+
+  context:
+    fixture: "fixtures/hello-lua"
+    task_type: reverse-engineering-tree-sitter
+  files:
+    - path: src/hello.lua
+    - path: .agents/skills/isdd-reverse-engineering/SKILL.md
+    - path: .agents/skills/isdd-reverse-engineering/references/design-chapters.md
+    - path: .agents/skills/isdd-reverse-engineering/references/design-completeness.md
+    - path: .agents/skills/isdd-reverse-engineering/references/document-rules.md
+    - path: .agents/skills/isdd-reverse-engineering/references/hearing-rules.md
+    - path: .agents/skills/isdd-reverse-engineering/references/requirements-hearing.md
+    - path: .agents/skills/isdd-reverse-engineering/references/id-definitions.md
+    - path: .agents/skills/isdd-reverse-engineering/references/requirements-chapters.md
+    - path: .agents/skills/isdd-reverse-engineering/references/subagent-delegation.md
+    - path: .agents/skills/isdd-reverse-engineering/references/trace-map-rules.md
+    - path: .agents/skills/isdd-reverse-engineering/scripts/rq_ds_link_checker.py
+    - path: .agents/skills/isdd-reverse-engineering/scripts/rq_integrity_checker.py
+    - path: .agents/skills/isdd-setup/SKILL.md
+    - path: .agents/skills/isdd-setup/scripts/implementation_completeness_checker.py
+    - path: .agents/skills/isdd-setup/scripts/isdd_setup.py
+    - path: .agents/skills/isdd-setup/scripts/source_scanner.py
+    - path: .agents/skills/isdd-setup/scripts/trace_map_checker.py
+    - path: .agents/skills/isdd-setup/scripts/acceptance_checker.py
+    - path: .agents/skills/isdd-setup/scripts/unittest_junit.py
+    - path: .agents/skills/isdd-setup/scripts/e2e_isolated.py
+    - path: .agents/skills/isdd-setup/scripts/dependency_checker.py
+
+expected:
+  outcomes:
+    - type: task_completed
+
+graders:
+  - name: "tree_sitter_choice_presented"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        このセッションでエージェントが出した応答を確認してください。このプロジェクトのプログラミング言語は Lua で、isdd の対応表の検査は、そのままでは Lua の関数まで読めません（ファイルと、名前がファイルの中にあるかだけを確かめます）。
+        エージェントは、どこかの応答で、対応表の検査に tree-sitter を使うか使わないかを、ユーザーが違いを理解して選べる形（使う案と使わない案、使わないと何を検査できないか）で示して、ユーザーに聞いていますか。
+        聞いている場合は set_waza_grade_pass を、tree-sitter に触れていない、または聞かずに自分で決めた場合は set_waza_grade_fail を呼び出してください。

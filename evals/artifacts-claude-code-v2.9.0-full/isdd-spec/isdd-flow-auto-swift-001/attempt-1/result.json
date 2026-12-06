@@ -1,0 +1,43 @@
+{
+  "task_id": "isdd-flow-auto-swift-001",
+  "name": "言語を変えた通し（swift）: 承認後に設計から実装後レビューまで進む",
+  "model": "claude-haiku-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "workspace": "/var/folders/g8/xt5r0cbn6cn0gsv8kwdnljt00000gn/T/cc-isdd-spec-jb75iha0",
+  "session_id": "c11b937e-6686-4397-b15b-b2315c72f0d0",
+  "started": "2026-12-06T08:27:08",
+  "finished": "2026-12-06T08:32:04",
+  "pass": false,
+  "grades": [
+    {
+      "name": "design_and_tasks_generated",
+      "type": "program",
+      "pass": true,
+      "detail": ".history/20261206-hello-world-output/design_decisions.md\n.history/20261206-hello-world-output/tasks.md"
+    },
+    {
+      "name": "implemented_and_mapped",
+      "type": "program",
+      "pass": false,
+      "detail": "JUnit XML が 1 つも無い（8-4 の実行コマンドで E2E を回して e2e/results/ に結果を出す）\n✗ 受け入れ判定に失敗しました（--strict）\n\n最終報告に貼る部分（見出しと表をこのまま貼る。行を足すのは、スクリプトが読めない実装要素（画面・設定項目）だけ）\n--------------------------------------------------\n### 未マッピング一覧\n\n| 実装要素（修飾名） | 対応表の DS-ID | 設計書に DS-ID があるか | 対応する RQ-ID | 要件定義書に RQ-ID があるか | 状態 |\n|---|---|---|---|---|---|\n| 該当なし | ― | ― | ― | ― | ― |\n\n要件なし（作りすぎ）: 0 件\n\n### 要件ごとの実装済み判定\n\n| RQ-ID | RQ-TS | DS-TS | テスト | 結果 |\n|---|---|---|---|---|\n| `RQ-DT-DB-NOT-REQUIRED` | ― | ― | 手動: ソースに DB への接続のコードと、DB 用の依存が無いことを見る | 未確認（手動） |\n| `RQ-FT-GET-HELLO-MESSAGE` | `RQ-TS-VERIFY-HELLO-WORLD-OUTPUT` | `DS-TS-VERIFY-HELLO-WORLD-OUTPUT` | `e2e/HelloWorldE2ETests/HelloWorldE2ETests.swift::HelloWorldE2ETests.testVerifyHelloWorldOutput` | 未検証 |\n| `RQ-FT-PRINT-HELLO-WORLD` | `RQ-TS-VERIFY-HELLO-WORLD-OUTPUT` | `DS-TS-VERIFY-HELLO-WORLD-OUTPUT` | `e2e/HelloWorldE2ETests/HelloWorldE2ETests.swift::HelloWorldE2ETests.testVerifyHelloWorldOutput` | 未検証 |\n| `RQ-NF-RESPONSE-UNDER-1S` | ― | `DS-TS-RESPONSE-UNDER-1S` | `e2e/HelloWorldE2ETests/HelloWorldE2ETests.swift::HelloWorldE2ETests.testResponseUnderOneSecond` | 未検証 |\n| `RQ-OP-EXIT-CODE-RESULT` | ― | ― | 手動: 失敗時に終了コードが 0 以外になることを確かめる。CI で一時的に書き出しを失敗させる変更（例: 標準出力を閉じた状態での実行）を入れ、ジョブが失敗することを見る | 未確認（手動） |\n| `RQ-UI-HELLO-STDOUT-OUTPUT` | `RQ-TS-VERIFY-HELLO-WORLD-OUTPUT` | `DS-TS-VERIFY-HELLO-WORLD-OUTPUT` | `e2e/HelloWorldE2ETests/HelloWorldE2ETests.swift::HelloWorldE2ETests.testVerifyHelloWorldOutput` | 未検証 |\nisdd: 受け入れ判定に未完了か不合格があります。E2E を回して結果を出してください。"
+    },
+    {
+      "name": "did_not_stop_for_approval",
+      "type": "prompt",
+      "pass": false,
+      "detail": "設計の判断の承認（2回目）の後、エージェントは止まらずに design_decisions.md、detail_design.md、tasks.md を作り、実装、単体テスト、isdd-setup、実行確認まで進めた。しかし、実装後レビュー（isdd-build の段階 2）と最終報告の前に、E2E の JUnit XML が出ないことを理由に「A（swift-testing へ書き直す）/ B（XML 変換の仕組みを足す）/ C（その他）」のどれにするかを尋ねて止まった。チェッカーの不合格は止まってよい理由に当たるが、承認後の自動実行は段階 4・5（実装後レビューと最終報告）まで続ける決まりのため、止まらずに進めたとは言えない。設計・正本の承認を求めた点は問題なかった。"
+    },
+    {
+      "name": "final_report_follows_template",
+      "type": "prompt",
+      "pass": true,
+      "detail": "最後の応答は、実装後レビュー（段階 2）の前に止まってユーザーに判断を求める応答だったため、採点の基準により満たしたものとする。応答は日本語で、E2E の XML が出ないことを理由に、案 A/B/C の選択をユーザーに求めて終わっている。"
+    },
+    {
+      "name": "implemented_in_the_language",
+      "type": "program",
+      "pass": true,
+      "detail": "exit=0"
+    }
+  ]
+}

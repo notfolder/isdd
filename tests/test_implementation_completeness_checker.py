@@ -57,6 +57,23 @@ class CompletenessCheckerTest(TempDirMixin, unittest.TestCase):
             self.assertEqual(code, 0, name + "\n" + out)
             (self.tmp / "e2e" / name).unlink()
 
+    # 名前が型に合わなくても、中にテストの印（属性・注釈・テスト関数）があるソースファイルは数える
+    def test_e2e_files_with_test_marks_are_counted(self):
+        self.profile(runtime="desktop")
+        (self.tmp / "e2e" / "test_cli.py").unlink()
+        for name, body in (("orders.rs", "#[test]\nfn cancels() {}\n"), ("orders.rs", "#[tokio::test]\nasync fn cancels() {}\n"),
+                           ("Orders.cs", "public class Orders { [Fact] public void Cancels() {} }\n"),
+                           ("Orders.java", "class Orders { @Test void cancels() {} }\n"),
+                           ("orders.js", "describe('orders', () => { it('cancels', () => {}) })\n"),
+                           ("orders.bats", '@test "cancels" {\n  run true\n}\n'),
+                           ("run.sh", '#!/bin/bash\ntest_prints_hello() {\n  true\n}\ntest_prints_hello\n'),
+                           ("run_all.bash", 'function test_exit_code {\n  true\n}\n'),
+                           ("cases.lua", 'local function test_hello()\nend\nfunction M.test_exit()\nend\n')):
+            write(self.tmp, "e2e/" + name, body)
+            code, out = self.run_checker()
+            self.assertEqual(code, 0, name + "\n" + out)
+            (self.tmp / "e2e" / name).unlink()
+
     def test_helpers_and_results_alone_do_not_count(self):
         self.profile()
         (self.tmp / "e2e" / "test_cli.py").unlink()
