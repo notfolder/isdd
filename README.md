@@ -710,6 +710,7 @@ MIT License です。全文は [LICENSE](LICENSE) にあります。スキル、
 - 設計書 8-4 に、XML の出力に要る別の部品（jest-junit、go-junit-report、JunitXml.TestLogger など）の名前を書くようにした（C# の通しの場面で、設計書に無い部品として実装が止まった回が 5 回中 1 回あった。直したあとの 5 回では 0 回）。
 - 言語を変えた通しの場面（設計から実装後レビューまで。Haiku、各 5 回）で、全項目が合格した回は、Python 4、シェル 4、C 4、C# 4、TypeScript 4、Swift 5、Ruby 4、Lua（tree-sitter）3。回数が少ないので、言語のあいだに差があるとは言えない。
 - `evals/run-claude-code.py` に、場面が前提にする道具をエージェントと採点の PATH に渡す指定（`--path-prepend`）を足し、`program` の採点の出力の全文を残すようにした。
+- 検査を実行しても、プロジェクトの `scripts/isdd/` に `__pycache__` を作らないようにした（`.gitignore` に無いと、コミットに混ざっていた）。
 - 以前の版から更新したプロジェクトで `check.sh --strict` が止まる場合は、「v2.8.2 から更新する」に書いた。
 
 ### v2.8.2
