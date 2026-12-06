@@ -845,9 +845,13 @@ def check(root: Path, rules: List[dict], source_dirs: List[Path]) -> Result:
     return result
 
 
-def _git_show(spec: str) -> Optional[str]:
-    """git の版（HEAD:path）か、コミットに入れる版（:path）の中身。無ければ None"""
+def _git_show(rev: str, path: str) -> Optional[str]:
+    """git の版（rev が HEAD）か、コミットに入れる版（rev が空）の中身。無ければ None。
+
+    path はカレントディレクトリからのパス（プロジェクトのルートがリポジトリのサブフォルダでも読めるように「./」を付ける）。
+    """
     import subprocess
+    spec = f'{rev}:{path}' if Path(path).is_absolute() else f'{rev}:./{path}'
     try:
         proc = subprocess.run(['git', 'show', spec], capture_output=True)
     except OSError:
@@ -893,17 +897,17 @@ def guard(rules_path: str, design_path: Optional[str], active_change: str) -> in
     書く初回は通す。進行中の変更の登録（active_change）が作業中のフォルダか最後のコミットにあれば通す
     （実装後レビューは、正本へ反映して登録を消すのと同じコミットで規則を変えるため）。
     """
-    if Path(active_change).exists() or _git_show(f'HEAD:{active_change}') is not None:
+    if Path(active_change).exists() or _git_show('HEAD', active_change) is not None:
         return 0
     changed: List[str] = []
-    before = _rules_of(_git_show(f'HEAD:{rules_path}'))
+    before = _rules_of(_git_show('HEAD', rules_path))
     if before != []:
-        staged = _git_show(f':{rules_path}')
+        staged = _git_show('', rules_path)
         if _rules_of(staged) != before:
             changed.append(rules_path)
     if design_path:
-        before_rows = _design_rule_rows(_git_show(f'HEAD:{design_path}'))
-        if before_rows and _design_rule_rows(_git_show(f':{design_path}')) != before_rows:
+        before_rows = _design_rule_rows(_git_show('HEAD', design_path))
+        if before_rows and _design_rule_rows(_git_show('', design_path)) != before_rows:
             changed.append(f"{design_path} の第 7 章の依存の規則の表")
     if not changed:
         return 0

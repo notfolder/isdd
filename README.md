@@ -127,7 +127,7 @@ graph TD
 | isdd-spec | インタビューで要件と設計を作る。新規は正本を、変更は変更要件定義書・変更設計書を作り、外部連携は実接続で確かめて要件と突き合わせる | docs/requirements.md・docs/detail_design.md（新規）、.history/[日付]-[タスク名]/change_requirements.md・change_detail_design.md・tasks.md、docs/active_change（変更）、external/[システム名]/docs/research.md・alignment_report.md・.env.example |
 | isdd-build | 設計どおりに実装して対応表を作り、実装後レビューで変更を正本へ反映し、要件・設計・対応表・コードの整合を確かめる | 実装ソース（外部連携ライブラリ・モック・E2E を含む）、docs/trace_map.md、正本（更新後）、未マッピング一覧 |
 | isdd-reverse-engineering | 既存コードから要件・設計を逆引きし、インタビューで補完して正本と対応表を確定する（初回 isdd 化） | docs/requirements.md、docs/detail_design.md、docs/trace_map.md |
-| isdd-setup | 対応表チェックと依存チェック（チェッカー複製・check.sh・pre-commit・実装完了チェックのプロファイル・依存の規則の書き写し・エージェント自身のフック）をプロジェクトに導入する。指示ファイル（AGENTS.md・CLAUDE.md）には書かず、以前の版が追記した規則を消す | scripts/isdd/（check.sh、completeness.json、dependencies.json を含む）、.git/hooks/pre-commit |
+| isdd-setup | 対応表チェックと依存チェック（チェッカー複製・check.sh・pre-commit・実装完了チェックのプロファイル・依存の規則の書き写し・エージェント自身のフック）をプロジェクトに導入する。指示ファイル（AGENTS.md・CLAUDE.md）には書かず、以前の版が追記した規則を消す | scripts/isdd/（check.sh、completeness.json、dependencies.json を含む）、git のフック（通常は .git/hooks/pre-commit） |
 | isdd-extension | 手順を持つ追加スキル（`isdd-ext-*`。環境情報・連携先の知識・作業の決まり）を作る・更新する。連携先の知識は、プロジェクトの調査レポート（`external/[システム名]/docs/research.md`）から起こすか聞き取りで作り、環境情報と作業の決まりは聞き取りで作る。宣言と見出し、設定名の形、接続情報の値や組織に固有の値の混入を `isdd_ext_check.py` で確かめる | [置き場所]/isdd-ext-[名前]/SKILL.md |
 | isdd-settings | 組織の設定スキル（`isdd-ext-[組織名]-settings`。全社の下に部を作れる）を聞き取りで作り、プロジェクトの設定ファイルで値を変える。値は決められた設定名にだけ入れ、上の段で固定した値は変えない | [置き場所]/isdd-ext-[組織名]-settings/SKILL.md、docs/isdd_settings.md |
 
@@ -630,10 +630,10 @@ python3 evals/run-claude-code.py isdd-setup   # スキルの全場面
 
 - 場面ごとに fixture と `skills/` を一時の作業場所（`.claude/skills/`）に置き、依頼と追い打ち依頼（`follow_up_prompts`）を `--resume` で同じセッションに送る。採点は `file`・`program` の基準をそのまま実行し、`prompt` の基準は同じセッションを分岐して開いて会話とツール履歴を見た判定を JSON で受け取る（waza の `continue_session: true` と同じ扱い）。
 - 場面が前提にする道具（tree-sitter を入れた python3 など）は、`--path-prepend <フォルダ>` で渡す。`uv run` で起動すると、uv が自分の仮想環境を PATH の先頭に置くので、呼び出し側で `PATH=…` と足しても、エージェントと採点には届かない。
-- 作業場所は消さずに残し、場所を `result.json` の `workspace` に書く。`program` の採点の出力は、全文を `grader-<基準の名前>.txt` に残す（`result.json` には末尾だけ）。
+- 作業場所は、合格した回のものを消し、落ちた回のものを調べるために残す（場所は `result.json` の `workspace`、残したかは `workspace_kept`）。合格した回も残すときは `--keep-workspaces` を付ける。一時フォルダのあるディスクの空きが 3 GB（`--min-free-gb` で変える）より少ないと、場面を始めずに終了コード 2 で止まる。`program` の採点の出力は、全文を `grader-<基準の名前>.txt` に残す（`result.json` には末尾だけ）。
 - モデルは `--model`（既定 `claude-haiku-5-5`）。失敗したら同じモデルで 1 回だけ再試行する（`--attempts`）。
 - 権限は `--permission-mode acceptEdits` と許可ツールの列挙（`--allowed-tools`）で渡す。対話の確認は無く、許可されていないツール呼び出しは失敗として扱われる。
-- 結果は `evals/artifacts-claude-code/<スキル>/<場面 ID>/attempt-N/` の `result.json`（判定）と `transcript.json`（応答。git 管理外）に残る。作業場所は消さない。
+- 結果は `evals/artifacts-claude-code/<スキル>/<場面 ID>/attempt-N/` の `result.json`（判定）と `transcript.json`（応答。git 管理外）に残る。
 - 実行基盤が Copilot CLI ではなく Claude Code なので、`run-all.sh claude` の結果とは別物として扱う（ツールの種類や手順の運び方が違う）。v2.2.0 の公開前の最後の 3 場面はこの方式で確かめた（2026-11-04）。
 
 ### タスクと採点の作り
