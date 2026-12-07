@@ -61,5 +61,6 @@ python3 measure/score.py --app /path/to/work/isdd-r1 --stage 2 --out measure/res
 - git は追跡しない（`.gitignore`）。`measure/featurebench/results` の記録は 2026-12-06 まで追跡していたので、それより前のコミットから取り出せる。
 - SSD を外すとリンクが切れ、記録を読むスクリプト（`rescore.py`、`report.py`、`ripple/prepare.py`、`docval/build4.py`）は記録を見つけられない。
 - 同じ回の名前で回し直すと、実行器はリンクになった記録を消せずに止まる。回し直す前に、その回のリンクを消す。
+- `measure/featurebench/results` の記録を追跡していたコミット（2026-12-06 より前）へ切り替えると、git がその 8 個のリンクを消し、記録のファイル（4.7GB）を内蔵ディスクへ書き出す。SSD 側は変わらない。戻ったあとに、8 個のリンクを作り直す。
 - 新しく回した回の記録は、内蔵ディスクにフォルダとして作られる。たまったら同じ並びで SSD へ移し、リンクを置く。
 - 日付の付いたフォルダ（`agent-2026-11-04`、`killed-2026-11-05`、`invalid-2026-11-22`、`trial-2026-11-04`）の中の記録は、一部を git が追跡しているので移していない。
