@@ -177,3 +177,4 @@
 - [x] (2026-12-07) v2.9.1 の公開。isdd-setup がフックを置く場所を git に聞く（worktree、サブモジュール、サブフォルダのプロジェクト。`core.hooksPath` があるときは書き込まず、足す 1 行を報告する）。PR #21・#24。全場面の評価（Haiku、各 1 回）は 64 場面中 59（v2.9.0 は 57）。結果は `evals/artifacts-claude-code-v2.9.1-full`
 - [x] (2026-12-06) 評価の実行器が、合格した回の作業場所を消し、空きが少ないと止まる。変える前の版は `git archive` で取り出す決まりを CLAUDE.md に書いた（PR #22。`git worktree add` で 4.8GB を取り出し、内蔵ディスクが満杯になったため）
 - [x] (2026-12-06) 計測の段ごとの記録 289 個（約 17GB）を外付け SSD へ移し、`measure/featurebench/results` の記録を追跡から外した（PR #23。取り出しの大きさは 5.1GB から 81MB）
+- [-] (2026-12-06) `git merge` が作るマージコミットは pre-commit を通らない（commit-msg は通る。`git cherry-pick` と `git rebase` は確かめていない）— 手元でマージする運用を isdd は想定していないので直さない（ユーザーの決定）。想定が変わったら `pre-merge-commit` フックを足す
