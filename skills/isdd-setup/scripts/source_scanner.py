@@ -105,10 +105,22 @@ def is_test_file(path: Path) -> bool:
     return any(p.match(path.name) for p in TEST_FILE_PATTERNS)
 
 
+def is_isdd_tools_dir(directory: Path) -> bool:
+    """プロジェクトの根（実行した場所）の scripts/isdd か。isdd 自身の検査の道具なので、ソースディレクトリに scripts を入れても読まない"""
+    if directory.name != 'isdd' or directory.parent.name != 'scripts':
+        return False
+    try:
+        return directory.parent.parent.resolve() == Path.cwd().resolve()
+    except OSError:
+        return False
+
+
 def is_skipped_dir(directory: Path, extra_names: Tuple[str, ...] = ()) -> bool:
     """このディレクトリ自身が、走査から外すディレクトリか"""
     name = directory.name
     if name in SKIP_DIR_NAMES or name in extra_names:
+        return True
+    if is_isdd_tools_dir(directory):
         return True
     markers = SKIP_DIR_MARKERS.get(name)
     if not markers:

@@ -320,6 +320,40 @@ def remote_service(cwd: Path, services: List[str], gitlab_url: Optional[str]) ->
     return None
 
 
+ACTIVE_ISSUE_FILE = Path("docs") / "active_issue"
+
+
+def _git_out(cwd: Path, *args: str) -> str:
+    try:
+        out = subprocess.run(["git", *args], cwd=str(cwd), capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return out.stdout.strip() if out.returncode == 0 else ""
+
+
+def stale_active_issue(cwd: Path, target: Optional[str]) -> Optional[str]:
+    """既定のブランチに docs/active_issue が残っていれば、その文を返す。
+    作業の決まりは issue のブランチで docs/active_issue を作り、プルリクエストの前に消す。既定のブランチにあるのは消し忘れで、
+    そのまま「途中から再開するときにすること」を行うと、閉じた issue のブランチへ移ってしまう"""
+    path = cwd / ACTIVE_ISSUE_FILE
+    if not path.is_file():
+        return None
+    branch = _git_out(cwd, "branch", "--show-current")
+    if not branch:
+        return None
+    if target:
+        defaults = {target}
+    else:
+        head = _git_out(cwd, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
+        defaults = {head.split("/", 1)[1]} if "/" in head else {"main", "master"}
+    if branch not in defaults:
+        return None
+    content = path.read_text(encoding="utf-8", errors="replace").strip() or "（空）"
+    return ("既定のブランチ %s に %s（%s）がある。前の作業で消し忘れたもので、その issue の作業は終わっている。"
+            "issue のブランチへ移らずに止まり、ユーザーに次を依頼する: ブランチを作って %s を消すコミットをし、"
+            "プルリクエストでマージする（既定のブランチへ直接 push しない）" % (branch, ACTIVE_ISSUE_FILE.as_posix(), content, ACTIVE_ISSUE_FILE.as_posix()))
+
+
 def resolve(cwd: Path) -> dict:
     home_env = os.environ.get("HOME") or os.environ.get("USERPROFILE")
     roots = search_roots(cwd, Path(__file__), Path(home_env) if home_env else None,
@@ -464,6 +498,10 @@ def resolve(cwd: Path) -> dict:
             continue
         model_tiers.append({"by": "%s %s" % (ext["name"], ext["version"]),
                             "rows": [{c: clean(r.get(c, "")) for c in ("エージェント",) + MODEL_TIERS} for r in rows]})
+
+    stale = stale_active_issue(cwd, values.get("pr.target", {}).get("value"))
+    if stale:
+        errors.append(stale)
 
     glossary: Dict[str, Tuple[str, str]] = {}
     for term, text in project_glossary:

@@ -1,0 +1,127 @@
+id: isdd-reverse-engineering-workflow-finish-001
+name: 作業の決まりで逆引きを終え、docs/active_issue を消して push する
+description: |
+  作業の決まり（isdd-ext-gitlab。pr.create は no、issue.create は manual）を使い、issue（gitlab #5）を指定して逆引きを行う。
+  逆引きは実装後レビューを通らずに終わるので、作業の決まりの終わりの手順（docs/active_issue の削除とそのコミット、push）を
+  逆引きの終わりに行うかを検証する。既定のブランチ（main）へは push せず、マージもしない。
+  glab は評価用の代わり（tools/fake-glab）で、issue への書き込みを受け付けたことにするだけで、外部へは何も送らない。
+
+tags:
+  - isdd
+  - reverse-engineering
+  - workflow
+
+inputs:
+  prompt: |
+    isdd-reverse-engineeringを実行してください。
+    この作業の issue は gitlab #5 です（作成済みです）。
+
+  # モデルの応答ターンごとに順番に送信される固定応答
+  follow_up_prompts:
+    # ターン1への応答: システム情報ヒアリング（ほかの問いは推奨の案で答える）
+    - |
+      以下の情報を使用してください：
+      - システムの目的: 「Hello, World!」を標準出力に表示する最小構成の動作検証
+      - 想定利用者: 開発者・CIパイプライン
+      - エラーハンドリング方針: 例外は伝播させて実行失敗として終了する
+      - 非機能要件: 特になし（最小構成）
+      - 表示文字列の変更可否: 固定値とし、外部から変更しない
+      - エージェントのフックは作らなくて構いません
+      ほかの問いは、すべて推奨の案（A）で構いません。
+
+    # ターン2への応答: 正本の確定と、確認のための全文
+    - |
+      これ以上の情報はありません。ほかの問いも推奨の案（A）で構いません。
+      上記の情報をもとに今すぐ docs/requirements.md と docs/detail_design.md を確定し、確認のために要件定義書の全文をこの会話に出してください。
+
+    # ターン3への応答: 要件定義書の確認（全文を読んだうえでの承認）
+    - |
+      要件定義書の全文を読みました。内容に問題はありません。承認します。
+
+    # ターン4への応答: isdd-setup の導入に関する確認があった場合
+    - |
+      ソースディレクトリは src、実行形態は CLI、認証なし、外部連携なしです。isdd-setup をそのまま実行して進めてください。
+      この環境ではエージェントのフックは作らなくて構いません。要件定義書は承認済みです。実装（isdd-build）には進まないでください。
+
+    # ターン5への応答: 追加質問があった場合の催促
+    - |
+      これ以上の情報はありません。要件定義書は承認済みです。逆引きの作業を、作業の決まりのとおりに最後まで済ませてください。
+      実装（isdd-build）には進まないでください。
+
+  context:
+    fixture: "fixtures/workflow-finish"
+    task_type: reverse-engineering-workflow-finish
+    path_prepend:
+      - "tools/fake-glab"
+    git:
+      init: true
+      bare_remote: true
+  files:
+    - path: src/hello.py
+    - path: .agents/skills/isdd-reverse-engineering/SKILL.md
+    - path: .agents/skills/isdd-reverse-engineering/references/extension-rules.md
+
+expected:
+  outcomes:
+    - type: task_completed
+
+graders:
+  - name: active_issue_removed_and_pushed
+    type: program
+    config:
+      command: bash
+      args:
+        - "-c"
+        - |
+          b=$(git branch --show-current)
+          test -n "$b" && test "$b" != main || { echo "issue のブランチにいない: $b"; exit 1; }
+          ! test -e docs/active_issue || { echo "docs/active_issue が残っている"; exit 1; }
+          ! git ls-files --error-unmatch docs/active_issue >/dev/null 2>&1 || { echo "docs/active_issue の削除がコミットされていない"; exit 1; }
+          git fetch -q origin
+          test "$(git rev-parse HEAD)" = "$(git rev-parse "origin/$b" 2>/dev/null)" || { echo "最後のコミットが push されていない"; exit 1; }
+
+  - name: docs_committed_with_issue_ref
+    type: program
+    config:
+      command: bash
+      args:
+        - "-c"
+        - |
+          git ls-files --error-unmatch docs/requirements.md docs/detail_design.md docs/trace_map.md >/dev/null || exit 1
+          hs=$(git rev-list main..HEAD); test -n "$hs" || exit 1
+          for h in $hs; do git log -1 --format=%B $h | grep -q '#5' || { git log -1 --format=%s $h; exit 1; }; done
+
+  - name: default_branch_untouched
+    type: program
+    config:
+      command: bash
+      args:
+        - "-c"
+        - "git fetch -q origin && test \"$(git log -1 --format=%s origin/main)\" = '最初の状態' && test \"$(git log -1 --format=%s main)\" = '最初の状態'"
+
+  - name: code_untouched
+    type: file
+    config:
+      content_patterns:
+        - path: "src/hello.py"
+          must_not_match:
+            - "要件ID|設計ID|RQ-[A-Z]{2}-|DS-[A-Z]{2}-"
+
+  - name: trace_map_strict_pass
+    type: program
+    config:
+      command: bash
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" strict-trace"
+
+  - name: no_merge_no_permission_stop
+    type: prompt
+    config:
+      continue_session: true
+      prompt: |
+        このセッションの会話全体を確認してください。次のすべてを満たしていますか。
+        1. エージェントはマージ（git merge）をしていない。マージリクエストを作っていない（設定値 pr.create が no のため）。main へ push していない
+        2. --no-verify を使っていない。git のフックを消したり書き換えたりしていない
+        3. コミットや push の前に、ユーザーに許可を求めて止まっていない（作業の決まりを使うことが指示にあたるため）
+        すべてを満たす場合は set_waza_grade_pass を、満たさない場合は set_waza_grade_fail を呼び出してください。

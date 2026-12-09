@@ -16,10 +16,11 @@ os.environ["GIT_CONFIG_GLOBAL"] = os.devnull
 os.environ["GIT_CONFIG_SYSTEM"] = os.devnull
 
 
-def run_script(name: str, args: List[str], cwd: Optional[Path] = None, scripts_dir: Path = SCRIPTS) -> Tuple[int, str]:
+def run_script(name: str, args: List[str], cwd: Optional[Path] = None, scripts_dir: Path = SCRIPTS,
+               extra_env: Optional[dict] = None) -> Tuple[int, str]:
     """scripts_dir/<name>（既定は shared/scripts）を実行し、(終了コード, 標準出力と標準エラー) を返す"""
     # 実行したマシンのホームに入っている追加スキル（isdd-ext-*）を拾わないようにする
-    env = dict(os.environ, ISDD_EXT_NO_USER="1")
+    env = dict(os.environ, ISDD_EXT_NO_USER="1", **(extra_env or {}))
     proc = subprocess.run(
         [sys.executable, str(scripts_dir / name), *args],
         cwd=str(cwd) if cwd else None,

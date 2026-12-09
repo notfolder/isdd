@@ -83,14 +83,15 @@ def log(msg: str) -> None:
 
 
 PATH_PREPEND: list[str] = []   # --path-prepend。エージェントと採点の PATH の先頭に足す
+TASK_PATH: list[str] = []      # 場面の context.path_prepend（評価のフォルダからのパス）。その場面の間だけ PATH の先頭に足す
 
 
 def child_env() -> dict:
     """エージェントと採点のプログラムに渡す環境変数。`uv run` は自分の仮想環境を PATH の先頭に置くので、
     呼び出し側が PATH に足したフォルダは、子プロセスでは後ろに回る。場面が前提にする道具は --path-prepend で渡す。"""
     env = dict(os.environ)
-    if PATH_PREPEND:
-        env["PATH"] = os.pathsep.join(PATH_PREPEND + [env.get("PATH", "")])
+    if TASK_PATH or PATH_PREPEND:
+        env["PATH"] = os.pathsep.join(TASK_PATH + PATH_PREPEND + [env.get("PATH", "")])
     return env
 
 
@@ -244,6 +245,8 @@ def run_task(eval_dir: Path, skill_name: str, task: dict, model: str, attempt_di
              default_timeout: int, keep_workspace: bool = False) -> dict:
     inputs = task.get("inputs", {})
     timeout = int(task.get("timeout_seconds", default_timeout))
+    # 場面が前提にする代わりの道具（例: 成功を返すだけの glab）。場面を順に回すので、場面ごとに置き換える
+    TASK_PATH[:] = [str((eval_dir / d).resolve()) for d in ((inputs.get("context", {}) or {}).get("path_prepend") or [])]
     workspace = prepare_workspace(eval_dir, task, skill_name)
     attempt_dir.mkdir(parents=True, exist_ok=True)
     log(f"作業場所: {workspace}")

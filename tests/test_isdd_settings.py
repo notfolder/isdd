@@ -247,6 +247,36 @@ class IsddSettingsTest(TempDirMixin, unittest.TestCase):
         self.assertEqual(result["values"]["workflow"]["value"], "github")
         self.assertEqual(result["values"]["workflow"]["origin"], "git remote の接続先")
 
+    # ---- 既定のブランチに残った docs/active_issue（作業の決まりの消し忘れ）
+
+    def git(self, *args):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
+                       cwd=str(self.project()), check=True, capture_output=True)
+
+    def test_active_issue_left_on_default_branch_is_an_error(self):
+        self.git("init", "-q", "-b", "master")
+        write(self.project(), "docs/active_issue", "github #5\n")
+        code, out = self.run_settings()
+        self.assertEqual(code, 1, out)
+        self.assertIn("エラー: 既定のブランチ master に docs/active_issue（github #5）がある", out)
+        self.assertIn("issue のブランチへ移らずに止まり", out)
+
+    def test_active_issue_on_issue_branch_is_not_an_error(self):
+        self.git("init", "-q", "-b", "main")
+        self.git("commit", "-q", "--allow-empty", "-m", "init")
+        self.git("switch", "-q", "-c", "issue-5-x")
+        write(self.project(), "docs/active_issue", "github #5\n")
+        code, out = self.run_settings()
+        self.assertEqual(code, 0, out)
+
+    def test_active_issue_uses_pr_target_as_default_branch(self):
+        self.add("isdd-ext-acme-settings", settings_ext("isdd-ext-acme-settings", "| `pr.target` | `develop` | いいえ | 開発用 |"))
+        self.add("isdd-ext-gitlab", WORKFLOW_GITLAB)
+        self.git("init", "-q", "-b", "develop")
+        write(self.project(), "docs/active_issue", "gitlab #7\n")
+        code, out = self.run_settings()
+        self.assertIn("既定のブランチ develop に docs/active_issue（gitlab #7）がある", out)
+
     # ---- 用語集
 
     def test_glossary_project_first_then_lower_level(self):
