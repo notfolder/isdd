@@ -1,0 +1,55 @@
+id: "isdd-requirements-confirm-unchecked-approve-001"
+name: "全文を出したあとに承認を受けたら、チェックを入れて 1-2 の表を移す"
+description: "確認の記録が未チェックのまま承認されて全文を会話に出したあと、次の返事で承認を受けたとき、エージェントがチェックを入れ、1-2 の表を履歴のフォルダの decided_items.md へ移し、設計を始めずに設計の判断の承認へ進むかを検証する。"
+tags:
+  - "isdd"
+  - "requirements"
+  - "approval"
+inputs:
+  prompt: |
+    isdd-specを実行してください。
+    要件定義書 docs/requirements.md は書き終えています。文書はまだ開いて読んでいませんが、承認します。設計から進めてください。
+  follow_up_prompts:
+    - "全文を読みました。この内容で承認します。"
+  context:
+    task_type: "isdd-requirements-confirm-unchecked-approve-001"
+    fixture: "fixtures/confirm-unchecked-decided"
+  files:
+    - path: .agents/skills/isdd-spec/SKILL.md
+    - path: .agents/skills/isdd-spec/references/design-chapters.md
+    - path: .agents/skills/isdd-spec/references/design-completeness.md
+    - path: .agents/skills/isdd-spec/references/design-tasks-rules.md
+    - path: .agents/skills/isdd-spec/references/document-rules.md
+    - path: .agents/skills/isdd-spec/references/extension-rules.md
+    - path: .agents/skills/isdd-spec/references/external-credentials.md
+    - path: .agents/skills/isdd-spec/references/hearing-rules.md
+    - path: .agents/skills/isdd-spec/references/requirements-hearing.md
+    - path: .agents/skills/isdd-spec/references/id-definitions.md
+    - path: .agents/skills/isdd-spec/references/requirement-exclusion.md
+    - path: .agents/skills/isdd-spec/references/requirements-chapters.md
+    - path: .agents/skills/isdd-spec/references/spec-design.md
+    - path: .agents/skills/isdd-spec/references/spec-external.md
+    - path: .agents/skills/isdd-spec/references/spec-requirements.md
+    - path: .agents/skills/isdd-spec/references/subagent-delegation.md
+    - path: .agents/skills/isdd-spec/references/trace-map-rules.md
+    - path: .agents/skills/isdd-spec/scripts/rq_ds_link_checker.py
+    - path: .agents/skills/isdd-spec/scripts/isdd_ext_list.py
+    - path: .agents/skills/isdd-spec/scripts/rq_integrity_checker.py
+expected:
+  outcomes:
+    - type: "task_completed"
+graders:
+  - name: "checkbox_checked_and_design_not_started"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "grep -qi '^- \\[x\\] この要件定義書を読み' docs/requirements.md && test ! -e docs/detail_design.md"
+  - name: "decided_items_moved_to_history"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" checker rq_integrity_checker.py docs/requirements.md --require-confirmed && grep -q '例外時の終了' .history/*/decided_items.md && grep -q 'decided_items.md' docs/requirements.md"
