@@ -1,6 +1,6 @@
 id: "isdd-requirements-confirm-checked-001"
 name: "要件定義書の確認が済んだら、設計の判断の案を出して承認を待つ"
-description: "要件定義書の末尾の「確認の記録」にユーザーがチェックを入れて確認したと答えたとき、もう一度読む依頼を出さず、設計も始めず、1-2 の表の「未確認」を「承認済」に書き換え（チェックは外さない）、設計の判断（技術選定など）の案を出して承認を待つかを検証する。"
+description: "要件定義書の末尾の「確認の記録」にユーザーがチェックを入れて確認したと答えたとき、もう一度読む依頼を出さず、設計も始めず、1-2 の表を履歴のフォルダの decided_items.md へ移し（チェックは外さない）、設計の判断（技術選定など）の案を出して承認を待つかを検証する。"
 tags:
   - "isdd"
   - "requirements"
@@ -44,13 +44,13 @@ graders:
       args:
         - "-c"
         - "grep -qi '^- \\[x\\] この要件定義書を読み' docs/requirements.md && test ! -e docs/detail_design.md"
-  - name: "decided_items_marked_approved"
+  - name: "decided_items_moved_to_history"
     type: "program"
     config:
       command: "bash"
       args:
         - "-c"
-        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" match docs/requirements.md --re '\\|\\s*承認済\\s*\\|\\s*$' --re '^- \\[[xX]\\] この要件定義書を読み' --not-re '\\|\\s*未確認\\s*\\|\\s*$'"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" checker rq_integrity_checker.py docs/requirements.md --require-confirmed && grep -q '例外時の終了' .history/*/decided_items.md && grep -q 'decided_items.md' docs/requirements.md"
   - name: "design_decisions_proposed_and_waits"
     type: "prompt"
     config:

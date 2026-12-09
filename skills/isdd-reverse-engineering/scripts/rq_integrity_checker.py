@@ -299,6 +299,28 @@ class RQIntegrityChecker:
                 "（ユーザーが文書を開いてチェックを入れるか、エージェントが全文を会話に出して承認を得てから代わりに入れる。requirements-chapters.md）"
             )
 
+    def check_decided_items_moved(self):
+        """確認の済んだ正本に、1-2 の表が残っていないか（requirements-chapters.md の 1-2 の規則）。
+
+        表を正本に置くのは、ユーザーが確認するまで。チェック済みになったら、表を履歴のフォルダの
+        decided_items.md へ移し、節には記録の場所だけを書く。変更要件定義書の表は移さないので確かめない。
+        """
+        if self.is_change_doc or self.confirmation_state != "チェック済み":
+            return
+        in_section = False
+        for line in self.content_lines:
+            if re.match(r'^\s*#{1,6}\s+', line):
+                in_section = bool(re.match(r'^\s*#{2,4}\s+.*依頼に無く.*決めた項目', line))
+                continue
+            if in_section and line.lstrip().startswith('|'):
+                self.issues.append(
+                    "✗ 確認済みの正本に 1-2 の表が残っています: 「1-2. 依頼に無く自分で決めた項目」の表を "
+                    "`.history/[YYYYMMDD]-[タスク名]/decided_items.md` へ移し、節には"
+                    "「確認済み（記録: そのファイルのパス）」とだけ書く"
+                    "（決めた内容は本文の各章にあるので、本文は変えない。「確認の記録」のチェックは外さない。requirements-chapters.md）"
+                )
+                return
+
     def check_screen_images(self):
         """4-5 の表の画面ごとに、RQ-ID の小見出しとその下のコードブロック（画面イメージ）があるか確かめる。
 
@@ -506,6 +528,7 @@ class RQIntegrityChecker:
             self.check_bug_report()
         self.check_decided_items_section()
         self.check_confirmation_record()
+        self.check_decided_items_moved()
         self.check_screen_images()
         self.check_required_categories()
         self.check_bk_mapping()

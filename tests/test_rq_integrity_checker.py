@@ -9,6 +9,8 @@ GOOD = """
 
 無し
 
+## 2. 業務
+
 | RQ-BZ-ID | 業務名 |
 |---|---|
 | `RQ-BZ-HELLO-CHECK` | 動作確認 |
@@ -43,6 +45,38 @@ class RqIntegrityCheckerTest(TempDirMixin, unittest.TestCase):
         code, out = run_script("rq_integrity_checker.py", [str(path)])
         self.assertEqual(code, 1, out)
         self.assertIn("決めた項目", out)
+
+    def test_decided_items_table_in_confirmed_document_fails(self):
+        table = "| 項目 | 決めた内容 | 根拠 |\n|---|---|---|\n| 入力 | 受け付けない | 最小案 |\n"
+        checked = "\n## 確認の記録\n\n- [x] この要件定義書を読み、内容を確認した（確認日: 2026-12-09、確認の方法: ユーザーが文書を開いてチェックを入れた）\n"
+        unchecked = checked.replace("[x]", "[ ]")
+        with_table = GOOD.replace("\n無し\n", "\n" + table, 1)
+        moved = GOOD.replace("\n無し\n", "\n確認済み（記録: `.history/20261209-hello/decided_items.md`）\n", 1)
+        for text, expected in (
+            (with_table + checked, 1),    # 確認が済んだのに表が残っている
+            (with_table + unchecked, 0),  # 確認の前は表を置く
+            (with_table, 0),              # 確認の記録の節が無い（以前の版の文書）
+            (moved + checked, 0),         # 表を移して、記録の場所だけを書いた
+            (GOOD + checked, 0),          # 決め事が無い
+        ):
+            path = write(self.tmp, "req.md", text)
+            code, out = run_script("rq_integrity_checker.py", [str(path)])
+            self.assertEqual(code, expected, out)
+            if expected:
+                self.assertIn("decided_items.md", out)
+
+    def test_decided_items_table_in_confirmed_change_document_passes(self):
+        text = (
+            "### 1-2. 依頼に無く自分で決めた項目\n\n"
+            "| 項目 | 決めた内容 | 根拠 |\n|---|---|---|\n| 時刻の形式 | 秒まで出す | 最小案 |\n\n"
+            "## 3. 業務課題\n\n"
+            "| 区分 | RQ-BK-ID | 業務課題 |\n|---|---|---|\n| [追加] | `RQ-BK-SHOW-TIME` | 時刻を出す |\n\n"
+            "| 区分 | RQ-ID | 機能名 | 対応業務課題ID |\n|---|---|---|---|\n| [追加] | `RQ-NF-TIME-FORMAT` | 時刻の形式 | `RQ-BK-SHOW-TIME` |\n\n"
+            "## 確認の記録\n\n- [x] この要件定義書を読み、内容を確認した（確認日: 2026-12-09、確認の方法: ユーザーが文書を開いてチェックを入れた）\n"
+        )
+        path = write(self.tmp, "change_requirements.md", text)
+        code, out = run_script("rq_integrity_checker.py", [str(path)])
+        self.assertEqual(code, 0, out)
 
     def test_confirmation_record_state_is_reported(self):
         for text, state in (
