@@ -62,7 +62,7 @@ isdd は特定のエージェントに依存しない。`AGENTS.md`・`CLAUDE.md
      - 外部連携の有無（`--external` / `--no-external`）: 外部システム連携の章に連携先があるか
      - 対応表の粒度（`--granularity function|class`）: 第 7 章の「対応表の粒度」。書いていなければ `function`
      - 依存の規則: 第 7 章の「依存の規則」の表（無ければ「無い」）
-   - `isdd-reverse-engineering` から: 確定した詳細設計書から、上と同じ値を渡す。
+   - `isdd-reverse-engineering` から: 最初（コード解析の前）は値を渡さない。対応表を作る前は、確定した詳細設計書から上と同じ値を渡す。
    - 版の違いで再実行するとき: 値を渡さない（入れた値は `targets.json` と `completeness.json` に残っている）。
 2. 次を bash で実行する（1 つ目は値なし、2 つ目は CLI・認証なし・外部連携なし・粒度 function の場合の例）。
 

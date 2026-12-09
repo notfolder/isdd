@@ -105,7 +105,7 @@ isdd のスキルが、環境情報（プロキシ、TLS 検査、社内のパ�
 |---|---|
 | isdd-spec の開始の判定（フローを決めたあと）、不具合の切り分けの始め、isdd-reverse-engineering の開始 | 「作業を始めるときにすること」（issue を決めて `docs/active_issue` に書き、issue のブランチを作る） |
 | isdd-spec の途中からの再開、isdd-build の開始の確認 | 「途中から再開するときにすること」（`docs/active_issue` のブランチに移る） |
-| isdd-spec の確認 1 回目・2 回目を受けたあと、段階 5 の終わり、isdd-reverse-engineering の正本の確定のあと | 「確認を受けたときにすること」（文書のコミットと、issue への確認の記録） |
+| isdd-spec の確認 1 回目・2 回目を受けたあと、段階 5 の終わり、isdd-reverse-engineering の対応表チェックの合格のあと（ソースディレクトリの一覧と対応表が揃うまで pre-commit がコミットを止めるので、正本の確定のあとではコミットしない） | 「確認を受けたときにすること」（文書のコミットと、issue への確認の記録） |
 | isdd-build の段階 1 | 「実装のときにすること」（`commit.unit` に従ったコミット） |
 | isdd-build の段階 2 の終わり（未整合ゼロを確かめたあと）、isdd-reverse-engineering の対応表チェックの合格のあと（逆引きは実装後レビューを通らずに終わるので、ここで行う） | 「実装後レビューのあとにすること」（`docs/active_issue` の削除とそのコミット、push、プルリクエスト。マージはしない） |
 | isdd-setup | 本体の処理。作業の決まりがあれば `scripts/isdd/commit-msg`（issue 番号の無いコミットを拒否するフック）を作る |
