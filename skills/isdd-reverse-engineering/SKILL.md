@@ -137,7 +137,7 @@ cat scripts/isdd/VERSION
 - 外部システム連携の目的と仕様
 - データ保持期間と運用の方針
 - 非機能要件（性能目標値、同時接続数など）
-- 既存コードの言語を対応表チェックが定義まで読めないとき（Vue、Svelte、シェル、Lua、Elixir など。`references/trace-map-rules.md`「言語ごとの確認の深さ」の表）は、先に `python3 .agents/skills/isdd-reverse-engineering/scripts/tree_sitter_probe.py <その言語の tree-sitter のパッケージ名>` を実行する（選んでも使えない案を承認させないため）。「使える」なら、出力の名前・版・配布元の URL を書いて、対応表チェックに tree-sitter を使うかを次の表で聞く。「使えない」なら問いを出さず、使わないと決めたことと理由を伝える。確かめられなければ「未確認」と書いて次の表で聞く。決まった内容（使う・使わない）は、ステップ 7 で `scripts/isdd/tree_sitter.json` に書く
+- 既存コードの言語を対応表チェックが定義まで読めないとき（シェル、Lua、Elixir など。`references/trace-map-rules.md`「言語ごとの確認の深さ」の表）は、先に `python3 .agents/skills/isdd-reverse-engineering/scripts/tree_sitter_probe.py <その言語の tree-sitter のパッケージ名>` を実行する（選んでも使えない案を承認させないため）。「使える」なら、出力の名前・版・配布元の URL を書いて、対応表チェックに tree-sitter を使うかを次の表で聞く。「使えない」なら問いを出さず、使わないと決めたことと理由を伝える。確かめられなければ「未確認」と書いて次の表で聞く。決まった内容（使う・使わない）は、ステップ 7 で `scripts/isdd/tree_sitter.json` に書く
 
   | 案 | 内容 | 影響 |
   |---|---|---|

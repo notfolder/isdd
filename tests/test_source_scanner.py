@@ -101,6 +101,22 @@ SAMPLES = {
 }
 
 
+VUE_SFC = (
+    "<template>\n"
+    "  <button @click=\"addTodo('{x}')\">{{ count }}</button>\n"
+    "</template>\n"
+    "<script setup lang=\"ts\">\n"
+    "import { ref } from 'vue'\n"
+    "const count = ref(0)\n"
+    "function addTodo(title: string) { count.value++ }\n"
+    "const removeTodo = (id: number) => { count.value-- }\n"
+    "</script>\n"
+    "<style scoped>\n"
+    ".a { color: red }\n"
+    "</style>\n"
+)
+
+
 class SourceScannerTest(unittest.TestCase):
     def test_definitions_per_language(self):
         for name, (content, expected, namespace) in SAMPLES.items():
@@ -134,6 +150,28 @@ class SourceScannerTest(unittest.TestCase):
             "export function after() {}\n"
         )
         self.assertEqual(describe(content, ".ts"), "c:A m:A.one m:A.two f:after")
+
+    # Vue・Svelte は <script> の中身だけを TypeScript として読む。<template> と <style> の波かっこで入れ子を数え違えない
+    def test_vue_and_svelte_read_script_block(self):
+        self.assertEqual(describe(VUE_SFC, ".vue"), "f:addTodo f:removeTodo")
+        svelte = "<script>\n  export let name\n  function greet() { return name }\n</script>\n<h1 on:click={greet}>{name}</h1>\n"
+        self.assertEqual(describe(svelte, ".svelte"), "f:greet")
+        code = source_scanner.sfc_script(VUE_SFC)
+        self.assertEqual(len(code), len(VUE_SFC))                       # 位置と行番号は元のまま
+        self.assertEqual(code.count("\n"), VUE_SFC.count("\n"))
+        self.assertNotIn("template", code)
+        self.assertNotIn("color", code)
+        self.assertEqual(VUE_SFC.index("function addTodo"), code.index("function addTodo"))
+
+    # TypeScript / JavaScript の function・const で宣言した名前は、ほかの言語の予約語（go、select、match）でも関数として読む
+    def test_typescript_declared_names_that_are_keywords_elsewhere(self):
+        content = "function go() {\n  return 1\n}\nexport const select = () => 1\nif (x) {\n}\nwhile (y) {\n}\n"
+        self.assertEqual(describe(content, ".ts"), "f:go f:select")
+
+    # <template> だけのコンポーネントも画面を持つので、対応表に載せるものが無いファイルとして扱わない
+    def test_template_only_component_has_code(self):
+        self.assertFalse(source_scanner.has_no_code("<template><p>hi</p></template>\n", ".vue"))
+        self.assertTrue(source_scanner.has_no_code("", ".vue"))
 
     def test_python_syntax_error_gives_no_definitions(self):
         self.assertEqual(source_scanner.scan("def broken(:\n", ".py").defs, [])

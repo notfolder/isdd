@@ -12,6 +12,7 @@ Source Scanner
   波かっこの言語        … コメントと文字列を空白に置き換えてから、波かっこの入れ子を数える
                           （C#、Java、Kotlin、Swift、TypeScript / JavaScript、Go、Rust、PHP、C / C++、Dart、Scala）
   Ruby                  … 行の正規表現と字下げ
+  Vue・Svelte           … <script> の中身だけを残し（<template> と <style> は空白に置き換える）、TypeScript / JavaScript として読む
   それ以外              … 読まない（scan は None を返す。呼ぶ側が、名前がファイルにあるかだけを見る）
   tree-sitter           … 使うか使わないかの決定を scripts/isdd/tree_sitter.json に書く（使わない拡張子は unused の一覧）。
                           使うのは、上のどれでも読めない言語で、プロジェクトが scripts/isdd/tree_sitter.json に登録した拡張子だけ。
@@ -60,7 +61,11 @@ LANG_BY_EXT: Dict[str, str] = {
     '.java': 'java', '.go': 'go', '.cs': 'csharp', '.kt': 'kotlin', '.kts': 'kotlin', '.swift': 'swift',
     '.rs': 'rust', '.php': 'php', '.dart': 'dart', '.scala': 'scala', '.rb': 'ruby',
     '.c': 'c', '.h': 'c', '.cpp': 'c', '.hpp': 'c', '.cc': 'c', '.hh': 'c', '.cxx': 'c', '.hxx': 'c',
+    '.vue': 'ts', '.svelte': 'ts',
 }
+# 単一ファイルコンポーネント（Vue、Svelte）。<script> の中身だけを TypeScript / JavaScript として読む
+SFC_EXTS = ('.vue', '.svelte')
+_SFC_SCRIPT = re.compile(r'<script\b[^>]*>(.*?)</script\s*>', re.S | re.I)
 
 KEYWORDS = {
     'if', 'else', 'for', 'foreach', 'while', 'do', 'switch', 'case', 'default', 'catch', 'try', 'finally', 'return',
@@ -73,7 +78,7 @@ KEYWORDS = {
 # 関数の宣言が専用の語（fun、func、fn、def、function）で始まらない言語。制御文や式を関数と読み違えないよう、予約語を名前から外す
 # ソースだが、定義も依存も読まない言語の拡張子（対応表チェックは名前がファイルにあるかだけを見て、依存チェックは警告を出す）
 UNSCANNED_SOURCE_EXTS = {
-    '.vue', '.svelte', '.sh', '.bash', '.bats', '.pl', '.pm', '.lua', '.ex', '.exs', '.erl',
+    '.sh', '.bash', '.bats', '.pl', '.pm', '.lua', '.ex', '.exs', '.erl',
     '.hs', '.ml', '.fs', '.clj', '.cljs', '.m', '.mm', '.r', '.jl', '.groovy', '.ps1', '.vb', '.sql',
 }
 # テストファイルの名前（対応表チェックはテスト関数として読み、依存チェックは規則の対象から外す）
@@ -155,6 +160,16 @@ NEWLINE_LANGS = {'kotlin', 'swift', 'go', 'scala', 'ts'}
 
 def lang_of(ext: str) -> Optional[str]:
     return LANG_BY_EXT.get(ext.lower())
+
+
+def sfc_script(content: str) -> str:
+    """単一ファイルコンポーネントの <script> の中身だけを残し、ほか（<template>、<style>、タグ）を空白にする。
+    文字の位置と行番号は変えない"""
+    keep = [False] * len(content)
+    for m in _SFC_SCRIPT.finditer(content):
+        for i in range(m.start(1), m.end(1)):
+            keep[i] = True
+    return ''.join(ch if keep[i] or ch == '\n' else ' ' for i, ch in enumerate(content))
 
 
 # ---------------------------------------------------------------------------
@@ -630,7 +645,7 @@ def has_no_code(content: str, ext: str) -> bool:
     """定義も実行文も無いファイルか（空、コメントだけ、パッケージ・名前空間の宣言と import・再公開だけ）。
     Python の空の __init__.py、Go の doc.go、Rust の mod.rs、TypeScript の再公開だけの index.ts など。対応表に載せるものが無い"""
     lang = lang_of(ext)
-    if lang is None:
+    if lang is None or ext.lower() in SFC_EXTS:   # コンポーネントは <template> だけでも画面を持つ
         return not content.strip()
     if lang == 'python':
         try:
@@ -668,6 +683,8 @@ def scan(content: str, ext: str) -> Optional[Scan]:
         return None
     if lang == 'python':
         return Scan(_scan_python(content), '', content)
+    if ext.lower() in SFC_EXTS:
+        content = sfc_script(content)
     code = strip_code(content, lang)
     if lang == 'ruby':
         return Scan(_scan_ruby(code), '', code)
@@ -851,9 +868,11 @@ def _match_function(line: str, lang: str, spec: _Lang, in_type: bool, owner: str
         if not m:
             continue
         name = m.group('name')
-        if (name in KEYWORDS and lang in KEYWORD_LANGS) or name == owner or name.lstrip('~') == owner:
-            continue   # 制御文、コンストラクタ、デストラクタ
         head = line[:m.start('name')]
+        # TypeScript / JavaScript の function・const の宣言の名前は、制御文ではない（go・select・match なども関数の名前に使える）
+        declared = lang == 'ts' and re.search(r'\b(?:function\s*\*?|const|let|var)\s*$', head)
+        if (name in KEYWORDS and lang in KEYWORD_LANGS and not declared) or name == owner or name.lstrip('~') == owner:
+            continue   # 制御文、コンストラクタ、デストラクタ
         if re.search(r'\b(?:return|new|throw|await|else|yield|case|typedef|using|delete|goto)\b', head) or '=' in head.replace('==', '').replace('=>', '') and lang not in ('ts', 'kotlin', 'scala', 'swift', 'rust', 'php'):
             continue   # 式の中の呼び出し、初期化の式
         explicit_owner = ''

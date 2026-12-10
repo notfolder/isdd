@@ -200,6 +200,30 @@ class TraceMapCheckerTest(TempDirMixin, unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertIn("存在しない修飾名", out)
 
+    # Vue は <script> の関数まで確かめる。最上位に無い名前（Options API の methods）は、名前があれば確認対象外。tree-sitter は聞かない
+    def test_vue_component_functions_are_checked(self):
+        write(self.tmp, "docs/detail_design.md", DESIGN + "| `DS-MD-LIST-FT-PRINT-HELLO` | vue |\n| `DS-FN-ADD-FT-PRINT-HELLO` | vue |\n")
+        write(self.tmp, "src/List.vue", "<template><button @click=\"add\">{{ n }}</button></template>\n"
+              "<script setup lang=\"ts\">\nfunction add() {}\nfunction remove() {}\n</script>\n")
+        vue = "| `DS-MD-LIST-FT-PRINT-HELLO` | `src/List.vue` | |\n| `DS-FN-ADD-FT-PRINT-HELLO` | `src/List.vue::add` | |\n"
+        code, out = self.run_checker(MAP + vue)
+        self.assertEqual(code, 1, out)
+        self.assertIn("対応表に未登録の関数: src/List.vue::remove", out)
+        self.assertNotIn("tree-sitter", out)
+        code, out = self.run_checker(MAP + vue + "| `DS-FN-ADD-FT-PRINT-HELLO` | `src/List.vue::remove` | |\n")
+        self.assertEqual(code, 0, out)
+        code, out = self.run_checker(MAP + vue.replace("::add`", "::addItem`"), strict=False)
+        self.assertEqual(code, 1, out)
+        self.assertIn("コードに存在しない修飾名です（改名・削除の見落とし）: src/List.vue::addItem", out)
+        # Options API: methods の中の関数は最上位に無い。名前が <script> にあれば確認対象外、<template> にしか無ければエラー
+        write(self.tmp, "src/List.vue", "<template><p @click=\"onlyInTemplate\">x</p></template>\n"
+              "<script>\nexport default { methods: { add() {} } }\n</script>\n")
+        code, out = self.run_checker(MAP + vue)
+        self.assertEqual(code, 0, out)
+        self.assertIn("名前がファイルにあることだけ確認: src/List.vue::add", out)
+        code, out = self.run_checker(MAP + vue.replace("::add`", "::onlyInTemplate`"), strict=False)
+        self.assertEqual(code, 1, out)
+
     # ビルドの出力（印のファイルがある bin・obj）のファイルに、未登録の警告を出さない
     def test_build_output_is_not_reported_as_unregistered(self):
         write(self.tmp, "src/App.csproj", "<Project />\n")
