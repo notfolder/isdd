@@ -67,7 +67,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import source_scanner  # noqa: E402
 
 PY_EXTS = ('.py',)
-TS_EXTS = ('.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.mts', '.cts')
+TS_EXTS = ('.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.mts', '.cts', '.vue', '.svelte')
 TS_INDEX_CANDIDATES = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '/index.ts', '/index.tsx', '/index.js', '/index.jsx']
 TS_IMPORT_PATTERN = re.compile(
     r"""(?<![\w$.])(?:import|export)\s+(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]"""
@@ -677,6 +677,8 @@ def extract_dependencies(file: Path, rel: str, content: str, resolver: Resolver)
                     deps.append(Dependency(target, getattr(node, 'lineno', 0), resolver._find(target, PY_EXTS)))
         return deps
     if ext in TS_EXTS:
+        if ext in source_scanner.SFC_EXTS:
+            content, ext = source_scanner.sfc_script(content), '.ts'
         scan = source_scanner.scan(content, ext)
         code = scan.code if scan is not None else content
         for m in TS_IMPORT_PATTERN.finditer(content):
@@ -734,6 +736,8 @@ def _direct_reexports(root: Path, resolver: Resolver, rel: str) -> List[str]:
     ext = path.suffix.lower()
     found: List[Optional[str]] = []
     if ext in TS_EXTS:
+        if ext in source_scanner.SFC_EXTS:
+            content, ext = source_scanner.sfc_script(content), '.ts'
         scan = source_scanner.scan(content, ext)
         code = scan.code if scan is not None else content
         found = [resolver.ts(path, m.group(1)) for m in TS_REEXPORT.finditer(content) if code[m.start():m.start() + 6] == content[m.start():m.start() + 6]]

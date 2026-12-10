@@ -9,17 +9,22 @@ isdd の対応表チェックをプロジェクトに組み込むセットアッ
      scripts/isdd/ に複製し、スキルの版を scripts/isdd/VERSION に記録する（git 管理対象。再実行で上書き更新）。
      要件・設計のチェッカー（rq_*.py）は各スキルが同梱版を直接実行するので複製しない。旧版の複製があれば削除する
   2. scripts/isdd/check.sh を生成する（対応表チェックと依存チェックの唯一の入口。エージェントのフックも pre-commit もこれを呼ぶ）。
+     check.sh に値は書かず、検査の対象（ソースディレクトリの一覧・対応表の粒度・E2E のディレクトリ）は scripts/isdd/targets.json から読む。
+     targets.json は無いときだけ作る（以前の版の check.sh に書いた値があれば移し、無ければ一覧は空）。--src・--granularity・--e2e-dir で値を入れる。
+     一覧が空のあいだ、check.sh はソースらしいファイルが無ければ検査をせずに通し、あれば止める（isdd_targets.py の gate）。
      scripts/isdd/dependencies.json（依存の規則。詳細設計書 第 7 章の書き写し）の雛形を、無いときだけ作る
   3. scripts/isdd/pre-commit を生成し、git がフックを探す場所（通常は .git/hooks/。worktree とサブモジュールでは
      git が答える場所）の pre-commit に組み込む。プロジェクトのルートがリポジトリのサブフォルダなら、最上位からのパスで呼ぶ。
-     git のリポジトリでない、isdd 以外のフックが既にある場合は、組み込まずに報告する。core.hooksPath でフックの場所が
-     変えられている場合は書き込まず、そこのフックに呼び出しが足してあるかを確かめて報告する
+     core.hooksPath でフックの場所が変えられている場合は、その場所がリポジトリの中にあり、フックのファイルが無いか
+     isdd が作ったものなら組み込む。isdd 以外のフックのファイルがある、core.hooksPath の場所に書けないときは、既存のファイルに
+     触れず、git が 2.54 以降なら git の設定（.git/config の hook.<名前>）に登録し、古い git なら足す 1 行を報告する。
+     git のリポジトリでなければ、組み込まずに報告する
   4. 以前の版が AGENTS.md と CLAUDE.md に追記した規則（マーカーで囲んだ部分）があれば消す。
      isdd は特定のエージェントの指示ファイルに依存しない（2026-12-02）。規則はチェッカーの出力（直し方）で伝える。
      消したあとに以前の版が作った見出しだけが残るファイルは、ファイルごと消す
   3-1. 作業の決まり（isdd-ext-* の workflow）を使うときは、scripts/isdd/commit-msg（issue 番号の無いコミットを拒否するフック）を
      生成し、pre-commit と同じ場所の commit-msg に組み込む。番号の書き方は設定値 commit.ref（isdd_settings.py が決める）か --commit-ref
-  5. scripts/isdd/completeness.json（実装完了チェックのプロファイル）を生成する。
+  5. --runtime・--auth・--external のどれかを渡したときだけ、scripts/isdd/completeness.json（実装完了チェックのプロファイル）を書く。
      実行形態・認証の有無・外部連携の有無を記録し、implementation_completeness_checker.py が
      docker compose や「初期ユーザー」を要求するかどうかの判断に使う
 
@@ -28,11 +33,12 @@ isdd の対応表チェックをプロジェクトに組み込むセットアッ
   - AGENTS.md・CLAUDE.md などの指示ファイルへの書き込み
 
 使用方法:
-  python3 .agents/skills/isdd-setup/scripts/isdd_setup.py --src src [--src another_dir]
+  python3 .agents/skills/isdd-setup/scripts/isdd_setup.py [--src src [--src another_dir]]
       [--runtime container|cli|server|desktop|library|unspecified] [--auth|--no-auth] [--external|--no-external]
       [--e2e-dir e2e] [--granularity function|class] [--design docs/detail_design.md] [--map docs/trace_map.md]
       [--active-change docs/active_change] [--commit-ref '#{番号}']
 
+  値を 1 つも渡さなければ、道具（チェッカー、check.sh、git のフック）だけを置き、値のファイルは残す（要件定義の前に isdd-spec が実行する）。
   --runtime、--auth、--external は詳細設計書の第 1 章（実行形態）、第 6 章（認証の有無）、第 4 章（外部連携の有無）から読み取って渡す。
   --granularity は対応表の粒度（第 7 章に書いてあればそれ、無ければ function）。--e2e-dir は対応表チェックのテストディレクトリにもなる。
 
@@ -43,7 +49,9 @@ isdd の対応表チェックをプロジェクトに組み込むセットアッ
 
 import argparse
 import json
+import os
 import re
+import shlex
 import shutil
 import stat
 import subprocess
@@ -51,10 +59,14 @@ import sys
 from pathlib import Path
 from typing import Optional, Tuple
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import isdd_targets  # noqa: E402
+
 RUNTIMES = ("container", "cli", "server", "desktop", "library", "unspecified")
 
 CHECKER_FILES = (
     "source_scanner.py",
+    "isdd_targets.py",
     "trace_map_checker.py",
     "dependency_checker.py",
     "acceptance_checker.py",
@@ -168,7 +180,7 @@ def hook_place(root: Path) -> dict:
     dir: フックのディレクトリ（組み込めないときは None で、reason に理由）
     top: フックが動くときのカレントディレクトリ（リポジトリの最上位）
     prefix: 最上位から見たプロジェクトのルート（最上位なら空、サブフォルダなら "app/"）
-    custom: core.hooksPath でフックの場所が変えられている（isdd は書き込まない）
+    custom: core.hooksPath でフックの場所が変えられている（リポジトリの中で、ほかのツールのファイルが無いときだけ書く）
 
     場所は git に聞く（worktree とサブモジュールでは .git がファイルで、フックは別の場所にある）。
     """
@@ -187,9 +199,64 @@ def hook_place(root: Path) -> dict:
     }
 
 
-def install_hook(root: Path, name: str, mark: str, args: str = "") -> str:
-    """scripts/isdd/<name> を呼ぶファイルを、git がフックを探す場所に置く。戻り値は報告の 1 行。
+def custom_place_writable(place: dict, hook_path: Path, mark: str) -> bool:
+    """core.hooksPath の場所に書いてよいか。リポジトリの中にあり、そのフックのファイルが無いか isdd が作ったものなら書く。
+    リポジトリの外（全リポジトリ共通の場所など）、ほかのツールのファイルがある、フックの本体を 1 つ上に置くツールの場所（名前が _）には書かない"""
+    try:
+        place["dir"].relative_to(place["top"])
+    except ValueError:
+        return False
+    if place["dir"].name == "_":
+        return False
+    if not hook_path.exists():
+        return True
+    return mark in hook_path.read_text(encoding="utf-8", errors="replace")
 
+
+# 設定でフックを登録できる git の版（hook.<名前>.command と hook.<名前>.event。git 2.54.0 から）
+CONFIG_HOOKS_SINCE = (2, 54)
+
+
+def git_version(root: Path) -> Optional[Tuple[int, int]]:
+    """git の版（主番号, 副番号）。単体テストは環境変数 ISDD_SETUP_GIT_VERSION（例: 2.39）で古い git の動きを確かめる"""
+    text = os.environ.get("ISDD_SETUP_GIT_VERSION") or _git(root, "--version") or ""
+    m = re.search(r"(\d+)\.(\d+)", text)
+    return (int(m.group(1)), int(m.group(2))) if m else None
+
+
+def config_hook_name(prefix: str, name: str) -> str:
+    """git の設定に登録するフックの名前。1 つのリポジトリに isdd のプロジェクトが複数あれば、プロジェクトの場所で分ける"""
+    where = re.sub(r"[^0-9A-Za-z]+", "-", prefix).strip("-")
+    return f"isdd-{where}-{name}" if where else f"isdd-{name}"
+
+
+def remove_config_hook(root: Path, config_name: str) -> bool:
+    """git の設定に登録した isdd のフックを外す（ファイルで組み込めるようになったとき、2 回動かないようにする）"""
+    if _git(root, "config", "--local", "--get", f"hook.{config_name}.command") is None:
+        return False
+    return _git(root, "config", "--local", "--remove-section", f"hook.{config_name}") is not None
+
+
+def custom_place_writable(place: dict, hook_path: Path, mark: str) -> bool:
+    """core.hooksPath の場所に書いてよいか。リポジトリの中にあり、そのフックのファイルが無いか isdd が作ったものなら書く。
+    リポジトリの外（全リポジトリ共通の場所など）、ほかのツールのファイルがある、フックの本体を 1 つ上に置くツールの場所（名前が _）には書かない"""
+    try:
+        place["dir"].relative_to(place["top"])
+    except ValueError:
+        return False
+    if place["dir"].name == "_":
+        return False
+    if not hook_path.exists():
+        return True
+    return mark in hook_path.read_text(encoding="utf-8", errors="replace")
+
+
+def install_hook(root: Path, name: str, mark: str, args: str = "") -> str:
+    """scripts/isdd/<name> を呼ぶフックを組み込む。戻り値は報告の 1 行。
+
+    フックのファイルが無いか isdd が作ったものなら、git がフックを探す場所にファイルを置く。
+    isdd 以外のフックのファイルがある、または core.hooksPath の場所に書けないときは、既存のファイルに触れず、
+    git が 2.54 以降なら git の設定（.git/config の hook.<名前>）に登録する（既存のフックと両方が動く）。古い git なら、足す 1 行を報告する。
     フックはリポジトリの最上位で動くので、プロジェクトのルートがサブフォルダなら、最上位からのパスで呼ぶ。
     1 つのリポジトリに isdd のプロジェクトが複数あるときは、それぞれの呼び出しを 1 行ずつ並べる。
     """
@@ -198,23 +265,44 @@ def install_hook(root: Path, name: str, mark: str, args: str = "") -> str:
         return "省略: " + place["reason"].format(name=name)
     script = f"{place['prefix']}scripts/isdd/{name}"
     call = f"bash {script}{args}"
+    hook_path = place["dir"] / name
+    config_name = config_hook_name(place["prefix"], name)
     if place["custom"]:
-        # ほかのツールが管理する場所や、全リポジトリ共通の場所なので書き込まない。呼び出しが足してあるかだけを確かめる
-        candidates = [place["dir"] / name]
+        writable = custom_place_writable(place, hook_path, mark)
+    else:
+        writable = not hook_path.exists() or mark in hook_path.read_text(encoding="utf-8", errors="replace")
+
+    if not writable:
+        candidates = [hook_path]
         if place["dir"].name == "_":  # フックの本体を 1 つ上のフォルダに置くツールがある
             candidates.append(place["dir"].parent / name)
         for path in candidates:
             if path.is_file() and script in path.read_text(encoding="utf-8", errors="replace"):
-                return f"保持: {path} に `{script}` の呼び出しがある（core.hooksPath の場所なので isdd は書き込まない）"
-        return (f"注意: git の設定 core.hooksPath でフックの場所が {place['dir']} に変えられているため、{name} は組み込んでいない"
-                f"（.git/hooks/ に置いても git は実行しない）。そこで使っている {name} に `{call}` の呼び出しを手で足すこと"
-                "（足したあとに再実行すると、足してあることを確かめる）")
-    hook_path = place["dir"] / name
+                removed = remove_config_hook(root, config_name)
+                return (f"保持: {path} に `{script}` の呼び出しがある（isdd 以外のファイルなので書き込まない）"
+                        + (f"。git の設定に登録していた hook.{config_name} は、2 回動かないよう外した" if removed else ""))
+        if place["custom"]:
+            reason = f"git の設定 core.hooksPath でフックの場所が {place['dir']} に変えられていて、そこに書き込めない"
+        else:
+            reason = f"{hook_path} は isdd 以外のフックが既にある"
+        version = git_version(root)
+        if version and version >= CONFIG_HOOKS_SINCE:
+            # 引数は git が付けるので、コマンドには書かない（書くと 2 回渡る）
+            _git(root, "config", "--local", f"hook.{config_name}.command", f"bash {script}")
+            _git(root, "config", "--local", "--replace-all", f"hook.{config_name}.event", name)
+            return (f"登録: git の設定（.git/config）の hook.{config_name}（{name} のときに `bash {script}` を実行する）。"
+                    f"{reason}ため、ファイルには触れない。既存の {name} もそのまま動く。設定はリポジトリに入らないので、ほかの人の手元ではその人が isdd-setup を実行する")
+        shown = f"{version[0]}.{version[1]}" if version else "不明"
+        if place["custom"]:
+            return (f"注意: git の設定 core.hooksPath でフックの場所が {place['dir']} に変えられているため、{name} は組み込んでいない"
+                    f"（git の版 {shown} は、設定でのフックの登録（2.54 以降）に対応していない）。そこで使っている {name} に `{call}` の呼び出しを手で足すこと"
+                    "（足したあとに再実行すると、足してあることを確かめる）")
+        return (f"省略: {reason}（git の版 {shown} は、設定でのフックの登録（2.54 以降）に対応していない）。"
+                f"手で `{call}` の呼び出しを足すこと（足したあとに再実行すると、足してあることを確かめる）")
+
     scripts = []
     if hook_path.exists():
         text = hook_path.read_text(encoding="utf-8", errors="replace")
-        if mark not in text:
-            return f"省略: {hook_path} は isdd 以外のフックが既にある。手で `{call}` の呼び出しを足すこと"
         # 同じリポジトリのほかのプロジェクトの呼び出しは残す（スクリプトが無くなったものは消す）
         for found in re.findall(r"^(?:exec )?bash (\S*scripts/isdd/%s)(?=\s|$)" % re.escape(name), text, re.MULTILINE):
             if found not in scripts and (place["top"] / found).is_file():
@@ -224,7 +312,11 @@ def install_hook(root: Path, name: str, mark: str, args: str = "") -> str:
     place["dir"].mkdir(parents=True, exist_ok=True)
     hook_path.write_text(f"#!/usr/bin/env bash\n{mark}\n" + "".join(f"bash {x}{args} || exit $?\n" for x in scripts), encoding="utf-8")
     make_executable(hook_path)
-    return f"組み込み: {hook_path}（`{call}` を呼ぶ）"
+    removed = remove_config_hook(root, config_name)
+    tail = f"。git の設定に登録していた hook.{config_name} は、2 回動かないよう外した" if removed else ""
+    if place["custom"]:
+        return f"組み込み: {hook_path}（`{call}` を呼ぶ。core.hooksPath の場所がリポジトリの中にあるので、このファイルもコミットする）{tail}"
+    return f"組み込み: {hook_path}（`{call}` を呼ぶ）{tail}"
 
 
 def install_commit_msg(root: Path, dest: Path, commit_ref: str, origin: str) -> list:
@@ -254,25 +346,112 @@ def install_commit_msg(root: Path, dest: Path, commit_ref: str, origin: str) -> 
     return report
 
 
+def old_check_sh_values(check_sh: Path) -> Optional[dict]:
+    """以前の版（v2.9 系まで）の check.sh に書き込んだソースディレクトリ・粒度・E2E のディレクトリを読む"""
+    if not check_sh.exists():
+        return None
+    for line in check_sh.read_text(encoding="utf-8").splitlines():
+        if "trace_map_checker.py" not in line or not line.startswith("python3"):
+            continue
+        try:
+            tokens = shlex.split(line)
+        except ValueError:
+            return None
+        rest = tokens[tokens.index("scripts/isdd/trace_map_checker.py") + 1:]
+        positional = []
+        while rest and not rest[0].startswith("-"):
+            positional.append(rest.pop(0))
+        src = [t for t in positional[2:] if "$" not in t]
+        if not src:
+            return None
+        values = {"src": src}
+        for name, key in (("--granularity", "granularity"), ("--tests", "e2e_dir")):
+            if name in rest and rest.index(name) + 1 < len(rest) and "$" not in rest[rest.index(name) + 1]:
+                values[key] = rest[rest.index(name) + 1]
+        return values
+    return None
+
+
+def resolve_values(args, root: Path, dest: Path, report: list) -> Tuple[dict, dict]:
+    """targets.json と completeness.json を決めて書く。値を渡さなければ、あるファイルはそのまま残す"""
+    targets_path = dest / "targets.json"
+    if targets_path.exists():
+        targets = isdd_targets.load(root)
+        origin = "保持"
+    else:
+        targets = dict(isdd_targets.DEFAULTS)
+        old = old_check_sh_values(dest / "check.sh")
+        if old:
+            targets.update(old)
+            origin = "移し替え"
+        else:
+            origin = "生成"
+    given = [name for name, value in (("--src", args.src), ("--granularity", args.granularity), ("--e2e-dir", args.e2e_dir)) if value]
+    if args.src:
+        targets["src"] = list(args.src)
+    if args.granularity:
+        targets["granularity"] = args.granularity
+    if args.e2e_dir:
+        targets["e2e_dir"] = args.e2e_dir
+    if given:
+        origin = "更新"
+    isdd_targets.save(root, targets)
+    summary = (f"ソースディレクトリ {', '.join(targets['src']) if targets['src'] else '（空）'} / "
+               f"対応表の粒度 {targets['granularity']} / E2E {targets['e2e_dir']}")
+    notes = {
+        "保持": "既にあるので値を変えない",
+        "移し替え": "以前の版の check.sh に書いてあった値を移した",
+        "生成": "一覧は空。実装を始める前に isdd-build が設計書から値を入れる",
+        "更新": f"{'・'.join(given)} で値を入れた",
+    }
+    report.append(f"{'生成' if origin in ('生成', '移し替え') else origin}: {targets_path}（{summary}。{notes[origin]}）")
+
+    profile_path = dest / "completeness.json"
+    profile = json.loads(profile_path.read_text(encoding="utf-8")) if profile_path.exists() else {}
+    if args.runtime is None and args.auth is None and args.external is None:
+        if profile_path.exists():
+            if profile.get("e2e_dir") != targets["e2e_dir"]:
+                profile["e2e_dir"] = targets["e2e_dir"]
+                profile_path.write_text(json.dumps(profile, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            report.append(f"保持: {profile_path}（実行形態・認証・外部連携は既にあるので変えない）")
+        else:
+            report.append("省略: scripts/isdd/completeness.json（実行形態・認証・外部連携は、実装を始める前に isdd-build が設計書から入れる）")
+        return targets, profile
+    profile = {
+        "runtime": args.runtime or profile.get("runtime", "unspecified"),
+        "auth": bool(profile.get("auth", False) if args.auth is None else args.auth),
+        "external": bool(profile.get("external", False) if args.external is None else args.external),
+        "e2e_dir": targets["e2e_dir"],
+    }
+    profile_path.write_text(json.dumps(profile, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    report.append(
+        f"生成: {profile_path}（実行形態 {profile['runtime']} / 認証 {'あり' if profile['auth'] else 'なし'} / "
+        f"外部連携 {'あり' if profile['external'] else 'なし'} / E2E {profile['e2e_dir']}）"
+    )
+    if profile["runtime"] == "unspecified":
+        report.append("注意: --runtime が未指定のため docker compose は要求しない。詳細設計書の第 1 章に実行形態があれば --runtime を付けて再実行する")
+    return targets, profile
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="isdd 対応表チェックのセットアップ")
-    parser.add_argument("--src", action="append", required=True, help="ソースディレクトリまたはファイル（複数指定可。大きな既存リポジトリの一部だけを対象にするときはファイルを並べる）")
+    parser.add_argument("--src", action="append", default=None, help="ソースディレクトリまたはファイル（複数指定可。大きな既存リポジトリの一部だけを対象にするときはファイルを並べる）。渡すと targets.json の一覧を置き換える")
     parser.add_argument("--requirements", default="docs/requirements.md")
     parser.add_argument("--design", default="docs/detail_design.md")
     parser.add_argument("--map", default="docs/trace_map.md")
     parser.add_argument("--active-change", default="docs/active_change",
                         help="進行中の変更を指すポインタファイル（isdd-spec が変更フローで作り、isdd-build の実装後レビューが消す）")
     parser.add_argument("--project-root", default=".")
-    parser.add_argument("--runtime", choices=RUNTIMES, default="unspecified",
+    parser.add_argument("--runtime", choices=RUNTIMES, default=None,
                         help="実行形態（詳細設計書の第 1 章から読み取る）。container のときだけ docker compose を要求する")
-    parser.add_argument("--auth", dest="auth", action="store_true", default=False,
+    parser.add_argument("--auth", dest="auth", action="store_true", default=None,
                         help="認証がある（README に「初期ユーザー」を要求する）")
     parser.add_argument("--no-auth", dest="auth", action="store_false", help="認証が無い")
-    parser.add_argument("--external", dest="external", action="store_true", default=False,
+    parser.add_argument("--external", dest="external", action="store_true", default=None,
                         help="外部連携がある（E2E を mock モードで回す前提）")
     parser.add_argument("--no-external", dest="external", action="store_false", help="外部連携が無い")
-    parser.add_argument("--e2e-dir", default="e2e", help="E2E テストの置き場所（対応表チェックのテストディレクトリにもなる）")
-    parser.add_argument("--granularity", choices=GRANULARITIES, default="function",
+    parser.add_argument("--e2e-dir", default=None, help="E2E テストの置き場所（対応表チェックのテストディレクトリにもなる）")
+    parser.add_argument("--granularity", choices=GRANULARITIES, default=None,
                         help="対応表の粒度。function（既定）は公開関数まで、class はファイルとクラスまで登録を求める")
     parser.add_argument("--commit-ref", default=None,
                         help="コミットメッセージに入れる issue の書き方（例: '#{番号}'）。省くと、作業の決まりがあるとき設定値 commit.ref を使う")
@@ -288,6 +467,7 @@ def main() -> int:
     report = []
     dest = root / "scripts" / "isdd"
     dest.mkdir(parents=True, exist_ok=True)
+    targets, profile = resolve_values(args, root, dest, report)
 
     # 1. チェッカーの複製
     for name in CHECKER_FILES:
@@ -298,10 +478,10 @@ def main() -> int:
         else:
             report.append(f"省略: {name} は配布元に無い")
     runner = dest / ISOLATED_RUNNER
-    if args.external and (scripts_src / ISOLATED_RUNNER).exists():
+    if profile.get("external") and (scripts_src / ISOLATED_RUNNER).exists():
         shutil.copyfile(scripts_src / ISOLATED_RUNNER, runner)
         report.append(f"複製: {runner}（外部連携があるので、mock モードの E2E を認証情報の無い複製で回す）")
-    elif not args.external and runner.exists():
+    elif not profile.get("external") and runner.exists():
         runner.unlink()
         report.append(f"削除: {runner}（外部連携が無い）")
     for name in OBSOLETE_FILES:
@@ -313,30 +493,46 @@ def main() -> int:
     (dest / "VERSION").write_text(version + "\n", encoding="utf-8")
     report.append(f"記録: {dest / 'VERSION'}（isdd {version}。各スキルはこの版と自分の版を比べ、違えば isdd-setup の再実行を案内する）")
 
-    # 2. check.sh の生成
-    src_dirs = " ".join(f'"{s}"' for s in args.src)
+    # 2. check.sh の生成（値は書かず、targets.json から読む）
     check_sh = dest / "check.sh"
     check_sh.write_text(
         "#!/usr/bin/env bash\n"
         "# isdd のコードチェックの入口（isdd-setup が生成。再実行で上書き）\n"
         "# 使い方: bash scripts/isdd/check.sh [--strict]\n"
+        "#   0. 検査の対象を scripts/isdd/targets.json から読む（isdd_targets.py）。ソースディレクトリの一覧が空なら、\n"
+        "#      ソースらしいファイルが無ければ検査をせずに通し（設計の前の段階）、あれば止める\n"
         "#   1. 対応表チェック（trace_map_checker.py）。--strict を付けると警告も失敗扱いにする（isdd-build の完了条件用）\n"
         f"#      {args.active_change} があれば、そこに書かれた変更の change_detail_design.md を正本に重ねて判定する\n"
         "#   2. 依存チェック（dependency_checker.py）。scripts/isdd/dependencies.json の規則に反する import をエラーにする\n"
-        f"#   3. 受け入れ判定（acceptance_checker.py）。{args.e2e_dir}/results/ の JUnit XML を対応表の DS-TS 行と突き合わせ、\n"
+        "#   3. 受け入れ判定（acceptance_checker.py）。E2E のディレクトリの results/ の JUnit XML を対応表の DS-TS 行と突き合わせ、\n"
         "#      要件ごとの実装済み判定の表を出す。--strict では不合格・未実行・要再実行を失敗扱いにする\n"
         "set -u\n"
         'cd "$(dirname "$0")/../.."\n'
-        f'python3 scripts/isdd/trace_map_checker.py "{args.design}" "{args.map}" {src_dirs} '
-        f'--active-change "{args.active_change}" --tests "{args.e2e_dir}" --granularity "{args.granularity}" "$@"\n'
+        "python3 scripts/isdd/isdd_targets.py gate\n"
+        "gate_status=$?\n"
+        "[ $gate_status -eq 3 ] && exit 0\n"
+        "[ $gate_status -ne 0 ] && exit $gate_status\n"
+        "src=()\n"
+        "src_args=()\n"
+        "while IFS= read -r line; do\n"
+        '  [ -n "$line" ] || continue\n'
+        '  src+=("$line")\n'
+        '  src_args+=(--src "$line")\n'
+        "done <<EOF\n"
+        "$(python3 scripts/isdd/isdd_targets.py get src)\n"
+        "EOF\n"
+        'granularity="$(python3 scripts/isdd/isdd_targets.py get granularity)"\n'
+        'e2e_dir="$(python3 scripts/isdd/isdd_targets.py get e2e_dir)"\n'
+        f'python3 scripts/isdd/trace_map_checker.py "{args.design}" "{args.map}" "${{src[@]}}" '
+        f'--active-change "{args.active_change}" --tests "$e2e_dir" --granularity "$granularity" "$@"\n'
         "trace_status=$?\n"
         "echo\n"
-        f'python3 scripts/isdd/dependency_checker.py scripts/isdd/dependencies.json {src_dirs}\n'
+        'python3 scripts/isdd/dependency_checker.py scripts/isdd/dependencies.json "${src[@]}"\n'
         "dep_status=$?\n"
         "echo\n"
         f'python3 scripts/isdd/acceptance_checker.py "{args.requirements}" "{args.design}" "{args.map}" '
-        f'--junit "{args.e2e_dir}/results/*.xml" --active-change "{args.active_change}" --tests "{args.e2e_dir}" --granularity "{args.granularity}" '
-        + " ".join(f'--src "{s}"' for s in args.src) + ' "$@"\n'
+        f'--junit "$e2e_dir/results/*.xml" --active-change "{args.active_change}" --tests "$e2e_dir" --granularity "$granularity" '
+        '"${src_args[@]}" "$@"\n'
         "acc_status=$?\n"
         "# 失敗した検査の名前と直す場所を、最後にまとめて出す\n"
         f'[ $trace_status -ne 0 ] && echo "isdd: 対応表チェックにエラーがあります。{args.map} を直してください。" >&2\n'
@@ -348,11 +544,11 @@ def main() -> int:
         encoding="utf-8",
     )
     make_executable(check_sh)
-    report.append(f"生成: {check_sh}（対応表の粒度 {args.granularity} / テスト {args.e2e_dir} / 受け入れ判定 {args.e2e_dir}/results/*.xml）")
+    report.append(f"生成: {check_sh}（検査の対象は scripts/isdd/targets.json から読む）")
 
     # 2-1. E2E の結果の置き場所を git 管理外にする（既にあれば足さない）
     gitignore = root / ".gitignore"
-    ignore_line = RESULTS_IGNORE_LINE.format(e2e_dir=args.e2e_dir)
+    ignore_line = RESULTS_IGNORE_LINE.format(e2e_dir=targets["e2e_dir"])
     existing = gitignore.read_text(encoding="utf-8") if gitignore.exists() else ""
     if ignore_line in [l.strip() for l in existing.splitlines()]:
         report.append(f"保持: {gitignore}（{ignore_line} は既にある）")
@@ -414,22 +610,6 @@ def main() -> int:
         if done:
             report.append(done)
 
-    # 5. 実装完了チェックのプロファイル
-    profile = {
-        "runtime": args.runtime,
-        "auth": bool(args.auth),
-        "external": bool(args.external),
-        "e2e_dir": args.e2e_dir,
-    }
-    profile_path = dest / "completeness.json"
-    profile_path.write_text(json.dumps(profile, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    report.append(
-        f"生成: {profile_path}（実行形態 {args.runtime} / 認証 {'あり' if args.auth else 'なし'} / "
-        f"外部連携 {'あり' if args.external else 'なし'} / E2E {args.e2e_dir}）"
-    )
-    if args.runtime == "unspecified":
-        report.append("注意: --runtime が未指定のため docker compose は要求しない。詳細設計書の第 1 章に実行形態があれば --runtime を付けて再実行する")
-
     print("isdd-setup 完了")
     print("-" * 50)
     for line in report:
@@ -439,9 +619,12 @@ def main() -> int:
     print("  1. `bash scripts/isdd/check.sh` を一度実行して、チェッカーが動くことを確かめる")
     print("  2. エージェントの実行環境に「応答終了時に `bash scripts/isdd/check.sh` を実行し、エラーの結果をエージェント自身に渡す」")
     print("     フックを設定できる場合だけ設定する（isdd-setup の SKILL.md の手順 5）。フック機能が無ければ設定せず、その旨を報告する")
-    print("  3. `python3 scripts/isdd/implementation_completeness_checker.py .` の冒頭に出る実行形態・認証・外部連携が")
-    print("     詳細設計書と合っているか確かめる。違えば --runtime / --auth / --external を付けて再実行する")
-    if args.external:
+    if targets["src"]:
+        print("  3. `python3 scripts/isdd/implementation_completeness_checker.py .` の冒頭に出る実行形態・認証・外部連携が")
+        print("     詳細設計書と合っているか確かめる。違えば --runtime / --auth / --external を付けて再実行する")
+    else:
+        print("  3. ソースディレクトリの一覧は空。実装を始める前に isdd-build が、設計書から --src・--granularity・--runtime・--auth・--external を付けて再実行する")
+    if profile.get("external"):
         print("  4. mock モードの E2E は、詳細設計書 8-4 の実行コマンドを `python3 scripts/isdd/e2e_isolated.py [--carry <依存パッケージのフォルダ>] [--env <名前>=<値>] -- <実行コマンド>`")
         print("     の形で回す（.env などの認証情報が無い複製で実行し、mock モードが実物の外部システムを呼んでいないことを確かめる）")
     return 0

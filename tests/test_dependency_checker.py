@@ -34,6 +34,26 @@ class DependencyCheckerTest(TempDirMixin, unittest.TestCase):
         self.assertIn("src/app.py:3", out)
         self.assertIn("連携ライブラリを通す", out)
 
+    # Vue・Svelte は <script> の import を読む。<template> の中の文字は import として数えない
+    def test_vue_and_svelte_script_imports(self):
+        self.rules([{"from": "src/components", "deny": ["src/stores"], "reason": "画面はストアを直接使わない"}])
+        write(self.tmp, "src/stores/todo.ts", "export function useTodo() { return 1 }\n")
+        write(self.tmp, "src/components/Ok.vue", "<template><p>import x from '../stores/todo'</p></template>\n"
+              "<script setup lang=\"ts\">\nimport Item from './Item.vue'\n</script>\n")
+        write(self.tmp, "src/components/Item.vue", "<template><li /></template>\n")
+        code, out = self.run_checker()
+        self.assertEqual(code, 0, out)
+        write(self.tmp, "src/components/Bad.svelte", "<script>\n  import { useTodo } from '../stores/todo'\n</script>\n<p>{useTodo()}</p>\n")
+        code, out = self.run_checker()
+        self.assertEqual(code, 1, out)
+        self.assertIn("src/components/Bad.svelte:2", out)
+        self.assertNotIn("Ok.vue", out)
+        self.rules([{"from": "src/stores", "deny": ["src/components"], "reason": "ストアは画面を知らない"}])
+        write(self.tmp, "src/stores/todo.ts", "import Item from '../components/Item.vue'\n")
+        code, out = self.run_checker()
+        self.assertEqual(code, 1, out)
+        self.assertIn("src/components/Item.vue", out)
+
     def test_source_file_as_scope_checks_only_that_file(self):
         self.rules([{"from": "src", "deny": ["requests"], "reason": "連携ライブラリを通す"}])
         write(self.tmp, "src/app.py", "import os\n")

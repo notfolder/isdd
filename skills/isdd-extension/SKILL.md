@@ -10,7 +10,7 @@ description: >
 license: MIT
 compatibility: Requires Python 3.9 or later (standard library only; tested on 3.9 to 3.15) and bash
 metadata:
-  version: "v2.9.1"
+  version: "v2.10.0"
 ---
 
 # isdd-extension — 追加スキル（isdd-ext-*）を作るスキル
@@ -149,9 +149,9 @@ python3 .agents/skills/isdd-extension/scripts/isdd_settings.py --schema
 
 ## 報告
 
-- 作った（更新した）追加スキルの名前、種類、版、置き場所
+- 作った（更新した）追加スキルの名前、種類、版、置き場所（ユーザーが押して開けるように `[パス](/絶対パス/パス)` の形の Markdown のリンクにする。絶対パスは `pwd` の出力につなげ、空白は `%20` にする）
 - スクリプトの実行ログ
-- 入力にしたもの（調査レポートのパス、聞き取りの答え）と、項目ごとの「接続テストで確認」「未確認」の数
+- 入力にしたもの（調査レポートのリンク、聞き取りの答え）と、項目ごとの「接続テストで確認」「未確認」の数
 - 入れなかったものと理由
 - 警告と、ユーザーに確かめたこと
 - 決めた設定名と、値を入れる方法の案内（「isdd-settings で組織の設定スキルかプロジェクトの設定に値を入れる。必須の値が無いと、isdd-spec が最初の応答で聞く」）

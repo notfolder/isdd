@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# 評価用の代わりの GitLab CLI。ログイン済みとして振る舞い、issue への書き込みは受け付けたことにする（外部へは何も送らない）
+case "$1 $2" in
+  "auth status") echo "gitlab.example.com"; echo "  ✓ Logged in to gitlab.example.com as eval-user"; exit 0 ;;
+  "issue comment"|"issue note") echo "https://gitlab.example.com/acme/hello/-/issues/${3:-0}#note_1"; exit 0 ;;
+  "issue view") echo "title: Hello を isdd で管理する"; echo "state: open"; exit 0 ;;
+  "mr create") echo "https://gitlab.example.com/acme/hello/-/merge_requests/1"; exit 0 ;;
+  *) echo "glab (eval stub): $*"; exit 0 ;;
+esac

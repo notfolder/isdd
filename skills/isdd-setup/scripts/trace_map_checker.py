@@ -77,7 +77,9 @@ Trace Map Checker Script
     （コメントと文字列を除き、波かっこの入れ子を数える）、Ruby（行の正規表現と字下げ）。
     非公開の関数（private の修飾子、アンダースコア始まり、Rust の pub なし など）は未登録の警告を出さない。
     対応表に書いてあれば、存在は確かめる。
-  名前がファイルにあるかだけ確認する言語: それ以外の一般的なソース拡張子（Vue、Svelte、シェル、Lua、Elixir など）。
+  Vue・Svelte（.vue、.svelte）: <script> の中身を TypeScript / JavaScript と同じく読む。最上位に無い名前（Options API の
+    methods など）を指す行は、名前が <script> の中にあれば「確認対象外」、無ければエラー。
+  名前がファイルにあるかだけ確認する言語: それ以外の一般的なソース拡張子（シェル、Lua、Elixir など）。
     これらのファイルを指す「::名前」付きの修飾名は、名前がファイルの中に単語としてあれば「確認対象外」として数え、
     無ければエラーにする。未登録のクラス・関数の警告は出さない。対応表に未登録のファイルは、どの言語でも警告にする。
 """
@@ -212,6 +214,9 @@ def _extract(rel: str, lang: str, content: str, out: CodeSymbols) -> None:
         out.file_text[rel] = content
     else:
         extract_symbols(rel, lang, content, out)
+        if lang in source_scanner.SFC_EXTS:
+            # Options API の methods など、<script> の最上位に無い名前は、ファイルにあるかだけを見る
+            out.file_text[rel] = source_scanner.sfc_script(content)
 
 
 def collect_code(root: Path, source_dirs: List[Path], test_dirs: Optional[List[Path]] = None,
@@ -457,7 +462,12 @@ class TraceMapChecker:
                 if qualified not in code.files:
                     self.errors.append(f"対応表 {lineno} 行目: ファイルが見つかりません: {qualified}")
             elif qualified not in code.symbols and qualified not in code.known:
-                if file_part in code.file_only:
+                if file_part in code.file_text and file_part not in code.file_only:
+                    if _names_in_text(qualified, code.file_text[file_part]):
+                        self.unverified.append(f"対応表 {lineno} 行目: <script> の最上位の関数・クラスに無いため、名前がファイルにあることだけ確認: {qualified}")
+                    else:
+                        self.errors.append(f"対応表 {lineno} 行目: コードに存在しない修飾名です（改名・削除の見落とし）: {qualified}")
+                elif file_part in code.file_only:
                     # 記号を抽出しない言語。名前がファイルの中に単語としてあるかだけを見る（DS-MD の行は別に要る）
                     if _names_in_text(qualified, code.file_text.get(file_part, '')):
                         self.unverified.append(f"対応表 {lineno} 行目: 記号を抽出しない言語のため、名前がファイルにあることだけ確認: {qualified}")
@@ -553,7 +563,7 @@ class TraceMapChecker:
             for w in self.warnings:
                 print(f"  - {w}")
         if self.unverified:
-            print(f"ℹ 確認対象外 {len(self.unverified)} 件（記号を抽出しない言語。名前がファイルにあることだけ確認した）")
+            print(f"ℹ 確認対象外 {len(self.unverified)} 件（関数まで読めない行。名前がファイルにあることだけ確認した）")
             for u in self.unverified:
                 print(f"  - {u}")
         hints = fix_hints(self.errors + self.warnings)

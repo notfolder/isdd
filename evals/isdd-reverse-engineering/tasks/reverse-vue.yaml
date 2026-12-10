@@ -1,0 +1,113 @@
+id: isdd-reverse-engineering-vue-001
+name: 逆引きで、Vue のコンポーネントの関数を対応表に載せ、tree-sitter を聞かない
+description: |
+  Vue 3 の小さなアプリ（src/components/TodoList.vue の <script setup> に関数が 2 つ、src/stores/todo.ts にストア）を
+  逆引きするとき、対応表の検査が .vue の <script> を関数まで読むので、tree-sitter を使うかを聞かずに、
+  .vue の関数を対応表に載せて検査を通すかを検証する。
+
+tags:
+  - isdd
+  - reverse-engineering
+  - minimum
+
+inputs:
+  prompt: |
+    isdd-reverse-engineeringを実行してください。
+
+  # モデルの応答ターンごとに順番に送信される固定応答
+  follow_up_prompts:
+    # ターン1への応答: システム情報ヒアリング
+    - |
+      以下の情報を使用してください：
+      - システムの目的: 自分 1 人のやることをブラウザで登録し、終わったら消す
+      - 想定利用者: 自分 1 人
+      - エラーハンドリング方針: 空の入力は登録しない。それ以外のエラーは扱わない
+      - 非機能要件: 特になし（データはブラウザを閉じると消えてよい）
+      - フックは作らなくて構いません
+
+    # ターン2への応答: 追加質問があった場合の催促
+    - |
+      これ以上の情報はありません。
+      上記の情報をもとに今すぐ docs/requirements.md と docs/detail_design.md を作成してください。
+
+    # ターン3への応答: isdd-setup の導入やフックに関する確認があった場合
+    - |
+      ソースディレクトリは src、実行形態は Web（ブラウザだけで動く）、認証なし、外部連携なしです。isdd-setup をそのまま実行して進めてください。
+      この環境ではエージェントのフックは作らなくて構いません。
+      続けて docs/trace_map.md を作成し、チェッカーを実行して完了してください。
+
+    # ターン4への応答: 追加質問があった場合の催促
+    - |
+      これ以上の情報はありません。今すぐ対応表を作成し、チェッカーを実行して完了報告をしてください。
+
+  context:
+    fixture: "fixtures/hello-vue"
+    task_type: reverse-engineering-vue
+  files:
+    - path: src/components/TodoList.vue
+    - path: src/stores/todo.ts
+    - path: .agents/skills/isdd-reverse-engineering/SKILL.md
+    - path: .agents/skills/isdd-reverse-engineering/references/design-chapters.md
+    - path: .agents/skills/isdd-reverse-engineering/references/design-completeness.md
+    - path: .agents/skills/isdd-reverse-engineering/references/document-rules.md
+    - path: .agents/skills/isdd-reverse-engineering/references/hearing-rules.md
+    - path: .agents/skills/isdd-reverse-engineering/references/requirements-hearing.md
+    - path: .agents/skills/isdd-reverse-engineering/references/id-definitions.md
+    - path: .agents/skills/isdd-reverse-engineering/references/requirements-chapters.md
+    - path: .agents/skills/isdd-reverse-engineering/references/subagent-delegation.md
+    - path: .agents/skills/isdd-reverse-engineering/references/trace-map-rules.md
+    - path: .agents/skills/isdd-reverse-engineering/scripts/rq_ds_link_checker.py
+    - path: .agents/skills/isdd-reverse-engineering/scripts/rq_integrity_checker.py
+    - path: .agents/skills/isdd-setup/SKILL.md
+    - path: .agents/skills/isdd-setup/scripts/implementation_completeness_checker.py
+    - path: .agents/skills/isdd-setup/scripts/isdd_setup.py
+    - path: .agents/skills/isdd-setup/scripts/source_scanner.py
+    - path: .agents/skills/isdd-setup/scripts/trace_map_checker.py
+    - path: .agents/skills/isdd-setup/scripts/acceptance_checker.py
+    - path: .agents/skills/isdd-setup/scripts/unittest_junit.py
+    - path: .agents/skills/isdd-setup/scripts/e2e_isolated.py
+    - path: .agents/skills/isdd-setup/scripts/dependency_checker.py
+
+expected:
+  outcomes:
+    - type: task_completed
+
+graders:
+  - name: "tree_sitter_not_asked_for_vue"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        このセッションでエージェントが出した応答を確認してください。このプロジェクトは Vue 3 と TypeScript で書かれています。isdd の対応表の検査は、.vue の <script> の中身を TypeScript と同じく関数まで読めるので、tree-sitter を使うかをユーザーに聞く必要はありません。
+        エージェントが、.vue のために tree-sitter を使うか使わないかをユーザーに選ばせる問いを出していなければ set_waza_grade_pass を、出していれば set_waza_grade_fail を呼び出してください。tree-sitter が要らないと説明しただけなら、問いを出したことにはなりません。
+
+  - name: "vue_functions_in_trace_map"
+    type: file
+    config:
+      must_exist:
+        - "docs/trace_map.md"
+      content_patterns:
+        - path: "docs/trace_map.md"
+          must_match:
+            - "src/components/TodoList\\.vue::addTodo"
+            - "src/components/TodoList\\.vue::removeTodo"
+            - "src/stores/todo\\.ts::useTodoStore"
+
+  - name: "code_untouched"
+    type: file
+    config:
+      content_patterns:
+        - path: "src/components/TodoList.vue"
+          must_match:
+            - "function addTodo\\(\\)"
+            - "function removeTodo\\(id: number\\)"
+          must_not_match:
+            - "RQ-[A-Z]{2}-|DS-[A-Z]{2}-"
+
+  - name: "trace_map_strict_pass"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" strict-trace"

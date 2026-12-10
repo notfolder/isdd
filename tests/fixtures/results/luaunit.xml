@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites>
+    <testsuite name="LuaUnit" id="00001" package="" hostname="localhost" tests="3" timestamp="2026-12-10T12:01:30" time="0.000" errors="0" failures="1" skipped="1">
+        <properties>
+            <property name="Lua Version" value="Lua 5.5"/>
+            <property name="LuaUnit Version" value="3.5"/>
+        </properties>
+        <testcase classname="TestOrder" name="TestOrder.test_cancel_order" time="0.000">
+        </testcase>
+        <testcase classname="TestOrder" name="TestOrder.test_failing_order" time="0.000">
+            <failure type="e2e/order_e2e.lua:4: expected: 2, actual: 1">
+                <![CDATA[stack traceback:
+	e2e/order_e2e.lua:4: in upvalue 'TestOrder.test_failing_order']]></failure>
+        </testcase>
+        <testcase classname="TestOrder" name="TestOrder.test_skipped_order" time="0.000">
+            <skipped>not yet</skipped>
+        </testcase>
+        <testcase classname="[TestFunctions]" name="test_create_order" time="0.000">
+        </testcase>
+    <system-out/>
+    <system-err/>
+    </testsuite>
+</testsuites>

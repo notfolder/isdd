@@ -10,7 +10,7 @@ description: >
 license: MIT
 compatibility: Requires Python 3.9 or later (standard library only; tested on 3.9 to 3.15) and bash
 metadata:
-  version: "v2.9.1"
+  version: "v2.10.0"
 ---
 
 # isdd-settings — 設定値を作るスキル
@@ -134,7 +134,7 @@ python3 .agents/skills/isdd-settings/scripts/isdd_settings.py
 
 ## 報告
 
-- 作った（変えた）もの: 設定スキルの名前・版・置き場所・親、またはプロジェクトの設定ファイルの変えた行
+- 作った（変えた）もの: 設定スキルの名前・版・置き場所・親、またはプロジェクトの設定ファイルの変えた行。置き場所と設定ファイルは、ユーザーが押して開けるように `[パス](/絶対パス/パス)` の形の Markdown のリンクにする（設定ファイルは `--set` の出力の「に書いた」の行のリンクを写す。置き場所の絶対パスは `pwd` の出力につなげ、空白は `%20` にする）
 - `isdd_settings.py` の表（設定名・値・出どころ）と、スクリプトの実行ログ
 - 聞いて決めた値と、固定にした設定
 - 書かなかった値と理由（公開するリポジトリなので組織に固有の値を書かなかった、など）

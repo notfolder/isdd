@@ -25,6 +25,10 @@ RQ Integrity Checker Script
   （正本に無い ID は、既存の要件が満たされていない不具合ではなく、要件の追加になるため）。
   [追加] の行を書いた不具合の記録はエラーにする（要件を足すなら変更要件定義書に書く）。
 
+文書のリンク:
+  出力の先頭に「文書のリンク: [プロジェクトからのパス](絶対パス)」を出す。応答で文書を読んでもらうときに、
+  ユーザーが押して開けるよう、エージェントがこの行をそのまま写す。空白と括弧は %20 などに置き換える。
+
 使用方法:
   python3 rq_integrity_checker.py <requirements.md | change_requirements.md | bug_report.md> [--base <requirements.md>] [--require-confirmed]
 
@@ -47,6 +51,7 @@ RQ Integrity Checker Script
   - 検証サマリ: 総数、違反数、欠落数
 """
 
+import os
 import re
 import sys
 from pathlib import Path
@@ -105,6 +110,17 @@ def _get_category(id_str: str) -> str:
 def _is_context_id(id_str: str) -> bool:
     """BKマッピング不要のコンテキストIDか判定"""
     return any(id_str.startswith(p) for p in CONTEXT_PREFIXES)
+
+
+def file_link(path: Path) -> str:
+    """ユーザーが押して開ける Markdown のリンク（[プロジェクトからのパス](絶対パス)）を返す"""
+    absolute = os.path.abspath(str(path))
+    cwd = os.getcwd()
+    label = os.path.relpath(absolute, cwd) if absolute.startswith(cwd + os.sep) else str(path)
+    target = absolute
+    for ch, code in ((' ', '%20'), ('(', '%28'), (')', '%29'), ('<', '%3C'), ('>', '%3E')):
+        target = target.replace(ch, code)
+    return f"[{label}]({target})"
 
 
 class RQIntegrityChecker:
@@ -299,6 +315,98 @@ class RQIntegrityChecker:
                 "（ユーザーが文書を開いてチェックを入れるか、エージェントが全文を会話に出して承認を得てから代わりに入れる。requirements-chapters.md）"
             )
 
+    def check_decided_items_moved(self):
+        """確認の済んだ正本に、1-2 の表が残っていないか（requirements-chapters.md の 1-2 の規則）。
+
+        表を正本に置くのは、ユーザーが確認するまで。チェック済みになったら、表を履歴のフォルダの
+        decided_items.md へ移し、節には記録の場所だけを書く。変更要件定義書の表は移さないので確かめない。
+        """
+        if self.is_change_doc or self.confirmation_state != "チェック済み":
+            return
+        in_section = False
+        for line in self.content_lines:
+            if re.match(r'^\s*#{1,6}\s+', line):
+                in_section = bool(re.match(r'^\s*#{2,4}\s+.*依頼に無く.*決めた項目', line))
+                continue
+            if in_section and line.lstrip().startswith('|'):
+                self.issues.append(
+                    "✗ 確認済みの正本に 1-2 の表が残っています: 「1-2. 依頼に無く自分で決めた項目」の表を "
+                    "`.history/[YYYYMMDD]-[タスク名]/decided_items.md` へ移し、節には"
+                    "「確認済み（記録: そのファイルのパス）」とだけ書く"
+                    "（決めた内容は本文の各章にあるので、本文は変えない。「確認の記録」のチェックは外さない。requirements-chapters.md）"
+                )
+                return
+
+    def check_environment_extensions(self):
+        """環境情報の追加スキルの「技術制約」が「1-1. 技術制約」に写されているか（extension-rules.md「使い方: 環境情報」）。
+
+        探す場所は isdd_ext_list.py と同じ（カレントディレクトリをプロジェクトのルートとする）。
+        追加スキルの名前が 1-1 に無ければ問題にする。名前があれば、追加スキルの「技術制約」の節で
+        ` で囲んだ語（環境変数名・設定名・コマンド名）が 1-1 にあるかを確かめる。1-1 に
+        「適用条件に当たらない」と書いた追加スキルは、語を確かめない。「技術制約」が無いか「無し」の追加スキル、
+        変更要件定義書、不具合の記録は確かめない。
+        """
+        if self.is_change_doc:
+            return
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        try:
+            import isdd_ext_list
+        except ImportError:
+            print("環境情報の追加スキル: isdd_ext_list.py が同じフォルダに無いので確かめない")
+            return
+        home_env = os.environ.get("HOME") or os.environ.get("USERPROFILE")
+        roots = isdd_ext_list.search_roots(Path.cwd().resolve(), Path(isdd_ext_list.__file__),
+                                           Path(home_env) if home_env else None,
+                                           os.environ.get("ISDD_EXT_PATH", ""),
+                                           os.environ.get("ISDD_EXT_NO_USER", "") == "1")
+        envs = []
+        for e in isdd_ext_list.discover(roots)["extensions"]:
+            if e["kind"] != "environment":
+                continue
+            body = Path(e["path"]).read_text(encoding="utf-8")
+            m = re.search(r'^##\s+技術制約\s*$(.*?)(?=^##\s|\Z)', body, re.M | re.S)
+            constraint = m.group(1).strip() if m else ""
+            if constraint and constraint != "無し":  # 写すものが無い追加スキル（モデルの等級だけなど）は求めない
+                envs.append((e, constraint))
+        if not envs:
+            return
+        section, in_section, level = [], False, 0
+        for line in self.content_lines:
+            m = re.match(r'^\s*(#{2,6})\s+(.*)', line)
+            if m:
+                if in_section and len(m.group(1)) <= level:
+                    break
+                if not in_section and re.match(r'1-1\.?\s*技術制約', m.group(2).strip()):
+                    in_section, level = True, len(m.group(1))
+                    continue
+            if in_section:
+                section.append(line)
+        text = "\n".join(section)
+        recorded = 0
+        for e, constraint in envs:
+            label = "%s %s" % (e["name"], e["version"] or "")
+            if e["name"] not in text:
+                self.issues.append(
+                    f"✗ 環境情報の追加スキルが 1-1 にありません: {label.strip()} の「技術制約」を「1-1. 技術制約」に、"
+                    f"出どころ「追加スキル {label.strip()}」を同じ行に付けて書く。` で囲んだ名前は言い換えずに写す。"
+                    "適用条件に当たらないと確かめたなら、1-1 にその追加スキルの名前と「適用条件に当たらない（理由）」を書く"
+                    "（extension-rules.md「使い方: 環境情報」）"
+                )
+                continue
+            recorded += 1
+            near = [l for l in section if e["name"] in l]
+            if any("適用条件に当たらない" in l for l in near):
+                continue
+            names = sorted(set(re.findall(r'`([^`\n]+)`', constraint)))
+            missing = [n for n in names if n not in text]
+            if missing:
+                self.issues.append(
+                    f"✗ 1-1 に追加スキル {e['name']} の名前が写されていません: "
+                    + "、".join(f"`{n}`" for n in missing)
+                    + "（設計と実装は要件定義書だけを読むので、言い換えずにそのまま写す。extension-rules.md「使い方: 環境情報」）"
+                )
+        print(f"環境情報の追加スキル: {len(envs)} 件（1-1 に名前があるもの {recorded} 件）")
+
     def check_screen_images(self):
         """4-5 の表の画面ごとに、RQ-ID の小見出しとその下のコードブロック（画面イメージ）があるか確かめる。
 
@@ -482,6 +590,7 @@ class RQIntegrityChecker:
     def run(self) -> bool:
         """全チェックを実行する"""
         print("RQ Integrity Checker\n" + "=" * 50)
+        print(f"文書のリンク: {file_link(self.rq_file)}")
 
         if not self.parse():
             return False
@@ -506,6 +615,8 @@ class RQIntegrityChecker:
             self.check_bug_report()
         self.check_decided_items_section()
         self.check_confirmation_record()
+        self.check_decided_items_moved()
+        self.check_environment_extensions()
         self.check_screen_images()
         self.check_required_categories()
         self.check_bk_mapping()

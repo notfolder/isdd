@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+import sys
 import unittest
 
 from helpers import REPO, TempDirMixin, run_script, write
@@ -17,8 +18,17 @@ class IsddSetupTest(TempDirMixin, unittest.TestCase):
         super().setUp()
         write(self.tmp, "src/hello.py", "def hello():\n    pass\n")
 
-    def setup(self, *extra):
-        return run_script("isdd_setup.py", ["--src", "src", "--runtime", "cli", "--no-auth", "--no-external", *extra], cwd=self.tmp, scripts_dir=SETUP_DIR)
+    def setup(self, *extra, git_version=None):
+        env = {"ISDD_SETUP_GIT_VERSION": git_version} if git_version else None
+        return run_script("isdd_setup.py", ["--src", "src", "--runtime", "cli", "--no-auth", "--no-external", *extra], cwd=self.tmp, scripts_dir=SETUP_DIR, extra_env=env)
+
+    def config_hooks(self, cwd=None):
+        proc = subprocess.run(["git", "config", "--local", "--get-regexp", r"^hook\."], cwd=str(cwd or self.tmp), capture_output=True, text=True)
+        return proc.stdout
+
+    def commit_with_hooks(self, message, cwd=None):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", message],
+                              cwd=str(cwd or self.tmp), capture_output=True, text=True)
 
     def test_creates_scripts_and_profile(self):
         code, out = self.setup()
@@ -131,13 +141,55 @@ metadata:
         code, out = self.setup()
         self.assertIn(".git が無い", out)
 
+    # 古い git では、isdd 以外のフックのファイルに触れず、足す 1 行を報告する
     def test_existing_foreign_hook_is_kept(self):
         subprocess.run(["git", "init", "-q"], cwd=self.tmp, check=True)
         write(self.tmp, ".git/hooks/pre-commit", "#!/bin/sh\necho mine\n")
-        code, out = self.setup()
+        code, out = self.setup(git_version="2.39.5")
         self.assertEqual(code, 0, out)
-        self.assertIn("echo mine", (self.tmp / ".git" / "hooks" / "pre-commit").read_text(encoding="utf-8"))
-        self.assertIn("省略", out)
+        self.assertEqual((self.tmp / ".git" / "hooks" / "pre-commit").read_text(encoding="utf-8"), "#!/bin/sh\necho mine\n")
+        self.assertIn("isdd 以外のフックが既にある（git の版 2.39", out)
+        self.assertIn("`bash scripts/isdd/pre-commit`", out)
+        self.assertEqual(self.config_hooks(), "")
+
+    # git 2.54 以降では、isdd 以外のフックのファイルに触れず、git の設定に登録する。既存のフックと両方が動く
+    def test_existing_foreign_hook_is_kept_and_config_hook_is_registered(self):
+        self.git("init", "-q")
+        write(self.tmp, ".git/hooks/pre-commit", "#!/bin/sh\necho mine\n")
+        (self.tmp / ".git" / "hooks" / "pre-commit").chmod(0o755)
+        write(self.tmp, ".git/hooks/commit-msg", "#!/bin/sh\necho my-msg-hook\n")
+        (self.tmp / ".git" / "hooks" / "commit-msg").chmod(0o755)
+        code, out = self.setup("--commit-ref", "refs #{番号}", git_version="2.54.0")
+        self.assertEqual(code, 0, out)
+        self.assertEqual((self.tmp / ".git" / "hooks" / "pre-commit").read_text(encoding="utf-8"), "#!/bin/sh\necho mine\n")
+        self.assertIn("登録: git の設定（.git/config）の hook.isdd-pre-commit", out)
+        self.assertIn("hook.isdd-pre-commit.command bash scripts/isdd/pre-commit", self.config_hooks())
+        # 引数は git が付けるので、コマンドに "$1" を書かない
+        self.assertIn("hook.isdd-commit-msg.command bash scripts/isdd/commit-msg\n", self.config_hooks())
+        # 再実行しても登録は 1 つ
+        self.setup("--commit-ref", "refs #{番号}", git_version="2.54.0")
+        self.assertEqual(self.config_hooks().count("hook.isdd-pre-commit.event"), 1)
+        if (git_version_here := subprocess.run(["git", "--version"], capture_output=True, text=True).stdout) and \
+                tuple(int(x) for x in git_version_here.split()[2].split(".")[:2]) >= (2, 54):
+            # 実際の git で、isdd の検査と既存のフックが両方動き、isdd の検査でコミットが止まる
+            self.git("add", "src/hello.py")
+            proc = self.commit_with_hooks("refs #1 x")
+            self.assertNotEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertIn("isdd:", proc.stderr)
+            self.assertIn("mine", proc.stdout + proc.stderr)
+
+    # 設定に登録したあとで、isdd がファイルを置けるようになったら、設定を外して 2 回動かないようにする
+    def test_config_hook_is_removed_when_file_can_be_installed(self):
+        self.git("init", "-q")
+        write(self.tmp, ".git/hooks/pre-commit", "#!/bin/sh\necho mine\n")
+        self.setup(git_version="2.54.0")
+        self.assertIn("hook.isdd-pre-commit", self.config_hooks())
+        (self.tmp / ".git" / "hooks" / "pre-commit").unlink()
+        code, out = self.setup(git_version="2.54.0")
+        self.assertEqual(code, 0, out)
+        self.assertIn("組み込み", out)
+        self.assertIn("2 回動かないよう外した", out)
+        self.assertEqual(self.config_hooks(), "")
 
     def test_dependency_rules_template_created_and_kept(self):
         code, out = self.setup()
@@ -153,10 +205,14 @@ metadata:
 
     def test_check_sh_runs_both_checkers_with_tests_and_granularity(self):
         self.setup("--granularity", "class", "--e2e-dir", "tests_e2e")
-        check_sh = (self.tmp / "scripts" / "isdd" / "check.sh").read_text(encoding="utf-8")
-        self.assertIn('--tests "tests_e2e"', check_sh)
-        self.assertIn('--granularity "class"', check_sh)
-        self.assertIn("dependency_checker.py scripts/isdd/dependencies.json", check_sh)
+        isdd = self.tmp / "scripts" / "isdd"
+        targets = json.loads((isdd / "targets.json").read_text(encoding="utf-8"))
+        self.assertEqual(targets, {"src": ["src"], "granularity": "class", "e2e_dir": "tests_e2e"})
+        check_sh = (isdd / "check.sh").read_text(encoding="utf-8")
+        # 値は check.sh に書かず、targets.json から読む
+        self.assertNotIn("tests_e2e", check_sh)
+        self.assertIn('--tests "$e2e_dir" --granularity "$granularity"', check_sh)
+        self.assertIn('dependency_checker.py scripts/isdd/dependencies.json "${src[@]}"', check_sh)
 
     def test_check_sh_fails_on_dependency_violation(self):
         write(self.tmp, "docs/requirements.md", "| RQ-BK-ID | 業務課題 |\n|---|---|\n| `RQ-BK-X` | 課題 |\n")
@@ -181,18 +237,63 @@ metadata:
     def git(self, *args, cwd=None):
         subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args], cwd=str(cwd or self.tmp), check=True, capture_output=True)
 
+    # core.hooksPath がリポジトリの外（全リポジトリ共通の場所など）なら書き込まず、足す 1 行を報告する
     def test_hooks_path_setting_skips_install_and_reports_the_place(self):
-        self.git("init", "-q")
-        self.git("config", "core.hooksPath", ".husky")
-        code, out = self.setup("--commit-ref", "refs #{番号}")
+        project = self.tmp / "repo"
+        project.mkdir()
+        write(project, "src/hello.py", "def hello():\n    pass\n")
+        outside = self.tmp / "shared-hooks"
+        self.git("init", "-q", cwd=project)
+        self.git("config", "core.hooksPath", str(outside), cwd=project)
+        code, out = run_script("isdd_setup.py", ["--src", "src", "--commit-ref", "refs #{番号}"], cwd=project, scripts_dir=SETUP_DIR,
+                               extra_env={"ISDD_SETUP_GIT_VERSION": "2.53.0"})
         self.assertEqual(code, 0, out)
-        self.assertFalse((self.tmp / ".git" / "hooks" / "pre-commit").exists())
-        self.assertFalse((self.tmp / ".husky" / "pre-commit").exists())
+        self.assertFalse((project / ".git" / "hooks" / "pre-commit").exists())
+        self.assertFalse((outside / "pre-commit").exists())
         self.assertNotIn("組み込み", out)
         self.assertIn("注意: git の設定 core.hooksPath", out)
-        self.assertIn(str((self.tmp / ".husky").resolve()), out)
+        self.assertIn(str(outside.resolve()), out)
         self.assertIn("`bash scripts/isdd/pre-commit`", out)
         self.assertIn('`bash scripts/isdd/commit-msg "$1"`', out)
+        # git 2.54 以降なら、共通の場所には書かず、このリポジトリの設定に登録する
+        code, out = run_script("isdd_setup.py", ["--src", "src"], cwd=project, scripts_dir=SETUP_DIR,
+                               extra_env={"ISDD_SETUP_GIT_VERSION": "2.54.0"})
+        self.assertFalse((outside / "pre-commit").exists())
+        self.assertIn("登録: git の設定（.git/config）の hook.isdd-pre-commit", out)
+        self.assertIn("hook.isdd-pre-commit.command", self.config_hooks(cwd=project))
+
+    # core.hooksPath がリポジトリの中で、フックのファイルが無ければ組み込む。ほかのツールのファイルがあれば書き込まない
+    def test_hooks_path_inside_repository_is_installed(self):
+        self.git("init", "-q")
+        self.git("config", "core.hooksPath", "scripts/githooks")
+        write(self.tmp, "scripts/githooks/post-checkout", "#!/bin/sh\necho other\n")
+        code, out = self.setup("--commit-ref", "refs #{番号}")
+        self.assertEqual(code, 0, out)
+        hooks = self.tmp / "scripts" / "githooks"
+        self.assertIn("bash scripts/isdd/pre-commit", (hooks / "pre-commit").read_text(encoding="utf-8"))
+        self.assertIn('bash scripts/isdd/commit-msg "$1"', (hooks / "commit-msg").read_text(encoding="utf-8"))
+        self.assertNotIn("注意: git の設定 core.hooksPath", out)
+        self.assertIn("このファイルもコミットする", out)
+        # 再実行しても同じ（isdd が作ったファイルは書き直す）
+        code, out = self.setup("--commit-ref", "refs #{番号}")
+        self.assertEqual((hooks / "pre-commit").read_text(encoding="utf-8").count("scripts/isdd/pre-commit"), 1)
+        # 実際に git がそのフックを動かす
+        write(self.tmp, "docs/detail_design.md", "| DS-ID |\n|---|\n")
+        self.git("add", "src/hello.py")
+        proc = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "refs #1 x"],
+                              cwd=self.tmp, capture_output=True, text=True)
+        self.assertNotEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("isdd:", proc.stderr)
+
+    def test_hooks_path_inside_repository_keeps_foreign_hook(self):
+        self.git("init", "-q")
+        self.git("config", "core.hooksPath", "scripts/githooks")
+        write(self.tmp, "scripts/githooks/pre-commit", "#!/bin/sh\nnpm test\n")
+        code, out = self.setup(git_version="2.53.0")
+        self.assertEqual(code, 0, out)
+        self.assertEqual((self.tmp / "scripts" / "githooks" / "pre-commit").read_text(encoding="utf-8"), "#!/bin/sh\nnpm test\n")
+        self.assertIn("注意: git の設定 core.hooksPath", out)
+        self.assertIn("`bash scripts/isdd/pre-commit`", out)
 
     def test_hooks_path_setting_reports_a_call_already_added(self):
         self.git("init", "-q")
@@ -372,7 +473,7 @@ metadata:
         self.assertTrue((isdd / "acceptance_checker.py").exists())
         check_sh = (isdd / "check.sh").read_text(encoding="utf-8")
         self.assertIn('acceptance_checker.py "docs/requirements.md" "docs/detail_design.md" "docs/trace_map.md"', check_sh)
-        self.assertIn('--junit "tests_e2e/results/*.xml"', check_sh)
+        self.assertIn('--junit "$e2e_dir/results/*.xml"', check_sh)
         ignore = (self.tmp / ".gitignore").read_text(encoding="utf-8")
         self.assertIn("*.pyc", ignore)
         self.assertEqual(ignore.count("tests_e2e/results/"), 1)
@@ -406,6 +507,127 @@ metadata:
         self.assertIn("e2e_isolated.py", out.split("次にすること:")[1])
         code, out = self.setup()
         self.assertFalse(runner.exists())
+
+
+class IsddSetupTargetsTest(TempDirMixin, unittest.TestCase):
+    """道具を置くことと値を入れることを分ける（targets.json）。一覧が空のあいだの check.sh の判定"""
+
+    def run_setup(self, *args):
+        return run_script("isdd_setup.py", list(args), cwd=self.tmp, scripts_dir=SETUP_DIR)
+
+    def check(self, *args):
+        return subprocess.run(["bash", "scripts/isdd/check.sh", *args], cwd=self.tmp, capture_output=True, text=True)
+
+    def targets(self):
+        return json.loads((self.tmp / "scripts" / "isdd" / "targets.json").read_text(encoding="utf-8"))
+
+    # 値を 1 つも渡さなくても道具を置ける（要件定義の前）。一覧は空で、実行形態などのファイルは作らない
+    def test_without_values_places_tools_and_empty_list(self):
+        code, out = self.run_setup()
+        self.assertEqual(code, 0, out)
+        isdd = self.tmp / "scripts" / "isdd"
+        for name in ("check.sh", "pre-commit", "isdd_targets.py", "source_scanner.py", "trace_map_checker.py", "VERSION", "dependencies.json"):
+            self.assertTrue((isdd / name).exists(), name)
+        self.assertEqual(self.targets(), {"src": [], "granularity": "function", "e2e_dir": "e2e"})
+        self.assertFalse((isdd / "completeness.json").exists())
+        self.assertIn("isdd-build が設計書から", out)
+
+    # 一覧が空で、ソースらしいファイルも無ければ、検査をせずに通す
+    def test_empty_list_without_source_passes(self):
+        write(self.tmp, "docs/requirements.md", "# 要件定義書\n")
+        self.run_setup()
+        proc = self.check()
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("検査をせずに通します", proc.stdout)
+
+    # isdd 自身の道具、文書、隠しフォルダ（スキルの置き場所）、外部連携の調査で作ったものは、ソースらしいファイルに数えない
+    def test_empty_list_ignores_tools_docs_hidden_and_external_research(self):
+        write(self.tmp, ".agents/skills/isdd-spec/scripts/x.py", "")
+        write(self.tmp, "docs/sample.py", "")
+        write(self.tmp, "external/crm/probe.py", "")
+        write(self.tmp, "external/crm/docs/test.sh", "")
+        write(self.tmp, "node_modules/a/index.js", "")
+        self.run_setup()
+        proc = self.check()
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+    # 一覧が空なのにソースらしいファイルがあれば止め、ファイルと直し方を出す
+    def test_empty_list_with_source_is_rejected(self):
+        write(self.tmp, "app/main.py", "def main():\n    pass\n")
+        write(self.tmp, "external/crm/src/client.py", "")
+        self.run_setup()
+        proc = self.check()
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("app/main.py", proc.stdout)
+        self.assertIn("external/crm/src/client.py", proc.stdout)
+        self.assertIn("isdd-reverse-engineering", proc.stdout)
+        self.assertIn("isdd: ソースディレクトリの一覧が空なのに", proc.stderr)
+
+    # 一覧があるのに対応表が無ければ止める
+    def test_list_without_trace_map_is_rejected(self):
+        write(self.tmp, "src/hello.py", "def hello():\n    pass\n")
+        self.run_setup("--src", "src")
+        proc = self.check()
+        self.assertNotEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("isdd: 対応表チェックにエラー", proc.stderr)
+
+    # 値を渡さずに再実行しても、入れた値は変わらない。--src を渡すと一覧を置き換える
+    def test_rerun_without_values_keeps_values(self):
+        self.run_setup("--src", "src", "--src", "external/crm/src", "--granularity", "class", "--runtime", "cli", "--no-auth", "--external")
+        code, out = self.run_setup()
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.targets(), {"src": ["src", "external/crm/src"], "granularity": "class", "e2e_dir": "e2e"})
+        profile = json.loads((self.tmp / "scripts" / "isdd" / "completeness.json").read_text(encoding="utf-8"))
+        self.assertEqual((profile["runtime"], profile["auth"], profile["external"]), ("cli", False, True))
+        self.assertTrue((self.tmp / "scripts" / "isdd" / "e2e_isolated.py").exists())
+        self.run_setup("--src", "app")
+        self.assertEqual(self.targets()["src"], ["app"])
+        self.assertEqual(self.targets()["granularity"], "class")
+
+    # 以前の版の check.sh に書き込んだ値は、targets.json へ移す
+    def test_values_move_from_old_check_sh(self):
+        write(self.tmp, "scripts/isdd/check.sh",
+              '#!/usr/bin/env bash\n'
+              'python3 scripts/isdd/trace_map_checker.py "docs/detail_design.md" "docs/trace_map.md" "src" "external/crm/src" '
+              '--active-change "docs/active_change" --tests "tests_e2e" --granularity "class" "$@"\n')
+        code, out = self.run_setup()
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.targets(), {"src": ["src", "external/crm/src"], "granularity": "class", "e2e_dir": "tests_e2e"})
+        self.assertIn("以前の版の check.sh", out)
+
+    # 空白を含むパスも 1 つのソースディレクトリとして渡す
+    def test_source_dir_with_space(self):
+        write(self.tmp, "my app/hello.py", "def hello():\n    pass\n")
+        write(self.tmp, "docs/detail_design.md", "| DS-ID |\n|---|\n| `DS-MD-HELLO` |\n")
+        write(self.tmp, "docs/trace_map.md", "| DS-ID | 修飾名 | 備考 |\n|---|---|---|\n| `DS-MD-HELLO` | `my app/hello.py` | |\n")
+        self.run_setup("--src", "my app", "--granularity", "class")
+        proc = self.check()
+        self.assertNotIn("見つかりません", proc.stdout + proc.stderr)
+        self.assertNotIn("isdd: 対応表チェックにエラー", proc.stderr)
+
+    # 実装を始める前の確かめ: 一覧が空ならエラー
+    def test_show_fails_when_list_is_empty(self):
+        self.run_setup()
+        proc = subprocess.run([sys.executable, "scripts/isdd/isdd_targets.py", "show"], cwd=self.tmp, capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertIn("実装を始められません", proc.stdout)
+        self.run_setup("--src", "src")
+        proc = subprocess.run([sys.executable, "scripts/isdd/isdd_targets.py", "show"], cwd=self.tmp, capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+
+    # ソースディレクトリに scripts を入れても、isdd 自身の道具（scripts/isdd）は検査の対象に入らない
+    def test_isdd_tools_are_not_checked_when_scripts_is_a_source_dir(self):
+        write(self.tmp, "scripts/build.py", "import requests\n\ndef build():\n    pass\n")
+        write(self.tmp, "docs/detail_design.md", "| DS-ID |\n|---|\n| `DS-MD-BUILD` |\n")
+        write(self.tmp, "docs/trace_map.md", "| DS-ID | 修飾名 | 備考 |\n|---|---|---|\n| `DS-MD-BUILD` | `scripts/build.py` | |\n")
+        self.run_setup("--src", "scripts", "--granularity", "class")
+        (self.tmp / "scripts" / "isdd" / "dependencies.json").write_text(
+            '{"rules": [{"from": "scripts", "deny": ["subprocess", "argparse"]}]}', encoding="utf-8")
+        proc = self.check("--strict")
+        self.assertIn("ファイル 1 件（", proc.stdout)
+        self.assertIn("確かめたファイル 1 件", proc.stdout)
+        self.assertIn("✓ 対応表チェックに合格しました", proc.stdout)
+        self.assertNotIn("isdd: 依存チェックに違反", proc.stderr)
 
 
 if __name__ == "__main__":

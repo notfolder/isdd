@@ -68,6 +68,7 @@
       "references": [],
       "scripts": [
         "isdd_setup.py",
+        "isdd_targets.py",
         "source_scanner.py",
         "trace_map_checker.py",
         "dependency_checker.py",

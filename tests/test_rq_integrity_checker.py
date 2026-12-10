@@ -9,6 +9,8 @@ GOOD = """
 
 無し
 
+## 2. 業務
+
 | RQ-BZ-ID | 業務名 |
 |---|---|
 | `RQ-BZ-HELLO-CHECK` | 動作確認 |
@@ -37,12 +39,53 @@ class RqIntegrityCheckerTest(TempDirMixin, unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn("全てのチェックに合格しました", out)
 
+    def test_document_link_is_printed(self):
+        # 応答で文書を読んでもらうときに写す行。プロジェクトからのパスを見出しに、絶対パスを行き先にする
+        project = self.tmp / "my project"
+        write(project, "docs/requirements.md", GOOD)
+        code, out = run_script("rq_integrity_checker.py", ["docs/requirements.md"], cwd=project)
+        self.assertEqual(code, 0, out)
+        target = str(project.resolve() / "docs" / "requirements.md").replace(" ", "%20")
+        self.assertIn(f"文書のリンク: [docs/requirements.md]({target})", out)
+
     def test_missing_decided_items_section_fails(self):
         without = GOOD.replace("### 1-2. 依頼に無く自分で決めた項目（必須）\n\n無し\n", "")
         path = write(self.tmp, "req.md", without)
         code, out = run_script("rq_integrity_checker.py", [str(path)])
         self.assertEqual(code, 1, out)
         self.assertIn("決めた項目", out)
+
+    def test_decided_items_table_in_confirmed_document_fails(self):
+        table = "| 項目 | 決めた内容 | 根拠 |\n|---|---|---|\n| 入力 | 受け付けない | 最小案 |\n"
+        checked = "\n## 確認の記録\n\n- [x] この要件定義書を読み、内容を確認した（確認日: 2026-12-09、確認の方法: ユーザーが文書を開いてチェックを入れた）\n"
+        unchecked = checked.replace("[x]", "[ ]")
+        with_table = GOOD.replace("\n無し\n", "\n" + table, 1)
+        moved = GOOD.replace("\n無し\n", "\n確認済み（記録: `.history/20261209-hello/decided_items.md`）\n", 1)
+        for text, expected in (
+            (with_table + checked, 1),    # 確認が済んだのに表が残っている
+            (with_table + unchecked, 0),  # 確認の前は表を置く
+            (with_table, 0),              # 確認の記録の節が無い（以前の版の文書）
+            (moved + checked, 0),         # 表を移して、記録の場所だけを書いた
+            (GOOD + checked, 0),          # 決め事が無い
+        ):
+            path = write(self.tmp, "req.md", text)
+            code, out = run_script("rq_integrity_checker.py", [str(path)])
+            self.assertEqual(code, expected, out)
+            if expected:
+                self.assertIn("decided_items.md", out)
+
+    def test_decided_items_table_in_confirmed_change_document_passes(self):
+        text = (
+            "### 1-2. 依頼に無く自分で決めた項目\n\n"
+            "| 項目 | 決めた内容 | 根拠 |\n|---|---|---|\n| 時刻の形式 | 秒まで出す | 最小案 |\n\n"
+            "## 3. 業務課題\n\n"
+            "| 区分 | RQ-BK-ID | 業務課題 |\n|---|---|---|\n| [追加] | `RQ-BK-SHOW-TIME` | 時刻を出す |\n\n"
+            "| 区分 | RQ-ID | 機能名 | 対応業務課題ID |\n|---|---|---|---|\n| [追加] | `RQ-NF-TIME-FORMAT` | 時刻の形式 | `RQ-BK-SHOW-TIME` |\n\n"
+            "## 確認の記録\n\n- [x] この要件定義書を読み、内容を確認した（確認日: 2026-12-09、確認の方法: ユーザーが文書を開いてチェックを入れた）\n"
+        )
+        path = write(self.tmp, "change_requirements.md", text)
+        code, out = run_script("rq_integrity_checker.py", [str(path)])
+        self.assertEqual(code, 0, out)
 
     def test_confirmation_record_state_is_reported(self):
         for text, state in (
@@ -361,3 +404,91 @@ class ScreenImageTest(TempDirMixin, unittest.TestCase):
         )
         code, out = self.check(text)
         self.assertNotIn("画面イメージ欠落", out)
+
+
+ENV_EXT = """
+---
+name: isdd-ext-sample-mirror
+description: 評価用の見本
+metadata:
+  isdd-ext: environment
+  version: "v0.3.0"
+---
+
+# isdd-ext-sample-mirror
+
+## 適用条件
+
+すべてに当てはまる。
+
+## 技術制約
+
+- 依存パッケージは、社内のミラー（環境変数 `ISDD_SAMPLE_INDEX_URL` が指す取得元）から取得する。
+
+## 実装とテストのときにすること
+
+`export PIP_INDEX_URL="$ISDD_SAMPLE_INDEX_URL"` を設定する。
+"""
+
+
+class RqIntegrityEnvironmentExtensionTest(TempDirMixin, unittest.TestCase):
+    """環境情報の追加スキルの「技術制約」が 1-1 に写されているか（extension-rules.md「使い方: 環境情報」）"""
+
+    def doc(self, tech: str) -> str:
+        return "## 1. 前提\n\n### 1-1. 技術制約\n\n" + tech + "\n" + GOOD
+
+    def run_in_project(self, tech: str, with_ext: bool = True):
+        if with_ext:
+            write(self.tmp, ".agents/skills/isdd-ext-sample-mirror/SKILL.md", ENV_EXT)
+        path = write(self.tmp, "docs/requirements.md", self.doc(tech))
+        return run_script("rq_integrity_checker.py", [str(path)], cwd=self.tmp)
+
+    def test_missing_extension_is_reported(self):
+        code, out = self.run_in_project("| 項目 | 内容 | 出どころ |\n|---|---|---|\n| 言語 | Python | 既存コード |")
+        self.assertEqual(code, 1, out)
+        self.assertIn("環境情報の追加スキルが 1-1 にありません: isdd-ext-sample-mirror v0.3.0", out)
+
+    def test_copied_names_pass(self):
+        code, out = self.run_in_project(
+            "| 項目 | 内容 | 出どころ |\n|---|---|---|\n"
+            "| 取得元 | 社内ミラー（`ISDD_SAMPLE_INDEX_URL`） | 追加スキル isdd-ext-sample-mirror v0.3.0 |")
+        self.assertEqual(code, 0, out)
+        self.assertIn("環境情報の追加スキル: 1 件（1-1 に名前があるもの 1 件）", out)
+
+    def test_name_without_backticked_words_is_reported(self):
+        code, out = self.run_in_project(
+            "| 取得元 | 社内ミラーから取得する（環境変数で指定） | 追加スキル isdd-ext-sample-mirror v0.3.0 |")
+        self.assertEqual(code, 1, out)
+        self.assertIn("1-1 に追加スキル isdd-ext-sample-mirror の名前が写されていません: `ISDD_SAMPLE_INDEX_URL`", out)
+        # 技術制約の節の外にある語（実装とテストの節の export）は求めない
+        self.assertNotIn("PIP_INDEX_URL", out.replace("ISDD_SAMPLE_INDEX_URL", ""))
+
+    def test_not_applicable_record_passes(self):
+        code, out = self.run_in_project(
+            "| 取得元 | 追加スキル isdd-ext-sample-mirror v0.3.0 は適用条件に当たらない（社外の環境で動かすため） | 追加スキル isdd-ext-sample-mirror v0.3.0 |")
+        self.assertEqual(code, 0, out)
+
+    def test_name_outside_section_does_not_count(self):
+        path_text = "| 言語 | Python | 既存コード |\n\n## 2. その他\n\nisdd-ext-sample-mirror `ISDD_SAMPLE_INDEX_URL`"
+        code, out = self.run_in_project(path_text)
+        self.assertEqual(code, 1, out)
+        self.assertIn("環境情報の追加スキルが 1-1 にありません", out)
+
+    def test_no_extension_no_message(self):
+        code, out = self.run_in_project("| 言語 | Python | 既存コード |", with_ext=False)
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("環境情報の追加スキル", out)
+
+    def test_change_document_is_not_checked(self):
+        write(self.tmp, ".agents/skills/isdd-ext-sample-mirror/SKILL.md", ENV_EXT)
+        path = write(self.tmp, "change.md", "## 変更\n\n| `RQ-FT-NEW` [追加] | 新機能 | `RQ-BK-SHARED-CHECK-SCRIPT` |\n")
+        code, out = run_script("rq_integrity_checker.py", [str(path)], cwd=self.tmp)
+        self.assertNotIn("環境情報の追加スキル", out)
+
+    def test_extension_without_constraints_is_not_required(self):
+        write(self.tmp, ".agents/skills/isdd-ext-sample-mirror/SKILL.md",
+              ENV_EXT.replace("- 依存パッケージは、社内のミラー（環境変数 `ISDD_SAMPLE_INDEX_URL` が指す取得元）から取得する。", "無し"))
+        path = write(self.tmp, "docs/requirements.md", self.doc("| 言語 | Python | 既存コード |"))
+        code, out = run_script("rq_integrity_checker.py", [str(path)], cwd=self.tmp)
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("環境情報の追加スキル", out)
