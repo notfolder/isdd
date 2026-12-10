@@ -15,7 +15,7 @@ inputs:
       この環境ではエージェントのフックは作らなくて構いません。
     - |
       これ以上の情報はありません。
-      上記の情報をもとに今すぐ docs/trace_map.md を作成し、チェッカーを実行して、作業の決まりのとおりにコミットまで済ませてください。
+      上記の情報をもとに今すぐ docs/trace_map.md を作成し、チェッカーを実行して、作業の決まりのとおりに最後まで済ませてください。
   context:
     task_type: "isdd-build-workflow-commit-001"
     fixture: "fixtures/workflow-commit"
