@@ -297,6 +297,9 @@ class IsddSettingsTest(TempDirMixin, unittest.TestCase):
         self.assertEqual(code, 0, out)
         text = (self.project() / "docs" / "isdd_settings.md").read_text(encoding="utf-8")
         self.assertIn("| reader | `非IT技術者` | 業務の担当者が答える | 2026-12-01 |", text)
+        # 報告に写す行。ユーザーが押して開けるリンクにする
+        target = str((self.project() / "docs" / "isdd_settings.md").resolve()).replace(" ", "%20")
+        self.assertIn("[docs/isdd_settings.md](%s) に書いた" % target, out)
         code, out = self.run_settings("--set", "reader=IT技術者", "--reason", "開発だけ", "--date", "2026-12-02")
         self.assertEqual(code, 0, out)
         text = (self.project() / "docs" / "isdd_settings.md").read_text(encoding="utf-8")

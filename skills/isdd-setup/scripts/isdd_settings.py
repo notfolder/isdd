@@ -238,6 +238,14 @@ def build_schema(exts: List[dict], errors: List[str]) -> Tuple[Dict[str, dict], 
     return schema, overrides
 
 
+def file_link(cwd: Path, rel: Path) -> str:
+    """ユーザーが押して開ける Markdown のリンク（[プロジェクトからのパス](絶対パス)）を返す"""
+    target = str((cwd / rel).resolve())
+    for ch, code in ((' ', '%20'), ('(', '%28'), (')', '%29'), ('<', '%3C'), ('>', '%3E')):
+        target = target.replace(ch, code)
+    return "[%s](%s)" % (rel, target)
+
+
 def value_error(entry: dict, value: str, settings_names: List[str]) -> Optional[str]:
     if value == "":
         return "値が空"
@@ -700,13 +708,13 @@ def main() -> int:
                 return 1
             date = args.date or datetime.date.today().isoformat()
             write_project(cwd, name, value, args.reason.strip(), date)
-            print("%s に書いた: %s = %s（理由: %s、%s）" % (PROJECT_FILE, name, value, args.reason.strip(), date))
+            print("%s に書いた: %s = %s（理由: %s、%s）" % (file_link(cwd, PROJECT_FILE), name, value, args.reason.strip(), date))
         else:
             if not (cwd / PROJECT_FILE).is_file():
                 print("%s が無いので、消すものは無い" % PROJECT_FILE)
                 return 0
             write_project(cwd, args.unset.strip(), None, "", "")
-            print("%s から消した: %s" % (PROJECT_FILE, args.unset.strip()))
+            print("%s から消した: %s" % (file_link(cwd, PROJECT_FILE), args.unset.strip()))
         after = resolve(cwd)
         for e in after["errors"]:
             print("エラー: " + e)
