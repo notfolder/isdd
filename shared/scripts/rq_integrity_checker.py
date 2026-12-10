@@ -25,6 +25,10 @@ RQ Integrity Checker Script
   （正本に無い ID は、既存の要件が満たされていない不具合ではなく、要件の追加になるため）。
   [追加] の行を書いた不具合の記録はエラーにする（要件を足すなら変更要件定義書に書く）。
 
+文書のリンク:
+  出力の先頭に「文書のリンク: [プロジェクトからのパス](絶対パス)」を出す。応答で文書を読んでもらうときに、
+  ユーザーが押して開けるよう、エージェントがこの行をそのまま写す。空白と括弧は %20 などに置き換える。
+
 使用方法:
   python3 rq_integrity_checker.py <requirements.md | change_requirements.md | bug_report.md> [--base <requirements.md>] [--require-confirmed]
 
@@ -106,6 +110,17 @@ def _get_category(id_str: str) -> str:
 def _is_context_id(id_str: str) -> bool:
     """BKマッピング不要のコンテキストIDか判定"""
     return any(id_str.startswith(p) for p in CONTEXT_PREFIXES)
+
+
+def file_link(path: Path) -> str:
+    """ユーザーが押して開ける Markdown のリンク（[プロジェクトからのパス](絶対パス)）を返す"""
+    absolute = os.path.abspath(str(path))
+    cwd = os.getcwd()
+    label = os.path.relpath(absolute, cwd) if absolute.startswith(cwd + os.sep) else str(path)
+    target = absolute
+    for ch, code in ((' ', '%20'), ('(', '%28'), (')', '%29'), ('<', '%3C'), ('>', '%3E')):
+        target = target.replace(ch, code)
+    return f"[{label}]({target})"
 
 
 class RQIntegrityChecker:
@@ -575,6 +590,7 @@ class RQIntegrityChecker:
     def run(self) -> bool:
         """全チェックを実行する"""
         print("RQ Integrity Checker\n" + "=" * 50)
+        print(f"文書のリンク: {file_link(self.rq_file)}")
 
         if not self.parse():
             return False

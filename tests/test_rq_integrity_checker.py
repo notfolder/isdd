@@ -39,6 +39,15 @@ class RqIntegrityCheckerTest(TempDirMixin, unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn("全てのチェックに合格しました", out)
 
+    def test_document_link_is_printed(self):
+        # 応答で文書を読んでもらうときに写す行。プロジェクトからのパスを見出しに、絶対パスを行き先にする
+        project = self.tmp / "my project"
+        write(project, "docs/requirements.md", GOOD)
+        code, out = run_script("rq_integrity_checker.py", ["docs/requirements.md"], cwd=project)
+        self.assertEqual(code, 0, out)
+        target = str(project.resolve() / "docs" / "requirements.md").replace(" ", "%20")
+        self.assertIn(f"文書のリンク: [docs/requirements.md]({target})", out)
+
     def test_missing_decided_items_section_fails(self):
         without = GOOD.replace("### 1-2. 依頼に無く自分で決めた項目（必須）\n\n無し\n", "")
         path = write(self.tmp, "req.md", without)

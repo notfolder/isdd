@@ -27,6 +27,7 @@
 |---|---|---|
 | 「1-2. 依頼に無く自分で決めた項目」の節を必ず置く（無ければ「無し」）。変更要件定義書も同じ | rq_integrity_checker | `test_missing_decided_items_section_fails`、`test_valid_document_passes` |
 | 「確認の記録」がチェック済みの正本に、1-2 の表が残っていれば問題にする（表は履歴のフォルダの `decided_items.md` へ移す）。未チェックの文書、節が無い文書、変更要件定義書は問題にしない | rq_integrity_checker | `test_decided_items_table_in_confirmed_document_fails`、`test_decided_items_table_in_confirmed_change_document_passes` |
+| 確認を求める応答で、文書を押して開ける Markdown のリンクで示す（isdd-spec の SKILL.md「1 回目: 要件定義書の確認」）。チェッカーが「文書のリンク: [プロジェクトからのパス](絶対パス)」を出し、空白は `%20` にする | rq_integrity_checker | `test_document_link_is_printed` |
 | 末尾の「確認の記録」の節の状態（チェック済み / 未チェック / 節なし）を出力に書く。数えるのはこの節の中のチェック欄だけ | rq_integrity_checker | `test_confirmation_record_state_is_reported`、`test_checkbox_outside_confirmation_section_is_not_counted` |
 | `--require-confirmed` を付けると、節があって未チェックのときだけ問題にする。節が無い文書（以前の版）は問題にしない | rq_integrity_checker | `test_require_confirmed_fails_only_when_unchecked`、`test_require_confirmed_passes_document_without_section` |
 | 環境情報の追加スキルの名前が「1-1. 技術制約」に無ければ問題にする。名前があれば、追加スキルの「技術制約」の節で ` で囲んだ語が 1-1 に無いと問題にする（「適用条件に当たらない」と書いたものと、技術制約の節の外の語は求めない）。追加スキルが無いとき、「技術制約」が「無し」の追加スキル、変更要件定義書は確かめない（extension-rules.md「使い方: 環境情報」） | rq_integrity_checker | `test_extension_without_constraints_is_not_required`、`test_missing_extension_is_reported`、`test_copied_names_pass`、`test_name_without_backticked_words_is_reported`、`test_not_applicable_record_passes`、`test_name_outside_section_does_not_count`、`test_no_extension_no_message`、`test_change_document_is_not_checked` |

@@ -213,7 +213,7 @@ bash scripts/isdd/check.sh --strict
 
 ## 次のステップ
 
-完了を報告するときに、次を案内する。正本と対応表が揃ったので、プロジェクトは「isdd で運用している」状態になった。
+完了を報告するときに、次を案内する。正本と対応表が揃ったので、プロジェクトは「isdd で運用している」状態になった。報告では、`docs/requirements.md`・`docs/detail_design.md`・`docs/trace_map.md` を、ユーザーが押して開けるように `[docs/requirements.md](/絶対パス/docs/requirements.md)` の形の Markdown のリンクで示す（絶対パスは `pwd` の出力につなげ、空白は `%20` にする）。
 
 - 既存コードに機能を追加・変更したい場合: `isdd-spec` で始める（要件定義書があるので変更フローになる）
 - 既存コードの仕様化だけが目的の場合: ここで完了。以後コードを変えたら `isdd-build` の実装後レビューで整合を確かめる
