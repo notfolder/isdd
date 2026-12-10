@@ -1,0 +1,20 @@
+
+<testsuites time='0.00' tests='4' errors='0' skip='1' failures='1'>
+	<testsuite name='Run 1 of 1' tests='4' time='0.00' failures='1' errors='0' skip='1' timestamp='2026-12-10T03:03:07'>
+		<testcase classname='e2e.order_spec_lua:2' time='0.00' name='注文 作れる'/>
+		<testcase classname='e2e.order_spec_lua:3' time='0.00' name='注文 失敗する'>
+			<failure>e2e/order_spec.lua:3: Expected objects to be equal.
+Passed in:
+(number) 2
+Expected:
+(number) 1
+stack traceback:
+	e2e/order_spec.lua:3: in function &lt;e2e/order_spec.lua:3&gt;
+</failure>
+		</testcase>
+		<testcase classname='e2e.order_spec_lua:4' time='0.00' name='注文 まだ'>
+			<skipped/>
+		</testcase>
+		<testcase classname='e2e/sub.cancel_spec_lua:1' time='0.00' name='取消 取り消せる'/>
+	</testsuite>
+</testsuites>

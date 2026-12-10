@@ -135,6 +135,52 @@ class RealFrameworkOutputTest(TempDirMixin, unittest.TestCase):
         self.assert_verdicts(out, "未実行", "未実行", "未実行")
         self.assertIn("JEST_JUNIT_ADD_FILE_ATTRIBUTE=true", out)
 
+    # LuaUnit: classname は表の名前か "[TestFunctions]" で、ファイルが分からない。name が 1 つのファイルにだけあれば結ぶ
+    def test_luaunit_names_found_in_one_file(self):
+        out = self.verdicts("luaunit.xml", ["e2e/order_e2e.lua::test_create_order", "e2e/order_e2e.lua::TestOrder.test_failing_order",
+                                            "e2e/order_e2e.lua::TestOrder.test_skipped_order"])
+        self.assert_verdicts(out, "未実行", "不合格", "未実行")     # 中身の無いファイルでは名前が見つからない
+        write(self.tmp, "e2e/order_e2e.lua", (REAL_RESULTS.parent / "luaunit_order_e2e.lua").read_text(encoding="utf-8"))
+        rows = ["e2e/order_e2e.lua::test_create_order", "e2e/order_e2e.lua::TestOrder.test_failing_order",
+                "e2e/order_e2e.lua::TestOrder.test_skipped_order"]
+        out = self.verdicts_keep_files("luaunit.xml", rows)
+        self.assert_verdicts(out, "合格", "不合格", "未実行")
+        out = self.verdicts_keep_files("luaunit.xml", ["e2e/order_e2e.lua::test_cancel_order", "e2e/order_e2e.lua", "e2e/other_e2e.lua::test_create_order"])
+        self.assert_verdicts(out, "合格", "未実行", "未実行")       # 表の名前を省いた行も結ぶ。別のファイルの行には結ばない
+
+    # 同じ名前が 2 つのテストファイルにあれば、どちらのものか分からないので結ばない
+    def test_luaunit_name_in_two_files_is_not_matched(self):
+        write(self.tmp, "e2e/order_e2e.lua", (REAL_RESULTS.parent / "luaunit_order_e2e.lua").read_text(encoding="utf-8"))
+        write(self.tmp, "e2e/copy_e2e.lua", "function test_create_order() end\n")
+        out = self.verdicts_keep_files("luaunit.xml", ["e2e/order_e2e.lua::test_create_order", "e2e/order_e2e.lua::TestOrder.test_cancel_order",
+                                                       "e2e/order_e2e.lua::test_cancel_order"])
+        self.assert_verdicts(out, "未実行", "合格", "合格")
+
+    # busted: classname はディレクトリとファイル名（"." を "_" に）と行。テストのディレクトリのファイルと照らして、ファイルの行に結ぶ
+    def test_busted_file_rows(self):
+        out = self.verdicts_keep_files("busted.xml", ["e2e/sub/cancel_spec.lua", "e2e/order_spec.lua", "e2e/other_spec.lua"])
+        self.assert_verdicts(out, "合格", "不合格", "未実行")
+
+    def verdicts_keep_files(self, result_name, rows):
+        """verdicts と同じだが、行のファイルを空で上書きしない（中身から名前を探す照合のため）"""
+        for q in rows:
+            f = self.tmp / q.split("::")[0]
+            if not f.exists():
+                write(self.tmp, q.split("::")[0], "\n")
+        write(self.tmp, "docs/requirements.md", REQ)
+        write(self.tmp, "docs/detail_design.md", DESIGN)
+        ids = ("DS-TS-ORDER-E2E", "DS-TS-CANCEL-E2E", "DS-TS-RESPONSE-TIME")
+        write(self.tmp, "docs/trace_map.md", "| DS-ID | 修飾名 | 備考 |\n|---|---|---|\n"
+              + "".join(f"| `{ds}` | `{q}` | |\n" for ds, q in zip(ids, rows)))
+        write(self.tmp, "e2e/results/result.xml", (REAL_RESULTS / result_name).read_text(encoding="utf-8"))
+        for f in (self.tmp / "e2e").rglob("*.lua"):
+            os.utime(f, (946684800, 946684800))     # 結果の XML の時刻より古くする（要再実行にしない）
+        code, out = run_script("acceptance_checker.py",
+                               ["docs/requirements.md", "docs/detail_design.md", "docs/trace_map.md",
+                                "--junit", "e2e/results/*.xml", "--tests", "e2e"], cwd=self.tmp)
+        self.assertEqual(code, 0, out)
+        return out
+
     def test_swift_xctest_xunit_output(self):
         out = self.verdicts("swift.xml", ["Tests/AppTests/OrderTests.swift::OrderTests.testCancelOrder",
                                           "Tests/AppTests/OrderTests.swift::OrderTests.testFailingOrder",

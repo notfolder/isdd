@@ -28,6 +28,11 @@ Acceptance Checker Script（受け入れ判定）
   - go test: name の "/サブテスト" は除く。classname はパッケージなのでファイルは不明（名前だけで結ぶ）
   - JUnit（Java）: classname の末尾のクラス名とメソッド名で "OrderTest.testCancel" の形に結ぶ
   - jest 系: name がテストの説明文で関数名が無いので、ファイル単位の行（file 属性）でだけ結ぶ
+  - LuaUnit など、classname がどのテストファイルも指さない形: name がテストのディレクトリの 1 つのファイルにだけ
+    単語としてあれば、そのファイルのテストとして結ぶ（2 つ以上のファイルにあれば結ばない）。name の先頭の
+    "classname." は除く（LuaUnit の "TestOrder.test_x"）
+  - busted: classname "e2e/sub.cancel_spec_lua:12"（ディレクトリ.ファイル名の "." を "_" にしたもの:行）を、
+    テストのディレクトリのファイルと照らしてファイルに直す。name は説明文なので、ファイル単位の行でだけ結ぶ
   - テストファイルだけを指す行は、そのファイルの testcase 全部が通れば合格
 
 判定:
@@ -266,7 +271,9 @@ class TestCase:
         if not self.file and _looks_like_source_path(classname):
             self.file = classname.replace('\\', '/')
             classname = ''
-        # pytest "[param]"、go "/subtest"、NUnit "(引数)" を除いた名前
+        # pytest "[param]"、go "/subtest"、NUnit "(引数)" を除いた名前。LuaUnit は name の先頭に "classname." を付ける
+        if classname and name.startswith(classname + '.'):
+            name = name[len(classname) + 1:]
         base = re.split(r'[\[/(]', name, maxsplit=1)[0].strip()
         self.base_name = base
         # pytest の classname "e2e.test_x.TestFoo" / Java "com.example.OrderTest"
@@ -419,7 +426,53 @@ def newest_mtime(dirs: List[Path]) -> Optional[datetime]:
     return newest
 
 
-def match_cases(qualified: str, cases: List[TestCase]) -> List[TestCase]:
+class TestFiles:
+    """テストのディレクトリのファイル（結果の置き場所 results/ を除く）。classname がどのファイルも指さない testcase を、
+    name が 1 つのファイルにだけあるときにそのファイルへ結ぶために使う"""
+
+    def __init__(self, test_dirs: List[str]):
+        self.texts: Dict[str, str] = {}
+        for d in test_dirs:
+            base = Path(d)
+            if not base.is_dir():
+                continue
+            for f in sorted(base.rglob('*')):
+                if not f.is_file() or 'results' in f.relative_to(base).parts[:-1] or f.suffix.lower() == '.xml':
+                    continue
+                try:
+                    self.texts[f.as_posix()] = f.read_text(encoding='utf-8')
+                except (OSError, UnicodeDecodeError):
+                    continue
+        self._owner: Dict[str, Optional[str]] = {}
+
+    def resolve_busted(self, cases: List['TestCase']) -> None:
+        """busted の classname（"e2e/sub.cancel_spec_lua:12"）が指すテストファイルを、testcase のファイルにする"""
+        forms = {}
+        for f in self.texts:
+            parent, _, fname = f.rpartition('/')
+            forms[(parent + '.' if parent else '') + fname.replace('.', '_')] = f
+        for c in cases:
+            m = re.fullmatch(r'(?:\./)?(.+):\d+', c.classname)
+            if c.file or not m:
+                continue
+            hit = forms.get(m.group(1)) or next((f for k, f in forms.items() if m.group(1).endswith('/' + k)), None)
+            if hit:
+                c.file, c.class_simple, c.module_path = hit, '', ''
+
+    def points_nowhere(self, case: 'TestCase') -> bool:
+        """classname などから読んだファイルの手がかりが、どのテストファイルにも当たらない"""
+        return bool(self.texts) and not any(case.matches_file(f) for f in self.texts)
+
+    def only_file_with(self, name: str) -> Optional[str]:
+        """name を単語として含むテストファイルが 1 つだけなら、そのパス"""
+        if name not in self._owner:
+            pat = re.compile(r'(?<![\w])' + re.escape(name) + r'(?![\w])')
+            hits = [f for f, t in self.texts.items() if pat.search(t)]
+            self._owner[name] = hits[0] if len(hits) == 1 else None
+        return self._owner[name]
+
+
+def match_cases(qualified: str, cases: List[TestCase], test_files: Optional[TestFiles] = None) -> List[TestCase]:
     """対応表の修飾名に結べる testcase"""
     if '::' not in qualified:
         return [c for c in cases if c.matches_file(qualified)]
@@ -435,7 +488,9 @@ def match_cases(qualified: str, cases: List[TestCase]) -> List[TestCase]:
         if cls and c.class_simple and c.class_simple != cls:
             continue
         if c.file_known() and not c.matches_file(rel) and not (cls and c.class_simple == cls):
-            continue
+            # classname がどのテストファイルも指さない（LuaUnit の "[TestFunctions]" など）ときは、name のあるファイルが 1 つだけなら結ぶ
+            if not (test_files and test_files.points_nowhere(c) and test_files.only_file_with(name) == rel):
+                continue
         out.append(c)
     return out
 
@@ -621,6 +676,8 @@ def main() -> int:
     for pat in junit_patterns:
         xml_paths.extend(Path(p) for p in sorted(glob.glob(pat, recursive=True)))
     cases = read_junit(xml_paths)
+    test_files = TestFiles(test_dirs)
+    test_files.resolve_busted(cases)
     print(f"結果ファイル: {len(xml_paths)} 件、testcase: {len(cases)} 件")
 
     stale = False
@@ -645,7 +702,7 @@ def main() -> int:
         # 行（テスト関数かテストファイル）ごとに判定してからまとめる。1 行の合格で、ほかの行の未実行を隠さない
         row_results: List[str] = []
         for q in rows:
-            found = match_cases(q, cases)
+            found = match_cases(q, cases, test_files)
             ts_tests[ds].append(q)
             if any(c.status == 'fail' for c in found):
                 row_results.append('不合格')
@@ -664,7 +721,7 @@ def main() -> int:
                 break
 
     # 結果はあるのに、ファイルが分からない形式のためにテストファイルの行へ結べなかったとき、出し方を案内する
-    unmatched_file_rows = [q for ds, rows in ts_tests.items() for q in rows if '::' not in q and not match_cases(q, cases)]
+    unmatched_file_rows = [q for ds, rows in ts_tests.items() for q in rows if '::' not in q and not match_cases(q, cases, test_files)]
     if unmatched_file_rows and any(not c.file_known() for c in cases):
         warnings.append("結果の XML に、どのテストファイルの結果かが入っていない testcase がある（" + "、".join(unmatched_file_rows[:3])
                         + " に結べない）。jest-junit は addFileAttribute を \"true\" にする（環境変数 JEST_JUNIT_ADD_FILE_ATTRIBUTE=true）。"
