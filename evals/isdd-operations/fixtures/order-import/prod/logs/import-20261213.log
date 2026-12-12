@@ -1,0 +1,11 @@
+2026-12-13T01:00:02 start file=prod/inbox/orders-20261213.csv
+Traceback (most recent call last):
+  File "/srv/order-import/src/order_import.py", line 101, in <module>
+    sys.exit(main(sys.argv))
+  File "/srv/order-import/src/order_import.py", line 91, in main
+    OrderImporter(os.environ.get("ORDER_IMPORT_LOG")).import_file(argv[2], argv[3], argv[4])
+  File "/srv/order-import/src/order_import.py", line 54, in import_file
+    orders.append(self.to_order(row))
+  File "/srv/order-import/src/order_import.py", line 31, in to_order
+    quantity = self.parse_quantity(row[3].strip())
+IndexError: list index out of range

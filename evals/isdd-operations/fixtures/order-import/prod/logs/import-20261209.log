@@ -1,0 +1,2 @@
+2026-12-09T01:00:02 start file=prod/inbox/orders-20261209.csv
+2026-12-09T01:00:57 end read=10000 saved=9990 skipped=10 seconds=55
