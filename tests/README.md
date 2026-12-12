@@ -200,6 +200,8 @@
 | 鎖が 2 本以上あるときは `org` が必須。`org` で選ぶと、選ばなかった設定スキルを「使わない」に出す | isdd_settings | `test_two_departments_need_org` |
 | 親が入っていない、親がめぐる、`org` が入っていない設定スキルを指すとエラー | isdd_settings | `test_missing_parent_and_cycle`、`test_org_must_name_installed_settings` |
 | 決められていない設定名、選べない値、URL でない URL の値はエラー | isdd_settings | `test_unknown_setting_name_is_error`、`test_invalid_value_is_error`、`test_url_type_is_checked` |
+| `operations.execute` は、追加スキルが無くても既定値 `提案まで` で出し、`承認して実行` を入れられ、ほかの値はエラー（extension-rules.md「isdd 本体が決める設定」） | isdd_settings | `test_operations_execute_default_and_choices` |
+| 環境情報の追加スキルの省いてよい節「運用の情報の取り方」があっても検査を通す（extension-authoring.md） | isdd_ext_check | `test_optional_operations_heading_in_environment_passes` |
 | 使う作業の決まりの必須の設定値が無ければ「未設定（必須）」に出す。作業の決まりが 2 つ以上で決まらないときは `workflow` だけを聞く。`git remote` の接続先で決まるならそれを使う | isdd_settings | `test_required_value_of_active_workflow_is_missing`、`test_two_workflows_need_choice`、`test_workflow_from_git_remote` |
 | 用語集は、プロジェクト → 下の段 → 上の段の順に先の説明を使う | isdd_settings | `test_glossary_project_first_then_lower_level` |
 | `--set` は理由を必須にし、ファイルが無ければ作り、同じ設定名の行を置き換える。決められていない設定名と固定された値は書かない。`--unset` で消す | isdd_settings | `test_set_creates_file_and_replaces_row`、`test_set_requires_reason_and_known_name`、`test_set_refuses_fixed_value`、`test_unset_removes_row` |

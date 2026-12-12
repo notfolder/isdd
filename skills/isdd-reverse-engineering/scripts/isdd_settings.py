@@ -96,6 +96,9 @@ for _name, _what in (("model.design", "設計の段階"), ("model.build", "実�
                      ("model.analysis", "既存コードの解析（逆引き）")):
     BODY_SETTINGS.append({"name": _name, "choices": [MODEL_SAME] + list(MODEL_TIERS), "type": None, "default": MODEL_SAME,
                           "description": "%sを任せるサブエージェントのモデルの等級" % _what})
+BODY_SETTINGS.append({"name": "operations.execute", "choices": ["提案まで", "承認して実行"], "type": None, "default": "提案まで",
+                      "description": "isdd-operations が本番を変える操作を行うか。提案までは調べることと案・手順の提示まで。"
+                                     "承認して実行は 1 回ごとに承認を受けてから実行する"})
 MODEL_SETTINGS = tuple(s["name"] for s in BODY_SETTINGS if s["name"].startswith("model."))
 BODY_REQUIRED: Dict[str, bool] = {"reader": False, "org": False, "workflow": False, "pr.target": False}
 

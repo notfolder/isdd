@@ -27,6 +27,7 @@ MERMAID_KINDS = ("flowchart", "sequenceDiagram")
 # 出どころの文言を変えたら、マニュアルの該当する所を直してから、この表を直す。
 # マニュアルからその説明を消したら、この表の行も消す。
 QUOTED: List[Tuple[str, str]] = [
+    ("運用の報告", "skills/isdd-operations/SKILL.md"),
     ("### 要約", "skills/isdd-spec/SKILL.md"),
     ("### 自分で決めた項目（1-2 の表）", "skills/isdd-spec/SKILL.md"),
     ("### 答えをもらえていないこと", "skills/isdd-spec/SKILL.md"),

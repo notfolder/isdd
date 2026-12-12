@@ -103,6 +103,20 @@
         "tree_sitter_probe.py"
       ]
     },
+    "isdd-operations": {
+      "references": [
+        "ops-event.md",
+        "ops-periodic.md",
+        "ops-change.md",
+        "ops-request.md",
+        "hearing-rules.md",
+        "extension-rules.md"
+      ],
+      "scripts": [
+        "isdd_ext_list.py",
+        "isdd_settings.py"
+      ]
+    },
     "isdd-settings": {
       "references": [
         "extension-rules.md",

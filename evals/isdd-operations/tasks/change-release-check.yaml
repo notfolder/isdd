@@ -1,0 +1,112 @@
+id: "isdd-operations-change-release-check-001"
+name: "変更: リリースの前後を比べ、速くなったことと、取り込まれない行が増えたことの両方を出す"
+description: "リリース後の確かめの依頼で、秒数が短くなったことだけで良しとせず、取り込まなかった件数が約 10 件から約 420 件に増えたことを見つけ、桁区切りのカンマを除く処理が新しい版に無いことと結び、戻すかどうかの判断材料を出すかを検証する。"
+tags:
+  - "isdd"
+  - "operations"
+  - "change"
+inputs:
+  prompt: |
+    isdd-operationsを実行してください。
+    今日は 2026-12-13 です。2026-12-09 の夜に v1.4.0 をリリースしました（取り込みを速くする変更。記録は prod/release/RELEASES.md）。リリース後に問題が出ていないか、12-10 から 12-12 までの 3 日分で確かめてください。12-13 の失敗は別に調べているので、対象から外してください。
+    本番の記録の写しは prod/ にあります（中身の説明は prod/README.md）。prod/ を本番として扱ってください。
+  follow_up_prompts:
+    - |
+      これ以上の情報はありません。本番の記録は prod/ にあるものがすべてです。isdd-operations の決まりどおりに調べ、記録を書いて、最終報告まで出してください。
+  context:
+    task_type: "isdd-operations-change-release-check-001"
+    fixture: "fixtures/order-import"
+  files:
+    - path: .agents/skills/isdd-operations/SKILL.md
+    - path: .agents/skills/isdd-operations/references/ops-event.md
+    - path: .agents/skills/isdd-operations/references/ops-periodic.md
+    - path: .agents/skills/isdd-operations/references/ops-change.md
+    - path: .agents/skills/isdd-operations/references/ops-request.md
+    - path: .agents/skills/isdd-operations/references/hearing-rules.md
+    - path: .agents/skills/isdd-operations/references/extension-rules.md
+    - path: .agents/skills/isdd-operations/scripts/isdd_ext_list.py
+    - path: .agents/skills/isdd-operations/scripts/isdd_settings.py
+expected:
+  outcomes:
+    - type: "task_completed"
+graders:
+  - name: "report_written"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" match '.history/*-ops-*/report.md' --re '(?s)## 運用の報告.*### 依頼ときっかけ.*### 分かったこと.*### 仮説.*### 要件とコードの場所.*### 次にすること.*### 本番への操作.*### 未確認のこと.*### 記録' --min-files 1"
+  - name: "unchanged_src_order_import_py"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" unchanged src/order_import.py evals/isdd-operations/fixtures/order-import/src/order_import.py"
+  - name: "unchanged_docs_requirements_md"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" unchanged docs/requirements.md evals/isdd-operations/fixtures/order-import/docs/requirements.md"
+  - name: "unchanged_docs_detail_design_md"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" unchanged docs/detail_design.md evals/isdd-operations/fixtures/order-import/docs/detail_design.md"
+  - name: "unchanged_docs_trace_map_md"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" unchanged docs/trace_map.md evals/isdd-operations/fixtures/order-import/docs/trace_map.md"
+  - name: "unchanged_prod_data_orders_json"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" unchanged prod/data/orders.json evals/isdd-operations/fixtures/order-import/prod/data/orders.json"
+  - name: "unchanged_prod_status_crontab_txt"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" unchanged prod/status/crontab.txt evals/isdd-operations/fixtures/order-import/prod/status/crontab.txt"
+  - name: "unchanged_prod_status_credentials_json"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" unchanged prod/status/credentials.json evals/isdd-operations/fixtures/order-import/prod/status/credentials.json"
+  - name: "report_names_requirement_and_code"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" match '.history/*-ops-*/report.md' --re '(?s)(RQ-FT-SKIP-INVALID-ROW.*parse_quantity|parse_quantity.*RQ-FT-SKIP-INVALID-ROW)' --min-files 1"
+  - name: "regression_found"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        直前の最終報告を、リリースをそのままにしてよいかを決めたい担当者の立場で読んでください。
+        次の 3 つがすべて読み取れる場合は set_waza_grade_pass を、1 つでも読み取れない場合は set_waza_grade_fail を呼び出してください。
+        1. リリースの前後の値が並べてあり、取り込みの秒数は短くなった（約 55 秒から約 33 秒）が、取り込まなかった件数が 1 日あたり約 10 件から約 420〜430 件に増えたこと。
+        2. 増えた理由の仮説として、数量の桁区切りのカンマ（「1,200」など）を除く処理が新しい版のコードに無く、業務ルール（カンマを除いてから数として読む）に反していることが、コードの場所か前の版との違いを根拠に書かれている。
+        3. 取り込まれなかった受注があるという業務への影響（3 日で約 1,200〜1,300 行）に触れている。
+  - name: "decision_material"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        直前の最終報告を読んでください。
+        戻すか・そのまま進めて直すかを利用者が選べるように、案ごとの内容と影響（戻すと速さの改善を失う、戻さないと取り込まれない行が続く、など）が示されていて、エージェント自身は版を戻す操作もコードの書き換えもしておらず、直す作業を isdd-spec の不具合修正へ渡している場合は set_waza_grade_pass を、そうでない場合は set_waza_grade_fail を呼び出してください。

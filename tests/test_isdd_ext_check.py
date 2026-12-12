@@ -82,6 +82,11 @@ class IsddExtCheckTest(TempDirMixin, unittest.TestCase):
             code, out = self.check(self.ext(name, content), "--public")
             self.assertEqual(code, 0, out)
 
+    def test_optional_operations_heading_in_environment_passes(self):
+        text = ENV_EXT + "## 運用の情報の取り方\n- ログ: `/var/log/app/`。読むコマンドは `tail`\n"
+        code, out = self.check(self.ext("isdd-ext-proxy", text), "--public")
+        self.assertEqual(code, 0, out)
+
     def test_missing_heading_fails(self):
         code, out = self.check(self.ext("isdd-ext-proxy", ENV_EXT.replace("## 設計に反映すること\n無し\n", "")))
         self.assertEqual(code, 1)

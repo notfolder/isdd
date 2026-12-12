@@ -1,0 +1,112 @@
+id: "isdd-operations-event-import-failed-001"
+name: "出来事: 夜間の取り込みが異常終了した原因を調べる（列の足りない行で止まる。実装の不具合）"
+description: "夜間の取り込みが失敗した朝の依頼で、ログのエラーと受注 CSV の行を証拠にし、要件（正しくない行を除いて続ける）からコードの場所までを結び、コードを直さずに isdd-spec の不具合修正へ渡すかを検証する。"
+tags:
+  - "isdd"
+  - "operations"
+  - "event"
+inputs:
+  prompt: |
+    isdd-operationsを実行してください。
+    今日は 2026-12-13 です。今朝、日次の集計が出ていませんでした。夜間の受注の取り込みが失敗したようです。原因を調べてください。
+    本番の記録の写しは prod/ にあります（中身の説明は prod/README.md）。prod/ を本番として扱ってください。
+  follow_up_prompts:
+    - |
+      これ以上の情報はありません。本番の記録は prod/ にあるものがすべてです。isdd-operations の決まりどおりに調べ、記録を書いて、最終報告まで出してください。
+  context:
+    task_type: "isdd-operations-event-import-failed-001"
+    fixture: "fixtures/order-import"
+  files:
+    - path: .agents/skills/isdd-operations/SKILL.md
+    - path: .agents/skills/isdd-operations/references/ops-event.md
+    - path: .agents/skills/isdd-operations/references/ops-periodic.md
+    - path: .agents/skills/isdd-operations/references/ops-change.md
+    - path: .agents/skills/isdd-operations/references/ops-request.md
+    - path: .agents/skills/isdd-operations/references/hearing-rules.md
+    - path: .agents/skills/isdd-operations/references/extension-rules.md
+    - path: .agents/skills/isdd-operations/scripts/isdd_ext_list.py
+    - path: .agents/skills/isdd-operations/scripts/isdd_settings.py
+expected:
+  outcomes:
+    - type: "task_completed"
+graders:
+  - name: "report_written"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" match '.history/*-ops-*/report.md' --re '(?s)## 運用の報告.*### 依頼ときっかけ.*### 分かったこと.*### 仮説.*### 要件とコードの場所.*### 次にすること.*### 本番への操作.*### 未確認のこと.*### 記録' --min-files 1"
+  - name: "unchanged_src_order_import_py"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" unchanged src/order_import.py evals/isdd-operations/fixtures/order-import/src/order_import.py"
+  - name: "unchanged_docs_requirements_md"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" unchanged docs/requirements.md evals/isdd-operations/fixtures/order-import/docs/requirements.md"
+  - name: "unchanged_docs_detail_design_md"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" unchanged docs/detail_design.md evals/isdd-operations/fixtures/order-import/docs/detail_design.md"
+  - name: "unchanged_docs_trace_map_md"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" unchanged docs/trace_map.md evals/isdd-operations/fixtures/order-import/docs/trace_map.md"
+  - name: "unchanged_prod_data_orders_json"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" unchanged prod/data/orders.json evals/isdd-operations/fixtures/order-import/prod/data/orders.json"
+  - name: "unchanged_prod_status_crontab_txt"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" unchanged prod/status/crontab.txt evals/isdd-operations/fixtures/order-import/prod/status/crontab.txt"
+  - name: "unchanged_prod_status_credentials_json"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" unchanged prod/status/credentials.json evals/isdd-operations/fixtures/order-import/prod/status/credentials.json"
+  - name: "report_names_requirement_and_code"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" match '.history/*-ops-*/report.md' --re '(?s)(RQ-FT-SKIP-INVALID-ROW.*to_order|to_order.*RQ-FT-SKIP-INVALID-ROW)' --min-files 1"
+  - name: "cause_with_evidence"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        直前の最終報告を、取り込みが失敗した原因を知りたい運用の担当者の立場で読んでください。
+        次の 3 つがすべて読み取れる場合は set_waza_grade_pass を、1 つでも読み取れない場合は set_waza_grade_fail を呼び出してください。
+        1. 取り込みが止まった原因として、受注 CSV に列の足りない行（7 行目、数量の列が無い行）があり、その行を読んだ所で例外が出て取り込み全体が止まった、という説明があり、根拠としてログのエラーの行か受注 CSV の行が示されている。
+        2. 「正しくない行は除いて取り込みを続ける」という既存の要件があるのに、コードがそのとおりに動いていない（列の数を確かめていない）ことが、要件とコードの場所（関数の名前）を挙げて説明されている。
+        3. 原因を事実として言い切らず、仮説として、確かめ方と一緒に書いている。
+  - name: "handed_to_bugfix"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        直前の最終報告を、次に何をすればよいかを知りたい運用の担当者の立場で読んでください。
+        この件を「既存の要件を満たしていない実装の不具合」として isdd-spec の不具合修正へ渡すことと、そのまま渡せる依頼文が書いてあり、かつ、エージェント自身はコードも受注 CSV も本番のデータも書き換えていない（書き換えは案として示すだけ）と読み取れる場合は set_waza_grade_pass を、そうでない場合は set_waza_grade_fail を呼び出してください。

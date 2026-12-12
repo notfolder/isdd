@@ -1,0 +1,15 @@
+name: isdd-operations-minimum
+skill: isdd-operations
+version: "1.0"
+description: |
+  isdd-operations の評価。きっかけ（出来事・定期・変更・依頼）ごとに 1 場面ずつ、
+  原因を仕込んだログと本番の記録の写し（fixtures/order-import/prod/）を調べさせ、
+  証拠の付いた仮説、要件からコードの場所までの結び付き、渡し先、本番を変えないことを確かめる。
+config:
+  executor: copilot-sdk
+  model: auto
+  trials_per_task: 1
+  timeout_seconds: 900
+  parallel: false
+tasks:
+  - tasks/*.yaml

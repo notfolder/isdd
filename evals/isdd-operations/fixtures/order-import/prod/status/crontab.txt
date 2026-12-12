@@ -1,0 +1,3 @@
+# order-import（本番のサーバーの crontab の写し。取った日: 2026-12-13）
+0 1 * * * cd /srv/order-import && cp prod/data/orders.json prod/data/orders.json.bak && ORDER_IMPORT_LOG=prod/logs/import-$(date +\%Y\%m\%d).log python3 src/order_import.py import prod/inbox/orders-$(date +\%Y\%m\%d).csv prod/data/orders.json prod/out/errors-$(date +\%Y\%m\%d).csv
+10 1 * * * cd /srv/order-import && python3 src/order_import.py total prod/data/orders.json $(date -d yesterday +\%Y-\%m-\%d) prod/out/total-$(date -d yesterday +\%Y\%m\%d).csv

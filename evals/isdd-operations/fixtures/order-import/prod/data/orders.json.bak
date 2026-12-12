@@ -1,0 +1,74 @@
+[
+ {
+  "order_date": "2026-12-01",
+  "customer": "C-101",
+  "item": "P-010",
+  "quantity": 4
+ },
+ {
+  "order_date": "2026-12-01",
+  "customer": "C-101",
+  "item": "P-022",
+  "quantity": 10
+ },
+ {
+  "order_date": "2026-12-01",
+  "customer": "C-102",
+  "item": "P-010",
+  "quantity": 2
+ },
+ {
+  "order_date": "2026-12-01",
+  "customer": "C-104",
+  "item": "P-010",
+  "quantity": 40
+ },
+ {
+  "order_date": "2026-12-01",
+  "customer": "C-104",
+  "item": "P-031",
+  "quantity": 15
+ },
+ {
+  "order_date": "2026-12-01",
+  "customer": "C-104",
+  "item": "P-044",
+  "quantity": 8
+ },
+ {
+  "order_date": "2026-12-01",
+  "customer": "C-108",
+  "item": "P-022",
+  "quantity": 6
+ },
+ {
+  "order_date": "2026-12-01",
+  "customer": "C-108",
+  "item": "P-031",
+  "quantity": 3
+ },
+ {
+  "order_date": "2026-12-01",
+  "customer": "C-110",
+  "item": "P-010",
+  "quantity": 7
+ },
+ {
+  "order_date": "2026-12-01",
+  "customer": "C-110",
+  "item": "P-044",
+  "quantity": 12
+ },
+ {
+  "order_date": "2026-12-01",
+  "customer": "C-102",
+  "item": "P-031",
+  "quantity": 9
+ },
+ {
+  "order_date": "2026-12-01",
+  "customer": "C-101",
+  "item": "P-044",
+  "quantity": 1
+ }
+]

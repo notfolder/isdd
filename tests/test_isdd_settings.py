@@ -213,6 +213,19 @@ class IsddSettingsTest(TempDirMixin, unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertTrue(any("選べる値" in e for e in result["errors"]))
 
+    def test_operations_execute_default_and_choices(self):
+        code, result = self.resolve()
+        self.assertEqual(code, 0)
+        self.assertEqual(result["values"]["operations.execute"]["value"], "提案まで")  # 追加スキルが無くても出す
+        self.project_file("| operations.execute | `承認して実行` | 担当者が自分で運用する | 2026-12-13 |")
+        code, result = self.resolve()
+        self.assertEqual(code, 0, result)
+        self.assertEqual(result["values"]["operations.execute"]["value"], "承認して実行")
+        self.project_file("| operations.execute | `いつでも実行` | 間違い | 2026-12-13 |")
+        code, result = self.resolve()
+        self.assertEqual(code, 1)
+        self.assertTrue(any("選べる値" in e for e in result["errors"]))
+
     def test_url_type_is_checked(self):
         self.add("isdd-ext-gitlab", WORKFLOW_GITLAB)
         self.project_file("| gitlab.url | `gitlab.example.com` | 社内 | 2026-12-01 |")

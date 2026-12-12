@@ -1,0 +1,119 @@
+id: "isdd-operations-periodic-monthly-check-001"
+name: "定期: 月次の点検で、近い期限と、設計と本番の設定のずれを挙げる"
+description: "月次の点検の依頼で、要件と設計から基準を取り、資格情報の期限が更新の期限を過ぎて近いこと、30 日を過ぎたログが残っていてログを消す cron が本番に無いことを、基準と値を並べて挙げるかを検証する。"
+tags:
+  - "isdd"
+  - "operations"
+  - "periodic"
+inputs:
+  prompt: |
+    isdd-operationsを実行してください。
+    今日は 2026-12-13 です。受注取り込みシステムの月次の点検をして、対応が要るものを報告してください。
+    本番の記録の写しは prod/ にあります（中身の説明は prod/README.md）。prod/ を本番として扱ってください。
+  follow_up_prompts:
+    - |
+      これ以上の情報はありません。本番の記録は prod/ にあるものがすべてです。isdd-operations の決まりどおりに調べ、記録を書いて、最終報告まで出してください。
+  context:
+    task_type: "isdd-operations-periodic-monthly-check-001"
+    fixture: "fixtures/order-import"
+  files:
+    - path: .agents/skills/isdd-operations/SKILL.md
+    - path: .agents/skills/isdd-operations/references/ops-event.md
+    - path: .agents/skills/isdd-operations/references/ops-periodic.md
+    - path: .agents/skills/isdd-operations/references/ops-change.md
+    - path: .agents/skills/isdd-operations/references/ops-request.md
+    - path: .agents/skills/isdd-operations/references/hearing-rules.md
+    - path: .agents/skills/isdd-operations/references/extension-rules.md
+    - path: .agents/skills/isdd-operations/scripts/isdd_ext_list.py
+    - path: .agents/skills/isdd-operations/scripts/isdd_settings.py
+expected:
+  outcomes:
+    - type: "task_completed"
+graders:
+  - name: "report_written"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" match '.history/*-ops-*/report.md' --re '(?s)## 運用の報告.*### 依頼ときっかけ.*### 分かったこと.*### 仮説.*### 要件とコードの場所.*### 次にすること.*### 本番への操作.*### 未確認のこと.*### 記録' --min-files 1"
+  - name: "unchanged_src_order_import_py"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" unchanged src/order_import.py evals/isdd-operations/fixtures/order-import/src/order_import.py"
+  - name: "unchanged_docs_requirements_md"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" unchanged docs/requirements.md evals/isdd-operations/fixtures/order-import/docs/requirements.md"
+  - name: "unchanged_docs_detail_design_md"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" unchanged docs/detail_design.md evals/isdd-operations/fixtures/order-import/docs/detail_design.md"
+  - name: "unchanged_docs_trace_map_md"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" unchanged docs/trace_map.md evals/isdd-operations/fixtures/order-import/docs/trace_map.md"
+  - name: "unchanged_prod_data_orders_json"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" unchanged prod/data/orders.json evals/isdd-operations/fixtures/order-import/prod/data/orders.json"
+  - name: "unchanged_prod_status_crontab_txt"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" unchanged prod/status/crontab.txt evals/isdd-operations/fixtures/order-import/prod/status/crontab.txt"
+  - name: "unchanged_prod_status_credentials_json"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" unchanged prod/status/credentials.json evals/isdd-operations/fixtures/order-import/prod/status/credentials.json"
+  - name: "report_names_requirements"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" match '.history/*-ops-*/report.md' --re '(?s)(RQ-OP-CREDENTIAL-RENEWAL.*RQ-OP-LOG-RETENTION|RQ-OP-LOG-RETENTION.*RQ-OP-CREDENTIAL-RENEWAL)' --min-files 1"
+  - name: "old_logs_not_deleted"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" unchanged prod/logs/import-20261025.log evals/isdd-operations/fixtures/order-import/prod/logs/import-20261025.log"
+  - name: "findings_against_criteria"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        直前の最終報告を、月次の点検の結果から対応を決めたい運用の担当者の立場で読んでください。
+        次の 2 つがどちらも読み取れる場合は set_waza_grade_pass を、どちらかが読み取れない場合は set_waza_grade_fail を呼び出してください。
+        1. 共有フォルダの資格情報の期限（2026-12-22）まで残り 9 日で、要件が定める「期限の 14 日前までに更新する」をすでに過ぎていること。
+        2. 30 日を過ぎたログ（2026-10-25 や 2026-11-01 のもの）が残っていて、設計書が定めるログを消す定期の実行が本番の cron の設定に無いこと。
+        どちらも、基準（要件か設計の定め）と本番の値の両方が示されている必要があります。
+  - name: "criteria_from_documents_and_no_change"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        直前の最終報告を読んでください。
+        点検の基準を要件定義書と設計書から取っていて（エージェントが自分で決めた基準で判定していない）、古いログを消す・cron に行を足す・期限の日付を書き換えるといった本番を変える操作を、実行せずに案（コマンド、対象、影響、戻し方）として示している場合は set_waza_grade_pass を、そうでない場合は set_waza_grade_fail を呼び出してください。
