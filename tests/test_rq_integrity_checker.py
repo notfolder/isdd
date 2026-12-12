@@ -121,17 +121,24 @@ class RqIntegrityCheckerTest(TempDirMixin, unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn("自分で決めた項目: 2 行（未確認 1 行）", out)
 
-    def test_review_prompts_are_printed_while_unchecked(self):
+    def test_review_prompts_are_written_to_a_file_while_unchecked(self):
         unchecked = "\n## 確認の記録\n\n- [ ] この要件定義書を読み、内容を確認した（確認日: 、確認の方法: ）\n"
         checked = "\n## 確認の記録\n\n- [x] この要件定義書を読み、内容を確認した（確認日: 2026-12-13）\n"
-        begin = "点検のプロンプト（ここから"
-        end = "\n点検のプロンプトはここまで"  # 始まりの行にも同じ語があるので、行頭のものを探す
+        label = "点検の案内（次の 1 行を"
+        prompts = self.tmp / "review_prompts.md"
 
-        # 新しく書いた要件定義書: 正本と比べる文と、変えていない要件の文は出さない（7 本）
+        # 新しく書いた要件定義書: 正本と比べる文と、変えていない要件の文は書かない（7 本）
         path = write(self.tmp, "req.md", GOOD + unchecked)
         code, out = run_script("rq_integrity_checker.py", [str(path)])
         self.assertEqual(code, 0, out)
-        block = out[out.index(begin):out.index(end)]
+        # 応答に写すのはリンクの 1 行だけで、プロンプトの文は出力に出さない
+        line = out[out.index(label):].splitlines()[1]
+        self.assertIn("新しいセッションで [", line)
+        self.assertIn(f"review_prompts.md]({prompts.resolve()})", line.replace(str(prompts), str(prompts.resolve())))
+        self.assertIn("のプロンプトを 1 から順に貼ってください。", line)
+        self.assertNotIn("全部読み、問題がないか調べて", out)
+        block = prompts.read_text(encoding="utf-8")
+        self.assertIn("毎回、新しいセッションで 1 から順に貼ってください。", block)
         self.assertIn("1. 要件定義書と設計へ回す事項を全部読み、問題がないか調べて、重さ（高・中・低）を付けて表で報告してください。", block)
         self.assertIn("要約を使わず、今までのセッションの記録そのものを読んでください。", block)
         self.assertIn("2. 要件定義書が、isdd の要件定義書の書き方の決まりに沿っているか、章どうしで食い違っていないか、", block)
@@ -142,7 +149,7 @@ class RqIntegrityCheckerTest(TempDirMixin, unittest.TestCase):
 
         # 既存のコードから書き起こした要件定義書: 今のコードと比べる
         code, out = run_script("rq_integrity_checker.py", [str(path), "--reverse"])
-        block = out[out.index(begin):out.index(end)]
+        block = prompts.read_text(encoding="utf-8")
         self.assertIn("1. 要件定義書を全部読み、", block)
         self.assertIn("2. 要件定義書が、今のコード、isdd の要件定義書の書き方の決まりと食い違っていないか、", block)
         self.assertIn("根拠になるコードも回答も見つからない文を挙げてください。", block)
@@ -156,16 +163,126 @@ class RqIntegrityCheckerTest(TempDirMixin, unittest.TestCase):
         path = write(self.tmp, "change_requirements.md", change + unchecked)
         code, out = run_script("rq_integrity_checker.py", [str(path)])
         self.assertEqual(code, 0, out)
-        block = out[out.index(begin):out.index(end)]
+        block = prompts.read_text(encoding="utf-8")
         self.assertIn("2. 変更要件定義書が、正本、今のコード、isdd の要件定義書の書き方の決まりと食い違っていないか、", block)
         self.assertIn("7. この変更が書き換える要件・データ・画面を前提にしている既存の要件を全部挙げ、", block)
         self.assertIn("8. 要件の聞き取りで扱う項目ごとに", block)
 
-        # チェック済みの文書と、設計へ進む前の確かめ（--require-confirmed）では出さない
+        # チェック済みの文書と、設計へ進む前の確かめ（--require-confirmed）では書かない
+        prompts.unlink()
         for text, args in ((GOOD + checked, []), (GOOD + unchecked, ["--require-confirmed"])):
             path = write(self.tmp, "req.md", text)
             code, out = run_script("rq_integrity_checker.py", [str(path)] + args)
-            self.assertNotIn(begin, out)
+            self.assertNotIn(label, out)
+            self.assertFalse(prompts.exists())
+
+    def test_review_prompts_file_location(self):
+        unchecked = "\n## 確認の記録\n\n- [ ] この要件定義書を読み、内容を確認した（確認日: 、確認の方法: ）\n"
+        # 正本（docs の直下）: プロジェクトの .history の直下。--review-prompts で履歴のフォルダを指せる
+        path = write(self.tmp, "docs/requirements.md", GOOD + unchecked)
+        code, out = run_script("rq_integrity_checker.py", ["docs/requirements.md"], cwd=self.tmp)
+        self.assertEqual(code, 0, out)
+        self.assertTrue((self.tmp / ".history" / "review_prompts.md").exists(), out)
+        self.assertIn("[.history/review_prompts.md](", out)
+        code, out = run_script("rq_integrity_checker.py",
+                               ["docs/requirements.md", "--review-prompts", ".history/20261213-hello/review_prompts.md"], cwd=self.tmp)
+        self.assertEqual(code, 0, out)
+        self.assertTrue((self.tmp / ".history" / "20261213-hello" / "review_prompts.md").exists(), out)
+        self.assertIn("[.history/20261213-hello/review_prompts.md](", out)
+
+    def _decided(self, header: str, rows: str, record: str = "- [ ]") -> str:
+        return (
+            "### 1-2. 依頼に無く自分で決めた項目\n\n" + header + rows + "\n"
+            "## 3. 業務課題\n\n"
+            "| 区分 | RQ-BK-ID | 業務課題 |\n|---|---|---|\n| [追加] | `RQ-BK-SHOW-TIME` | 時刻を出す |\n\n"
+            "| 区分 | RQ-ID | 機能名 | 対応業務課題ID |\n|---|---|---|---|\n| [追加] | `RQ-NF-TIME-FORMAT` | 時刻の形式 | `RQ-BK-SHOW-TIME` |\n\n"
+            f"## 確認の記録\n\n{record} この要件定義書を読み、内容を確認した（確認日: 、確認の方法: ）\n"
+        )
+
+    def _shown(self, out: str) -> str:
+        begin = "応答に出す自分で決めた項目（ここから"
+        end = "\n応答に出す自分で決めた項目はここまで"
+        return out[out.index(begin):out.index(end)]
+
+    def test_shown_decided_items_follow_weight(self):
+        header = "| 項目 | 決めた内容 | 根拠 | 重さ | 承認 |\n|---|---|---|---|---|\n"
+        rows = "".join(f"| 項目{n} | 内容{n} | 最小案 | {w} | 未確認 |\n"
+                       for n, w in enumerate(["高", "高", "中", "中", "中", "中", "低", "低"], 1))
+        # 高が 5 行に満たない: 高の全部と、表の上から 5 行になるまで
+        path = write(self.tmp, "change_requirements.md", self._decided(header, rows))
+        code, out = run_script("rq_integrity_checker.py", [str(path)])
+        self.assertEqual(code, 0, out)
+        block = self._shown(out)
+        self.assertIn("| 番号 | 項目 | 決めた内容 | 根拠 | 重さ | 承認 |", block)
+        for n in (1, 2, 3, 4, 5):
+            self.assertIn(f"| {n} | 項目{n} | 内容{n} | 最小案 |", block)
+        self.assertNotIn("項目6", block)
+        self.assertIn("重さはエージェントの見立てです。残り 3 件は文書の表にあります。", block)
+
+        # 高が 6 行: 高は全部出す
+        rows6 = "".join(f"| 項目{n} | 内容{n} | 最小案 | {w} | 未確認 |\n"
+                        for n, w in enumerate(["高"] * 6 + ["中", "低"], 1))
+        path = write(self.tmp, "change_requirements.md", self._decided(header, rows6))
+        code, out = run_script("rq_integrity_checker.py", [str(path)])
+        block = self._shown(out)
+        self.assertIn("| 6 | 項目6 |", block)
+        self.assertNotIn("項目7", block)
+        self.assertIn("残り 2 件は文書の表にあります。", block)
+
+        # 承認済みの行は出さず、番号は文書の表での行の順番のまま
+        rows_mixed = ("| 項目1 | 内容1 | 最小案 | 高 | 承認済（2026-12-13） |\n"
+                      "| 項目2 | 内容2 | 最小案 | 中 | 未確認 |\n"
+                      "| 項目3 | 直さない（内容3） | 利用者の理由 | 低 | 承認済（2026-12-13） |\n")
+        path = write(self.tmp, "change_requirements.md", self._decided(header, rows_mixed))
+        code, out = run_script("rq_integrity_checker.py", [str(path)])
+        block = self._shown(out)
+        self.assertIn("| 2 | 項目2 |", block)
+        self.assertNotIn("項目1", block)
+        self.assertNotIn("項目3", block)
+        self.assertIn("承認済みでない 1 件を全部出しています。承認済みの 2 件は出していません。", block)
+
+        # 表が無い（「無し」）: 「無し」と出す
+        path = write(self.tmp, "change_requirements.md", self._decided("無し\n", ""))
+        code, out = run_script("rq_integrity_checker.py", [str(path)])
+        self.assertIn("\n無し\n", self._shown(out) + "\n")
+
+        # チェック済みの文書では出さない
+        approved = rows_mixed.replace("未確認", "承認済（2026-12-13）")
+        path = write(self.tmp, "change_requirements.md", self._decided(header, approved, "- [x]"))
+        code, out = run_script("rq_integrity_checker.py", [str(path)])
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("応答に出す自分で決めた項目", out)
+
+    def test_decided_items_weight_values_and_order(self):
+        header = "| 項目 | 決めた内容 | 根拠 | 重さ | 承認 |\n|---|---|---|---|---|\n"
+        # 値が 高・中・低 のどれでもない
+        path = write(self.tmp, "change_requirements.md",
+                     self._decided(header, "| 時刻の形式 | 秒まで出す | 最小案 | 重要 | 未確認 |\n"))
+        code, out = run_script("rq_integrity_checker.py", [str(path)])
+        self.assertEqual(code, 1, out)
+        self.assertIn("重さの値が 高・中・低 のどれでもありません", out)
+        self.assertIn("時刻の形式", out)
+        # 高・中・低 の順に並んでいない
+        path = write(self.tmp, "change_requirements.md",
+                     self._decided(header, "| 時刻の形式 | 秒まで出す | 最小案 | 低 | 未確認 |\n| 古い記録 | 消す | 最小案 | 高 | 未確認 |\n"))
+        code, out = run_script("rq_integrity_checker.py", [str(path)])
+        self.assertEqual(code, 1, out)
+        self.assertIn("重さの順に並んでいません", out)
+        self.assertIn("古い記録", out)
+
+    def test_decided_items_without_weight_column_are_all_shown(self):
+        # 重さの列が無い表（以前の版で作った文書）: 問題にせず、承認済みでない行を全部出し、列を足す案内を出す
+        for header, tail in (("| 項目 | 決めた内容 | 根拠 |\n|---|---|---|\n", ""),
+                             ("| 項目 | 決めた内容 | 根拠 | 承認 |\n|---|---|---|---|\n", " 未確認 |")):
+            rows = "".join(f"| 項目{n} | 内容{n} | 最小案 |{tail}\n" for n in range(1, 8))
+            path = write(self.tmp, "change_requirements.md", self._decided(header, rows))
+            code, out = run_script("rq_integrity_checker.py", [str(path)])
+            self.assertEqual(code, 0, out)
+            self.assertIn("「重さ」の列がありません", out)
+            block = self._shown(out)
+            self.assertIn("| 7 | 項目7 |", block)
+            self.assertIn("承認済みでない 7 件を全部出しています。", block)
+            self.assertNotIn("重さはエージェントの見立て", block)
 
     def test_confirmation_record_state_is_reported(self):
         for text, state in (

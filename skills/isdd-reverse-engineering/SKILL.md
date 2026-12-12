@@ -215,7 +215,7 @@ bash scripts/isdd/check.sh --strict
 
 完了を報告するときに、次を案内する。正本と対応表が揃ったので、プロジェクトは「isdd で運用している」状態になった。報告では、`docs/requirements.md`・`docs/detail_design.md`・`docs/trace_map.md` を、ユーザーが押して開けるように `[docs/requirements.md](/絶対パス/docs/requirements.md)` の形の Markdown のリンクで示す（絶対パスは `pwd` の出力につなげ、空白は `%20` にする）。
 
-- 要件定義書を点検して確認する場合: 報告に `### 点検のプロンプト` の見出しを置き、ステップ 6 の `rq_integrity_checker.py` の出力の「点検のプロンプト」の行の次から「点検のプロンプトはここまで」の前までを、省略も言い換えもせずに写す（ユーザーが新しいセッションに貼る文）。点検が済んだら末尾の「確認の記録」にチェックを入れるよう案内する。ユーザーがチェックを入れたと答えたら、`rq_integrity_checker.py docs/requirements.md --require-confirmed` を実行し、出力の直し方に従う
+- 要件定義書を点検して確認する場合: ステップ 6 の `rq_integrity_checker.py` の出力の「点検の案内」の次の 1 行を、報告にそのまま写す（点検のプロンプトは、スクリプトが `.history/review_prompts.md` に書く）。点検が済んだら末尾の「確認の記録」にチェックを入れるよう案内する。ユーザーがチェックを入れたと答えたら、`rq_integrity_checker.py docs/requirements.md --require-confirmed` を実行し、出力の直し方に従う
 - 既存コードに機能を追加・変更したい場合: `isdd-spec` で始める（要件定義書があるので変更フローになる）
 - 既存コードの仕様化だけが目的の場合: ここで完了。以後コードを変えたら `isdd-build` の実装後レビューで整合を確かめる
 

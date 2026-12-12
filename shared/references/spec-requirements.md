@@ -106,7 +106,7 @@
 要件の文書ができたら、次を bash で実行する（変更フローでは変更要件定義書を渡す）。
 
 ```bash
-python3 .agents/skills/isdd-spec/scripts/rq_integrity_checker.py docs/requirements.md
+python3 .agents/skills/isdd-spec/scripts/rq_integrity_checker.py docs/requirements.md --review-prompts .history/[YYYYMMDD]-[タスク名]/review_prompts.md
 python3 .agents/skills/isdd-spec/scripts/rq_integrity_checker.py .history/[YYYYMMDD]-[タスク名]/change_requirements.md
 ```
 

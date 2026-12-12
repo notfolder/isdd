@@ -30,7 +30,7 @@ RQ Integrity Checker Script
   ユーザーが押して開けるよう、エージェントがこの行をそのまま写す。空白と括弧は %20 などに置き換える。
 
 使用方法:
-  python3 rq_integrity_checker.py <requirements.md | change_requirements.md | bug_report.md> [--base <requirements.md>] [--require-confirmed] [--reverse]
+  python3 rq_integrity_checker.py <requirements.md | change_requirements.md | bug_report.md> [--base <requirements.md>] [--require-confirmed] [--reverse] [--review-prompts <ファイル>]
 
 画面イメージ（requirements-chapters.md の 4-5）:
   「4-5」の節の表に画面の行（最初の列が RQ-UI-*。変更要件定義書では [追加] の行だけ）があれば、
@@ -43,10 +43,20 @@ RQ Integrity Checker Script
   「確認の記録」がチェック済みなのに、承認の列が「承認済」で始まらない行があれば問題にする。
   承認の列が無い表（以前の版で作った文書）は確かめない。
 
+自分で決めた項目の重さ（requirements-chapters.md の 1-2）:
+  表に「重さ」の列があれば、値が 高・中・低 のどれかで、高・中・低 の順に並んでいることを確かめる。
+  「重さ」の列が無い表（以前の版で作った文書）は確かめず、列を足す案内だけを出す。
+
+確認を求める応答に写す表（isdd-spec の SKILL.md「1 回目: 要件定義書の確認」）:
+  問題が 0 件で「確認の記録」が未チェックのとき、1-2 の表のうち応答に出す行を、番号（文書の表での行の順番）を付けて出す。
+  出すのは、承認済みでない行のうち、重さが「高」の行の全部。5 行に満たなければ、表の上から 5 行になるまで足す。
+  「重さ」の列が無い表は、承認済みでない行を全部出す。残りの行の数も書く。表が無ければ「無し」と出す。
+
 点検のプロンプト（isdd-spec の SKILL.md「1 回目: 要件定義書の確認」）:
-  問題が 0 件で「確認の記録」が未チェックのとき、利用者が新しいセッションで文書を点検するためのプロンプトを出す。
-  確認を求める応答に、エージェントがこの部分をそのまま写す。変更要件定義書、新しく書いた要件定義書、
-  既存のコードから書き起こした要件定義書（--reverse）で文が違う。--require-confirmed のときと、不具合の記録では出さない。
+  問題が 0 件で「確認の記録」が未チェックのとき、利用者が新しいセッションで文書を点検するためのプロンプトを
+  review_prompts.md に書き、確認を求める応答に写す 1 行（ファイルへのリンク）を出す。書く場所は、文書が docs の直下に
+  あれば（正本）プロジェクトの .history の直下、ほかは文書と同じフォルダ。--review-prompts <ファイル> で変えられる。変更要件定義書、新しく書いた要件定義書、
+  既存のコードから書き起こした要件定義書（--reverse）で文が違う。--require-confirmed のときと、不具合の記録では書かない。
 
 確認の記録（文書の末尾の「確認の記録」の節のチェック欄）:
   状態（チェック済み / 未チェック / 節なし）を出力に必ず書く。--require-confirmed を付けると、
@@ -66,7 +76,7 @@ import re
 import sys
 from pathlib import Path
 from collections import defaultdict
-from typing import Set, Dict, List, Tuple
+from typing import Set, Dict, List, Optional, Tuple
 
 # RQ-* IDにマッチする正規表現
 RQ_PATTERN = re.compile(r'\bRQ(?:-[A-Z0-9][A-Z0-9_]*)+')
@@ -133,15 +143,30 @@ def file_link(path: Path) -> str:
     return f"[{label}]({target})"
 
 
-REVIEW_PROMPTS_BEGIN = "点検のプロンプト（ここから「点検のプロンプトはここまで」の手前までを、確認を求める応答の「### 点検のプロンプト」にそのまま写す）:"
-REVIEW_PROMPTS_END = "点検のプロンプトはここまで"
+REVIEW_PROMPTS_FILE = "review_prompts.md"
+REVIEW_LINE_LABEL = "点検の案内（次の 1 行を、確認を求める応答の「### お願い」の最後にそのまま写す）:"
+SHOWN_ITEMS_BEGIN = "応答に出す自分で決めた項目（ここから「応答に出す自分で決めた項目はここまで」の手前までを、確認を求める応答の「### 自分で決めた項目（1-2 の表）」にそのまま写す）:"
+SHOWN_ITEMS_END = "応答に出す自分で決めた項目はここまで"
+SHOWN_ITEMS_MIN = 5
+WEIGHTS = ("高", "中", "低")
+
+
+def review_prompts_document(flow: str, doc_link: str) -> str:
+    """review_prompts.md の中身を返す（点検のプロンプトの行は review_prompts() のまま）"""
+    doc = "変更要件定義書" if flow == "change" else "要件定義書"
+    out = [f"# 点検のプロンプト（{doc}）", "",
+           f"{doc_link} を、エージェントに点検させるための依頼文です。番号の付いた文を、ファイルの場所を書き換えずに、そのまま貼ってください。", ""]
+    for line in review_prompts(flow):
+        out.append(line)
+        out.append("")
+    return "\n".join(out)
 
 
 def review_prompts(flow: str) -> List[str]:
     """利用者が新しいセッションで文書を点検するためのプロンプトの行を返す。
 
     flow は "change"（変更要件定義書）、"new"（新しく書いた要件定義書）、"reverse"（既存のコードから書き起こした要件定義書）。
-    文面は利用者がそのまま貼るものなので、ここだけで持ち、規則の文書には写さない。
+    文面は利用者がそのまま貼るものなので、ここだけで持ち、規則の文書には写さない（review_prompts.md に書く）。
     """
     doc = "変更要件定義書" if flow == "change" else "要件定義書"
     no_change = "ファイルはまだ変えないでください。"
@@ -218,6 +243,9 @@ class RQIntegrityChecker:
         self.base_file = None  # --base: 正本の要件定義書（不具合の記録が引用する ID の確認に使う）
         self.require_confirmed: bool = False  # --require-confirmed: 「確認の記録」が未チェックなら問題にする
         self.reverse: bool = False  # --reverse: 既存のコードから書き起こした要件定義書（点検のプロンプトの文が変わる）
+        self.review_prompts_file: Optional[Path] = None  # --review-prompts: 点検のプロンプトを書くファイル
+        self.decided_header: List[str] = []  # 1-2 の表の見出しのセル
+        self.decided_rows: List[List[str]] = []  # 1-2 の表の行（セルの並び）
         self.confirmation_state: str = "節なし"
         self.ts_verifies: Dict[str, Set[str]] = defaultdict(set)  # RQ-TS → 検証する要件ID
         self.line_verify_ids: Dict[int, Set[str]] = {}  # 行番号 → その行の「検証する要件ID」列の ID
@@ -394,6 +422,32 @@ class RQIntegrityChecker:
                 "（ユーザーが文書を開いてチェックを入れるか、エージェントが全文を会話に出して承認を得てから代わりに入れる。requirements-chapters.md）"
             )
 
+    def _parse_decided_items(self):
+        """1-2 の表の見出しと行を読む（表が無ければ空のまま）"""
+        self.decided_header, self.decided_rows = [], []
+        in_section = False
+        for line in self.content_lines:
+            if re.match(r'^\s*#{1,6}\s+', line):
+                in_section = bool(re.match(r'^\s*#{2,4}\s+.*依頼に無く.*決めた項目', line))
+                continue
+            if not in_section or not line.lstrip().startswith('|'):
+                continue
+            cells = self._split_cells(line)
+            if not self.decided_header:
+                self.decided_header = cells
+            elif not all(re.fullmatch(r':?-{3,}:?', c) for c in cells if c):
+                self.decided_rows.append(cells)
+
+    def _decided_column(self, name: str) -> Optional[int]:
+        for i, cell in enumerate(self.decided_header):
+            if cell.startswith(name):
+                return i
+        return None
+
+    @staticmethod
+    def _cell(row: List[str], col: Optional[int]) -> str:
+        return row[col] if col is not None and col < len(row) else ''
+
     def check_decided_items_approval(self):
         """1-2 の表の「承認」の列を調べる（requirements-chapters.md の 1-2）。
 
@@ -402,33 +456,13 @@ class RQIntegrityChecker:
         """
         if self.is_bug_report:
             return
-        in_section = False
-        approval_col = None
-        rows = 0
-        pending: List[str] = []
-        for line in self.content_lines:
-            if re.match(r'^\s*#{1,6}\s+', line):
-                in_section = bool(re.match(r'^\s*#{2,4}\s+.*依頼に無く.*決めた項目', line))
-                continue
-            if not in_section or not line.lstrip().startswith('|'):
-                continue
-            cells = self._split_cells(line)
-            if approval_col is None:
-                for i, cell in enumerate(cells):
-                    if cell.startswith('承認'):
-                        approval_col = i
-                if approval_col is None:
-                    return
-                continue
-            if all(re.fullmatch(r':?-{3,}:?', c) for c in cells if c):
-                continue
-            rows += 1
-            value = cells[approval_col] if approval_col < len(cells) else ''
-            if not value.startswith('承認済'):
-                pending.append(cells[0] if cells else '')
+        self._parse_decided_items()
+        approval_col = self._decided_column('承認')
         if approval_col is None:
             return
-        print(f"自分で決めた項目: {rows} 行（未確認 {len(pending)} 行）")
+        pending = [row[0] if row else '' for row in self.decided_rows
+                   if not self._cell(row, approval_col).startswith('承認済')]
+        print(f"自分で決めた項目: {len(self.decided_rows)} 行（未確認 {len(pending)} 行）")
         if pending and self.confirmation_state == "チェック済み":
             self.issues.append(
                 "✗ 確認済みの文書に、承認済みでない行が残っています: 「1-2. 依頼に無く自分で決めた項目」の表の "
@@ -437,16 +471,105 @@ class RQIntegrityChecker:
                 "（「確認の記録」のチェックは外さない。requirements-chapters.md）"
             )
 
+    def check_decided_items_weight(self):
+        """1-2 の表の「重さ」の列を調べる（requirements-chapters.md の 1-2）。
+
+        列があれば、値が 高・中・低 のどれかで、高・中・低 の順に並んでいることを確かめる。
+        列が無い表（以前の版で作った文書）は問題にせず、未チェックのあいだだけ列を足す案内を出す。
+        """
+        if self.is_bug_report or not self.decided_rows:
+            return
+        weight_col = self._decided_column('重さ')
+        if weight_col is None:
+            if self.confirmation_state == "未チェック":
+                print("案内: 「1-2. 依頼に無く自分で決めた項目」の表に「重さ」の列がありません。"
+                      "以前の版で作った文書でなければ、根拠の列の次に「重さ」の列（高・中・低）を足し、高・中・低 の順に行を並べる"
+                      "（requirements-chapters.md の 1-2。列が無いあいだは、確認を求める応答に承認済みでない行を全部出す）")
+            return
+        bad = [row[0] if row else '' for row in self.decided_rows if self._cell(row, weight_col) not in WEIGHTS]
+        if bad:
+            self.issues.append(
+                "✗ 重さの値が 高・中・低 のどれでもありません: 「1-2. 依頼に無く自分で決めた項目」の表の "
+                + "、".join(bad) + "。重さの列に 高・中・低 のどれか 1 つを書く（基準は requirements-chapters.md の 1-2）"
+            )
+            return
+        order = [WEIGHTS.index(self._cell(row, weight_col)) for row in self.decided_rows]
+        if order != sorted(order):
+            first = next(i for i in range(1, len(order)) if order[i] < order[i - 1])
+            self.issues.append(
+                "✗ 1-2 の表が重さの順に並んでいません: 「" + (self.decided_rows[first][0] if self.decided_rows[first] else '')
+                + "」（" + WEIGHTS[order[first]] + "）が、より軽い行の下にあります。"
+                "行を 高・中・低 の順に並べ直す（確認を求める応答には表の上の行から出すため。行の中身は変えない）"
+            )
+
+    def print_shown_decided_items(self):
+        """問題が 0 件で「確認の記録」が未チェックのとき、確認を求める応答に出す 1-2 の表の行を出す"""
+        if self.is_bug_report or self.require_confirmed or self.confirmation_state != "未チェック":
+            return
+        print()
+        print(SHOWN_ITEMS_BEGIN)
+        approval_col = self._decided_column('承認')
+        weight_col = self._decided_column('重さ')
+        numbered = list(enumerate(self.decided_rows, 1))
+        open_rows = [(n, row) for n, row in numbered
+                     if approval_col is None or not self._cell(row, approval_col).startswith('承認済')]
+        approved = len(numbered) - len(open_rows)
+        if not numbered:
+            print("無し")
+        elif not open_rows:
+            print(f"承認済みでない行はありません（{approved} 件すべて承認済み。文書の表にあります）。")
+        else:
+            if weight_col is None:
+                shown = open_rows
+            else:
+                shown = [(n, row) for n, row in open_rows if self._cell(row, weight_col) == "高"]
+                picked = {n for n, _ in shown}
+                for n, row in open_rows:
+                    if len(picked) >= SHOWN_ITEMS_MIN:
+                        break
+                    picked.add(n)
+                shown = [(n, row) for n, row in open_rows if n in picked]
+            width = len(self.decided_header)
+            print("| 番号 | " + " | ".join(self.decided_header) + " |")
+            print("|" + "---|" * (width + 1))
+            for n, row in shown:
+                cells = (row + [''] * width)[:width]
+                print(f"| {n} | " + " | ".join(cells) + " |")
+            print()
+            rest = len(open_rows) - len(shown)
+            note = "重さはエージェントの見立てです。" if weight_col is not None else ""
+            if rest:
+                note += f"残り {rest} 件は文書の表にあります。"
+            else:
+                note += f"承認済みでない {len(open_rows)} 件を全部出しています。"
+            if approved:
+                note += f"承認済みの {approved} 件は出していません。"
+            print(note)
+        print(SHOWN_ITEMS_END)
+
+    def _review_prompts_path(self) -> Path:
+        if self.review_prompts_file is not None:
+            return self.review_prompts_file
+        parent = Path(os.path.abspath(str(self.rq_file))).parent
+        if parent.name == 'docs':  # 正本（docs/requirements.md）: プロジェクトの .history の直下
+            return parent.parent / '.history' / REVIEW_PROMPTS_FILE
+        return parent / REVIEW_PROMPTS_FILE  # 変更要件定義書など: 文書と同じフォルダ
+
     def print_review_prompts(self):
-        """問題が 0 件で「確認の記録」が未チェックのとき、点検のプロンプトを出す（確認を求める応答に写す）"""
+        """問題が 0 件で「確認の記録」が未チェックのとき、点検のプロンプトをファイルに書き、応答に写す 1 行を出す"""
         if self.is_bug_report or self.require_confirmed or self.confirmation_state != "未チェック":
             return
         flow = "change" if self.is_change_doc else ("reverse" if self.reverse else "new")
+        target = self._review_prompts_path()
         print()
-        print(REVIEW_PROMPTS_BEGIN)
-        for line in review_prompts(flow):
-            print(line)
-        print(REVIEW_PROMPTS_END)
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(review_prompts_document(flow, file_link(self.rq_file)), encoding='utf-8')
+        except OSError as error:
+            print(f"点検のプロンプトを書けませんでした: {target}（{error}）。--review-prompts <書ける場所のファイル> を付けて実行し直す")
+            return
+        print(REVIEW_LINE_LABEL)
+        print(f"文書を AI に点検させてから確認するときは、新しいセッションで {file_link(target)} のプロンプトを 1 から順に貼ってください。")
 
     def check_decided_items_moved(self):
         """確認の済んだ正本に、1-2 の表が残っていないか（requirements-chapters.md の 1-2 の規則）。
@@ -749,6 +872,7 @@ class RQIntegrityChecker:
         self.check_decided_items_section()
         self.check_confirmation_record()
         self.check_decided_items_approval()
+        self.check_decided_items_weight()
         self.check_decided_items_moved()
         self.check_environment_extensions()
         self.check_screen_images()
@@ -775,6 +899,7 @@ class RQIntegrityChecker:
             print(f"  - 孤立BK: 0件")
             print(f"  - フォーマット違反: 0件")
             print(f"  - 受け入れテスト欠落: 0件（シナリオ {len(self.ts_verifies)} 本）")
+            self.print_shown_decided_items()
             self.print_review_prompts()
             return 0
         else:
@@ -796,6 +921,8 @@ def main():
         checker.base_file = Path(rest[rest.index('--base') + 1])
     checker.require_confirmed = '--require-confirmed' in rest
     checker.reverse = '--reverse' in rest
+    if '--review-prompts' in rest and rest.index('--review-prompts') + 1 < len(rest):
+        checker.review_prompts_file = Path(rest[rest.index('--review-prompts') + 1])
 
     if not checker.run():
         for issue in checker.issues:
