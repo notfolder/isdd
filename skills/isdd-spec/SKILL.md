@@ -46,6 +46,7 @@ metadata:
 | `references/extension-rules.md` | 追加スキル（`isdd-ext-*`。環境情報、連携先の知識、作業の決まり、組織の設定）と設定値を使うとき |
 | `scripts/rq_integrity_checker.py` | 要件 ID の整合チェック |
 | `scripts/rq_ds_link_checker.py` | 要件 ID と設計 ID の対応チェック |
+| `scripts/parallel_change_checker.py` | 別のブランチで進んでいるほかの変更の一覧と、この変更との重なり |
 | `scripts/isdd_ext_list.py` | 追加スキル（`isdd-ext-*`）を探して一覧にする |
 | `scripts/isdd_settings.py` | 設定値（組織の設定スキルとプロジェクトの `docs/isdd_settings.md`）を決めて、値と出どころを出す |
 | `scripts/tree_sitter_probe.py` | 言語の tree-sitter のパッケージが対応表チェックで使えるかを、入れる前に確かめる |
@@ -91,6 +92,7 @@ python3 .agents/skills/isdd-spec/scripts/isdd_settings.py
    - それ以外 → 新規フロー。`docs/requirements.md` だけがあるのは、新規フローの途中（要件まで書いた）とみなす。
    - ユーザーがフローを指定したら、それに従う。
    - 変更フローでは `docs/active_change` を確かめる。別の変更のディレクトリを指していれば、先にその変更を `isdd-build` で実装して正本へ反映するよう案内して止まる（変更を重ねると、どの差分がどの変更のものか分からなくなるため）。今回の変更を指している（途中再開）なら進む。
+   - 変更フローでは、既定のブランチにまだ入っていないほかの変更を確かめる。`python3 .agents/skills/isdd-spec/scripts/parallel_change_checker.py others`（設定値 `pr.target` に値があれば `--target <値>`、変更のディレクトリができたあとは `--change-dir <変更のディレクトリ>` を付ける。リモートに届くなら先に `git fetch`）を実行し、出力の「進行中のほかの変更」の行を応答に載せる。「重なり」の行があれば、相手のブランチと重なった ID をユーザーに示し、どちらを先に既定のブランチへ入れるかを、その応答の問いに入れる（後から入れる側が、実装後レビューで先の変更との食い違いを直すため）。「検査を飛ばした」と出たら、そのまま進む。
    - 変更フローで、依頼が不具合の報告（「バグを直して」「仕様どおりに動かない」「エラーが出る」など）なら、段階 1 に入らず、`references/spec-bugfix.md` に従う。不具合の依頼を、切り分けずに新しい要件にしない（既存の要件が満たされていなければ、要件を足さずに設計かコードを直す。要件の欠けか誤りのときだけ、通常の変更フローで段階 1 から進める）。
 2. 途中から再開できるかを確かめる。ユーザーが段階を指定した（「変更設計から」「この変更要件定義書から設計して」など）か、成果物が既にあれば、次のとおり再開する。
    - 要件の文書（新規は `docs/requirements.md`、変更は `change_requirements.md`）があり、整合チェックに合格する → 段階 4 から。承認済みの設計の判断（`design_decisions.md`。spec-design.md の 2）が無ければ、先に設計の判断の案を示して承認を得る。ただし要件の「3-3. 外部連携」に連携先があるのに `external/[システム名]/docs/alignment_report.md` が無ければ、外部連携の確認が済んでいないので段階 2 から（業務課題は要件の文書から読む）。
@@ -126,6 +128,7 @@ python3 .agents/skills/isdd-spec/scripts/isdd_settings.py
 
 - `rq_integrity_checker.py` が問題 0 件（応答には結果の行を載せる。問題が出た回は、その部分の出力を載せる）
 - 外部連携がある場合、整合確認レポートで未解消の不整合が無い
+- 変更フローでは、`parallel_change_checker.py others --change-dir <変更のディレクトリ>` を実行し直した（「重なり」の行があれば、1 回目の確認の応答の `### 要約` に写す）
 - 網羅性チェックとレビューが終わっている
 
 条件を満たしたら、要件定義書の確認と、設計の判断の承認を、この順に 2 回の応答に分けて求める。同じ応答に並べない（要件定義書を読む前に設計の案を選ばせない。要件が直ると、設計の案の調査がやり直しになるため）。
@@ -181,6 +184,8 @@ python3 .agents/skills/isdd-spec/scripts/isdd_settings.py
 | 未チェック（ユーザーが文書を開かずに承認や続行を答えた。セッションの最初の依頼がそうだったときも同じ） | エージェントが黙ってチェックを入れない。上のひな形の応答の代わりに、要件定義書の全文を省略も要約もせずに会話に出し（文書を読み直して、表も図のコード（mermaid）も一字一句そのまま貼る）、「この内容で承認しますか」と聞いて止まる。その次の返事で承認を受けてからチェックを入れ、上の行と同じく 1-2 の表を移して、2 回目へ進む |
 | 節なし（以前の版で作った文書） | ユーザーが確定済みと言っていれば、2 回目へ進む。節は足さず、1-2 の表も移さない |
 
+変更フローでは、確認を受けた直後にも `parallel_change_checker.py others --change-dir <変更のディレクトリ>` を実行し、前の実行に無かった「重なり」の行があれば、ユーザーに示して、どちらを先に入れるかを確かめてから 2 回目へ進む。
+
 チェックを入れてよい時と書くこと、1-2 の表を移すこと（内容の直しではないので、チェックを外さない）は、`references/requirements-chapters.md` の「確認の記録」と 1-2 に従う。
 
 ユーザーが直しを求めたら、要件定義書を直し、「確認の記録」のチェックを外し、直した所を示して、1 回目の確認をやり直す。ユーザーが 1-2 の表の行を承認すると答えたら、文書の表のその行の承認の列を「承認済（その日の日付）」に書き換える。ユーザーが指摘を直さないと答えたら、1-2 の表に「直さない」と理由の行を足す（`references/requirements-chapters.md` の 1-2）。
@@ -204,6 +209,7 @@ python3 .agents/skills/isdd-spec/scripts/isdd_settings.py
 
 - `rq_ds_link_checker.py` が問題 0 件（変更フローは `--base docs/requirements.md` 付きで、変更要件定義書と変更設計書に対して実行。応答には結果の行を載せる。問題が出た回は、その部分の出力を載せる）
 - `design_carryover.md` があれば、`python3 .agents/skills/isdd-spec/scripts/design_carryover_checker.py <そのファイル> --design <設計書>` が問題 0 件（変更フローは、変更設計書と `docs/detail_design.md` の両方を渡す）
+- 変更フローでは、`parallel_change_checker.py others --change-dir <変更のディレクトリ>` を実行し直した（前の実行に無かった「重なり」の行があれば、報告の `### 決めてほしいこと` に書く）
 - 網羅性チェックとレビューが終わっている
 
 ## 段階 5: 保存と tasks.md

@@ -47,6 +47,26 @@
 | 設計 ID を付けない事項は設計書の節の名前を書く。節の名前だけの行は問題にせず、一覧に出す（実装後レビューが 1 行ずつコードで確かめる） | design_carryover_checker | `test_filled_rows_pass_and_section_only_rows_are_listed` |
 | 表の列は「番号・事項・出どころ（問いと回答）・設計の場所」。「設計の場所」の列が無い表は問題にする | design_carryover_checker | `test_table_without_place_column_fails` |
 
+## 並行作業（isdd-build の build-review.md の手順 5 と手順 10、isdd-spec の SKILL.md「開始の判定」の 1）
+
+見本は、2026-12-13 の並行作業の試し（21 組）の種類ごとに 1 つ。先の変更を既定のブランチに入れ、後の変更のブランチへ取り込んだリポジトリを、テストが一時フォルダに作る。
+
+| 規則 | チェッカー | テスト |
+|---|---|---|
+| 関係の無い変更どうしは止めず、警告も出さない。分岐のあとで既定のブランチの要件定義書で変わった行を、節の名前を付けて全部出す | parallel_change_checker | `test_unrelated_changes_pass_and_changed_lines_are_listed` |
+| 変更の文書が [追加] する ID が正本に既にあれば止める。同じ ID を [削除] と [追加] の 2 行で置き換える書き方は止めない | parallel_change_checker | `test_added_id_that_the_earlier_change_already_added_stops`、`test_replacing_a_row_with_the_same_id_is_not_an_existing_add` |
+| 変更の文書が [削除] する ID・引用する ID が、正本にもこの変更の [追加] にも無ければ止める | parallel_change_checker | `test_deleted_and_cited_ids_that_the_earlier_change_removed_stop` |
+| 先に入った変更が触れた ID（行が足された・消えた・文が変わった ID）を、この変更も [追加]・[削除] すれば止め、[追加] の行が引用するだけなら警告。区分は先頭のセルに書いても最後のセルに書いても読む | parallel_change_checker | `test_id_touched_by_the_earlier_change_stops_when_rewritten_and_warns_when_cited`、`test_cited_id_touched_by_the_earlier_change_warns` |
+| 画面一覧の行か、画面の小見出しの下の画面イメージだけを先の変更が変えた画面を、この変更も書き換えれば止める | parallel_change_checker | `test_screen_row_or_screen_image_changed_by_the_earlier_change_stops` |
+| 取り込みで対応表に同じ行が 2 つ、1 つのソースファイルに同じ名前の定義が 2 つできたら止める。分岐した点に既にあった重なりは数えない | parallel_change_checker | `test_same_row_and_same_definition_left_twice_by_the_merge_stop`、`test_duplicate_rows_that_were_already_in_the_base_are_not_reported` |
+| 既定のブランチを取り込んでいなければ止める。`--reflected` は、反映のあとに既定のブランチが進んでいないかだけを確かめる | parallel_change_checker | `test_target_not_taken_in_stops_before_and_after_reflection` |
+| 既定のブランチを 2 回取り込んでも、最初に分かれた点からの差で調べる | parallel_change_checker | `test_fork_point_is_kept_when_the_target_is_taken_in_twice` |
+| 先に入った変更が触れた設計要素の関数を、この変更が足したコードが呼べば警告 | parallel_change_checker | `test_call_to_a_function_of_a_touched_design_element_warns` |
+| 同じ非機能要件を、先に入った変更の文書とこの変更の文書の両方が引用すれば警告 | parallel_change_checker | `test_same_nonfunctional_requirement_cited_by_both_changes_warns` |
+| 先に入った変更が ID の並びだけを変えた行を、この変更も書き換えれば警告（出し入れした ID を出す） | parallel_change_checker | `test_row_whose_id_list_the_earlier_change_extended_warns_when_rewritten` |
+| git のリポジトリでない、変更の文書が無い、既定のブランチの上で作業しているときは、理由を出して検査を飛ばす（終了コード 0）。`scripts/isdd/` に source_scanner.py が無ければ、ソースの検査だけを飛ばす | parallel_change_checker | `test_skips_without_git_without_change_documents_and_on_the_target_branch`、`test_source_checks_are_skipped_without_the_scanner`、`test_others_skips_outside_git` |
+| `others` は、既定のブランチに入っていないブランチの変更を一覧にし、この変更との重なり（両方が書き換える、片方が書き換えて片方が引用する）を出す。止めない | parallel_change_checker | `test_others_lists_unmerged_branches_and_overlaps` |
+
 ## 対応表の書式と粒度（trace-map-rules.md）
 
 | 規則 | チェッカー | テスト |
