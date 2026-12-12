@@ -7,6 +7,7 @@
 
 import importlib.util
 import re
+import sys
 import unittest
 from pathlib import Path
 from typing import List, Tuple
@@ -30,6 +31,11 @@ QUOTED: List[Tuple[str, str]] = [
     ("### 自分で決めた項目（1-2 の表）", "skills/isdd-spec/SKILL.md"),
     ("### 答えをもらえていないこと", "skills/isdd-spec/SKILL.md"),
     ("### お願い", "skills/isdd-spec/SKILL.md"),
+    ("### 点検のプロンプト", "skills/isdd-spec/SKILL.md"),
+    ("### 点検のプロンプト", "skills/isdd-reverse-engineering/SKILL.md"),
+    ("design_carryover.md", "shared/references/spec-requirements.md"),
+    ("承認済", "shared/references/requirements-chapters.md"),
+    ("未確認", "shared/references/requirements-chapters.md"),
     ("全文を出して", "skills/isdd-spec/SKILL.md"),
     ("3 は空行をエラーにする", "skills/isdd-spec/SKILL.md"),
     ("このコードは使わずに新しく作る", "skills/isdd-spec/SKILL.md"),
@@ -128,6 +134,17 @@ class ManualTest(unittest.TestCase):
             if key not in squeeze((REPO / source).read_text(encoding="utf-8")):
                 problems.append("%s に「%s」が無い（文言が変わった。docs/manual.md を直してから QUOTED を直す）" % (source, phrase))
         self.assertEqual(problems, [], "\n".join(problems))
+
+    def test_review_prompts_match_checker_output(self):
+        """マニュアルに載せた点検のプロンプトが、rq_integrity_checker.py が出す文と同じ（片方だけ直すと落ちる）"""
+        sys.path.insert(0, str(REPO / "shared" / "scripts"))
+        try:
+            from rq_integrity_checker import review_prompts
+        finally:
+            sys.path.pop(0)
+        missing = ["%s: %s" % (flow, line) for flow in ("new", "change", "reverse")
+                   for line in review_prompts(flow) if squeeze(line) not in self.squeezed]
+        self.assertEqual(missing, [], "docs/manual.md に無い点検のプロンプトの行:\n" + "\n".join(missing))
 
     def test_links_and_paths_exist(self):
         problems = []

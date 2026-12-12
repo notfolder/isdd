@@ -87,6 +87,86 @@ class RqIntegrityCheckerTest(TempDirMixin, unittest.TestCase):
         code, out = run_script("rq_integrity_checker.py", [str(path)])
         self.assertEqual(code, 0, out)
 
+    def test_unapproved_decided_item_in_confirmed_document_fails(self):
+        # 承認の列がある表: チェック済みなのに「承認済」で始まらない行があれば問題にする
+        head = (
+            "### 1-2. 依頼に無く自分で決めた項目\n\n"
+            "| 項目 | 決めた内容 | 根拠 | 承認 |\n|---|---|---|---|\n"
+            "| 時刻の形式 | 秒まで出す | 最小案 | 承認済（2026-12-13） |\n"
+            "| 空の入力 | 直さない（エラーにしない） | 点検の指摘。利用者が直さないと答えた | {second} |\n\n"
+        )
+        body = (
+            "## 3. 業務課題\n\n"
+            "| 区分 | RQ-BK-ID | 業務課題 |\n|---|---|---|\n| [追加] | `RQ-BK-SHOW-TIME` | 時刻を出す |\n\n"
+            "| 区分 | RQ-ID | 機能名 | 対応業務課題ID |\n|---|---|---|---|\n| [追加] | `RQ-NF-TIME-FORMAT` | 時刻の形式 | `RQ-BK-SHOW-TIME` |\n\n"
+        )
+        checked = "## 確認の記録\n\n- [x] この要件定義書を読み、内容を確認した（確認日: 2026-12-13、確認の方法: 点検を繰り返して確認した）\n"
+        unchecked = "## 確認の記録\n\n- [ ] この要件定義書を読み、内容を確認した（確認日: 、確認の方法: ）\n"
+
+        path = write(self.tmp, "change_requirements.md", head.format(second="未確認") + body + checked)
+        code, out = run_script("rq_integrity_checker.py", [str(path)])
+        self.assertEqual(code, 1, out)
+        self.assertIn("自分で決めた項目: 2 行（未確認 1 行）", out)
+        self.assertIn("承認済みでない行が残っています", out)
+        self.assertIn("空の入力", out)
+
+        path = write(self.tmp, "change_requirements.md", head.format(second="承認済（2026-12-13）") + body + checked)
+        code, out = run_script("rq_integrity_checker.py", [str(path)])
+        self.assertEqual(code, 0, out)
+        self.assertIn("自分で決めた項目: 2 行（未確認 0 行）", out)
+
+        # 未チェックのあいだは、未確認の行があっても問題にしない（点検の途中）
+        path = write(self.tmp, "change_requirements.md", head.format(second="未確認") + body + unchecked)
+        code, out = run_script("rq_integrity_checker.py", [str(path)])
+        self.assertEqual(code, 0, out)
+        self.assertIn("自分で決めた項目: 2 行（未確認 1 行）", out)
+
+    def test_review_prompts_are_printed_while_unchecked(self):
+        unchecked = "\n## 確認の記録\n\n- [ ] この要件定義書を読み、内容を確認した（確認日: 、確認の方法: ）\n"
+        checked = "\n## 確認の記録\n\n- [x] この要件定義書を読み、内容を確認した（確認日: 2026-12-13）\n"
+        begin = "点検のプロンプト（ここから"
+        end = "\n点検のプロンプトはここまで"  # 始まりの行にも同じ語があるので、行頭のものを探す
+
+        # 新しく書いた要件定義書: 正本と比べる文と、変えていない要件の文は出さない（7 本）
+        path = write(self.tmp, "req.md", GOOD + unchecked)
+        code, out = run_script("rq_integrity_checker.py", [str(path)])
+        self.assertEqual(code, 0, out)
+        block = out[out.index(begin):out.index(end)]
+        self.assertIn("1. 要件定義書と設計へ回す事項を全部読み、問題がないか調べて、重さ（高・中・低）を付けて表で報告してください。", block)
+        self.assertIn("要約を使わず、今までのセッションの記録そのものを読んでください。", block)
+        self.assertIn("2. 要件定義書が、isdd の要件定義書の書き方の決まりに沿っているか、章どうしで食い違っていないか、", block)
+        self.assertIn("7. 要件の聞き取りで扱う項目ごとに", block)
+        self.assertNotIn("8. ", block)
+        self.assertNotIn("変更要件定義書", block)
+        self.assertNotIn("1-2", block)
+
+        # 既存のコードから書き起こした要件定義書: 今のコードと比べる
+        code, out = run_script("rq_integrity_checker.py", [str(path), "--reverse"])
+        block = out[out.index(begin):out.index(end)]
+        self.assertIn("1. 要件定義書を全部読み、", block)
+        self.assertIn("2. 要件定義書が、今のコード、isdd の要件定義書の書き方の決まりと食い違っていないか、", block)
+        self.assertIn("根拠になるコードも回答も見つからない文を挙げてください。", block)
+
+        # 変更要件定義書: 8 本
+        change = (
+            "### 1-2. 依頼に無く自分で決めた項目\n\n無し\n\n## 3. 業務課題\n\n"
+            "| 区分 | RQ-BK-ID | 業務課題 |\n|---|---|---|\n| [追加] | `RQ-BK-SHOW-TIME` | 時刻を出す |\n\n"
+            "| 区分 | RQ-ID | 機能名 | 対応業務課題ID |\n|---|---|---|---|\n| [追加] | `RQ-NF-TIME-FORMAT` | 時刻の形式 | `RQ-BK-SHOW-TIME` |\n"
+        )
+        path = write(self.tmp, "change_requirements.md", change + unchecked)
+        code, out = run_script("rq_integrity_checker.py", [str(path)])
+        self.assertEqual(code, 0, out)
+        block = out[out.index(begin):out.index(end)]
+        self.assertIn("2. 変更要件定義書が、正本、今のコード、isdd の要件定義書の書き方の決まりと食い違っていないか、", block)
+        self.assertIn("7. この変更が書き換える要件・データ・画面を前提にしている既存の要件を全部挙げ、", block)
+        self.assertIn("8. 要件の聞き取りで扱う項目ごとに", block)
+
+        # チェック済みの文書と、設計へ進む前の確かめ（--require-confirmed）では出さない
+        for text, args in ((GOOD + checked, []), (GOOD + unchecked, ["--require-confirmed"])):
+            path = write(self.tmp, "req.md", text)
+            code, out = run_script("rq_integrity_checker.py", [str(path)] + args)
+            self.assertNotIn(begin, out)
+
     def test_confirmation_record_state_is_reported(self):
         for text, state in (
             (GOOD, "節なし"),

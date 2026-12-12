@@ -25,6 +25,7 @@
       "scripts": [
         "rq_integrity_checker.py",
         "rq_ds_link_checker.py",
+        "design_carryover_checker.py",
         "isdd_ext_list.py",
         "isdd_settings.py",
         "tree_sitter_probe.py"
@@ -47,6 +48,7 @@
       "scripts": [
         "rq_integrity_checker.py",
         "rq_ds_link_checker.py",
+        "design_carryover_checker.py",
         "isdd_ext_list.py",
         "isdd_settings.py"
       ]

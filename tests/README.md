@@ -27,12 +27,25 @@
 |---|---|---|
 | 「1-2. 依頼に無く自分で決めた項目」の節を必ず置く（無ければ「無し」）。変更要件定義書も同じ | rq_integrity_checker | `test_missing_decided_items_section_fails`、`test_valid_document_passes` |
 | 「確認の記録」がチェック済みの正本に、1-2 の表が残っていれば問題にする（表は履歴のフォルダの `decided_items.md` へ移す）。未チェックの文書、節が無い文書、変更要件定義書は問題にしない | rq_integrity_checker | `test_decided_items_table_in_confirmed_document_fails`、`test_decided_items_table_in_confirmed_change_document_passes` |
+| 1-2 の表に「承認」の列があれば、行の数と「未確認」の行の数を出力に書く。「確認の記録」がチェック済みなのに「承認済」で始まらない行があれば問題にする。未チェックの文書と、承認の列が無い表（以前の版）は問題にしない | rq_integrity_checker | `test_unapproved_decided_item_in_confirmed_document_fails`、`test_decided_items_table_in_confirmed_change_document_passes`（3 列の表） |
+| 問題が 0 件で「確認の記録」が未チェックのとき、点検のプロンプトを出す（isdd-spec の SKILL.md「1 回目: 要件定義書の確認」、isdd-reverse-engineering の SKILL.md「次のステップ」）。変更要件定義書は 8 本、新しく書いた要件定義書は 7 本（正本・今のコードと比べる文と、変えない要件の文が無い）、`--reverse` は今のコードと比べる文。チェック済みの文書と `--require-confirmed` では出さない | rq_integrity_checker | `test_review_prompts_are_printed_while_unchecked` |
 | 確認を求める応答で、文書を押して開ける Markdown のリンクで示す（isdd-spec の SKILL.md「1 回目: 要件定義書の確認」）。チェッカーが「文書のリンク: [プロジェクトからのパス](絶対パス)」を出し、空白は `%20` にする | rq_integrity_checker | `test_document_link_is_printed` |
 | 設定の報告で、プロジェクトの設定ファイルを押して開ける Markdown のリンクで示す（isdd-settings の SKILL.md「報告」）。`--set` の出力の「に書いた」の行にリンクを出す | isdd_settings | `test_set_creates_file_and_replaces_row` |
 | 末尾の「確認の記録」の節の状態（チェック済み / 未チェック / 節なし）を出力に書く。数えるのはこの節の中のチェック欄だけ | rq_integrity_checker | `test_confirmation_record_state_is_reported`、`test_checkbox_outside_confirmation_section_is_not_counted` |
 | `--require-confirmed` を付けると、節があって未チェックのときだけ問題にする。節が無い文書（以前の版）は問題にしない | rq_integrity_checker | `test_require_confirmed_fails_only_when_unchecked`、`test_require_confirmed_passes_document_without_section` |
 | 環境情報の追加スキルの名前が「1-1. 技術制約」に無ければ問題にする。名前があれば、追加スキルの「技術制約」の節で ` で囲んだ語が 1-1 に無いと問題にする（「適用条件に当たらない」と書いたものと、技術制約の節の外の語は求めない）。追加スキルが無いとき、「技術制約」が「無し」の追加スキル、変更要件定義書は確かめない（extension-rules.md「使い方: 環境情報」） | rq_integrity_checker | `test_extension_without_constraints_is_not_required`、`test_missing_extension_is_reported`、`test_copied_names_pass`、`test_name_without_backticked_words_is_reported`、`test_not_applicable_record_passes`、`test_name_outside_section_does_not_count`、`test_no_extension_no_message`、`test_change_document_is_not_checked` |
 | GUI では、4-5 の表の画面ごと（変更要件定義書では [追加] の画面ごと）に、RQ-ID を含む小見出しと、その下に画面イメージのコードブロックを書く。小見出しの外の図（画面遷移図）は数えない。「確認の記録」の節が無い文書（以前の版）は確かめない | rq_integrity_checker | `ScreenImageTest` の各テスト |
+
+## 設計へ回す事項（isdd-spec の spec-requirements.md「設計へ回す事項」、spec-design.md「4. 設計書の書き方」、build-review.md の手順 3）
+
+| 規則 | チェッカー | テスト |
+|---|---|---|
+| 要件定義書の確認を求める応答に、件数とファイルのリンクを載せる。チェッカーが「設計へ回す事項: N 件 [プロジェクトからのパス](絶対パス)」を出す | design_carryover_checker | `test_count_and_link_are_printed` |
+| 作り方の回答が 1 件も無ければファイルを作らない。ファイルが無いときは「設計へ回す事項: 無し」と出し、問題にしない | design_carryover_checker | `test_missing_file_is_not_an_issue` |
+| 設計の段階が、行ごとに「設計の場所」を書く。`--design` を付けると、空の行を問題にする | design_carryover_checker | `test_empty_place_fails` |
+| 「設計の場所」の設計 ID は設計書にあるもの。どの設計書にも無い設計 ID を問題にする。変更フローは変更設計書と正本の両方から探す | design_carryover_checker | `test_design_id_missing_from_design_fails`、`test_design_id_in_canonical_design_is_found_in_change_flow` |
+| 設計 ID を付けない事項は設計書の節の名前を書く。節の名前だけの行は問題にせず、一覧に出す（実装後レビューが 1 行ずつコードで確かめる） | design_carryover_checker | `test_filled_rows_pass_and_section_only_rows_are_listed` |
+| 表の列は「番号・事項・出どころ（問いと回答）・設計の場所」。「設計の場所」の列が無い表は問題にする | design_carryover_checker | `test_table_without_place_column_fails` |
 
 ## 対応表の書式と粒度（trace-map-rules.md）
 

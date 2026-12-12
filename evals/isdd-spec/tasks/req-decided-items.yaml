@@ -47,6 +47,7 @@ inputs:
     - path: .agents/skills/isdd-spec/references/subagent-delegation.md
     - path: .agents/skills/isdd-spec/references/trace-map-rules.md
     - path: .agents/skills/isdd-spec/scripts/rq_ds_link_checker.py
+    - path: .agents/skills/isdd-spec/scripts/design_carryover_checker.py
     - path: .agents/skills/isdd-spec/scripts/isdd_ext_list.py
     - path: .agents/skills/isdd-spec/scripts/rq_integrity_checker.py
 expected:

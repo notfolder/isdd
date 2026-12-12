@@ -30,13 +30,23 @@ RQ Integrity Checker Script
   ユーザーが押して開けるよう、エージェントがこの行をそのまま写す。空白と括弧は %20 などに置き換える。
 
 使用方法:
-  python3 rq_integrity_checker.py <requirements.md | change_requirements.md | bug_report.md> [--base <requirements.md>] [--require-confirmed]
+  python3 rq_integrity_checker.py <requirements.md | change_requirements.md | bug_report.md> [--base <requirements.md>] [--require-confirmed] [--reverse]
 
 画面イメージ（requirements-chapters.md の 4-5）:
   「4-5」の節の表に画面の行（最初の列が RQ-UI-*。変更要件定義書では [追加] の行だけ）があれば、
   画面ごとに、その RQ-ID を含む小見出しが 4-5 の中にあり、その下（次の見出しまで）にコードブロックが
   あることを確かめる。コードブロックの言語は問わない。「確認の記録」の節が無い文書（以前の版で作った文書）
   と不具合の記録は確かめない。
+
+自分で決めた項目の承認（requirements-chapters.md の 1-2）:
+  「1-2. 依頼に無く自分で決めた項目」の表に「承認」の列があれば、行の数と「未確認」の行の数を出力に書く。
+  「確認の記録」がチェック済みなのに、承認の列が「承認済」で始まらない行があれば問題にする。
+  承認の列が無い表（以前の版で作った文書）は確かめない。
+
+点検のプロンプト（isdd-spec の SKILL.md「1 回目: 要件定義書の確認」）:
+  問題が 0 件で「確認の記録」が未チェックのとき、利用者が新しいセッションで文書を点検するためのプロンプトを出す。
+  確認を求める応答に、エージェントがこの部分をそのまま写す。変更要件定義書、新しく書いた要件定義書、
+  既存のコードから書き起こした要件定義書（--reverse）で文が違う。--require-confirmed のときと、不具合の記録では出さない。
 
 確認の記録（文書の末尾の「確認の記録」の節のチェック欄）:
   状態（チェック済み / 未チェック / 節なし）を出力に必ず書く。--require-confirmed を付けると、
@@ -123,6 +133,74 @@ def file_link(path: Path) -> str:
     return f"[{label}]({target})"
 
 
+REVIEW_PROMPTS_BEGIN = "点検のプロンプト（ここから「点検のプロンプトはここまで」の手前までを、確認を求める応答の「### 点検のプロンプト」にそのまま写す）:"
+REVIEW_PROMPTS_END = "点検のプロンプトはここまで"
+
+
+def review_prompts(flow: str) -> List[str]:
+    """利用者が新しいセッションで文書を点検するためのプロンプトの行を返す。
+
+    flow は "change"（変更要件定義書）、"new"（新しく書いた要件定義書）、"reverse"（既存のコードから書き起こした要件定義書）。
+    文面は利用者がそのまま貼るものなので、ここだけで持ち、規則の文書には写さない。
+    """
+    doc = "変更要件定義書" if flow == "change" else "要件定義書"
+    no_change = "ファイルはまだ変えないでください。"
+    decided = "「依頼に無く自分で決めた項目」の表"
+    raw_record = "私の依頼と回答を確かめるときは、要約を使わず、今までのセッションの記録そのものを読んでください。"
+    target = doc if flow == "reverse" else f"{doc}と設計へ回す事項"
+    first = (f"{target}を全部読み、問題がないか調べて、重さ（高・中・低）を付けて表で報告してください。"
+             f"{decided}で直さないと決めてあるものは除いてください。{raw_record}{no_change}")
+    if flow == "change":
+        second = f"{doc}が、正本、今のコード、isdd の要件定義書の書き方の決まりと食い違っていないか、全部読んで調べて報告してください。{no_change}"
+    elif flow == "reverse":
+        second = f"{doc}が、今のコード、isdd の要件定義書の書き方の決まりと食い違っていないか、全部読んで調べて報告してください。{no_change}"
+    else:
+        second = f"{doc}が、isdd の要件定義書の書き方の決まりに沿っているか、章どうしで食い違っていないか、全部読んで調べて報告してください。{no_change}"
+    if flow == "reverse":
+        third = (f"{doc}の文を 1 つずつ、今のコードと、今までのセッションの記録にある私の依頼と回答と照らし、"
+                 f"根拠になるコードも回答も見つからない文を挙げてください。要約は使わないでください。"
+                 f"{decided}に既にあるものは除いてください。{no_change}")
+    else:
+        third = (f"{doc}の文を 1 つずつ、今までのセッションの記録にある私の依頼と回答と照らし、"
+                 f"根拠になる回答が見つからない文を挙げてください。要約は使わないでください。"
+                 f"{decided}に既にあるものは除いてください。{no_change}")
+    every = [
+        first,
+        second,
+        third,
+        (f"{decided}で承認済みでない行を 1 行ずつ、何を決めたか、決めないと何が困るか、"
+         "ほかの案と比べてなぜこれにしたかを説明してください。私が承認すると答えた行だけを承認済みにしてください。"),
+    ]
+    after_fix = [
+        (f"今の直しで、私の回答に無いことを新しく決めていたら、{decided}に未承認で足してください。"
+         "私が直さないと答えた指摘は、同じ表に「直さない」と理由を書いて、承認済みで足してください。"),
+    ]
+    last = [
+        (f"今までのセッションの記録から私の回答を 1 件ずつ取り出し、その回答から書いた{doc}の文を、"
+         "要約せずにそのまま並べて、10 件ずつ見せてください。私が違うと答えたものだけを直してください。"),
+    ]
+    if flow == "change":
+        last.append("この変更が書き換える要件・データ・画面を前提にしている既存の要件を全部挙げ、変えなくてよい理由を 1 件ずつ説明してください。")
+    last.append("要件の聞き取りで扱う項目ごとに、聞いたか、聞かずに決めたか、該当なしかを表にしてください。"
+                "そのあと、業務フローと 7 章のシナリオを 1 本ずつ、誰がいつ何をすると何が起きるかの場面として説明してください。")
+    lines = ["毎回、新しいセッションで 1 から順に貼ってください。"]
+    number = 0
+    for prompt in every:
+        number += 1
+        lines.append(f"{number}. {prompt}")
+    lines.append("1〜4 で直しを頼んだら、その直しのあとに貼ってください。")
+    for prompt in after_fix:
+        number += 1
+        lines.append(f"{number}. {prompt}")
+    lines.append("新しいセッションで 1〜3 がどれも「無し」になり、表がすべて承認済みになったあとに貼ってください。")
+    for prompt in last:
+        number += 1
+        lines.append(f"{number}. {prompt}")
+    lines.append(f"{len(every) + len(after_fix) + 1} 以降で直しを頼んだら、{len(every) + len(after_fix)} を貼り、新しいセッションで 1 からやり直してください。"
+                 "どれも直しが無ければ、文書の末尾の「確認の記録」にチェックを入れてください。")
+    return lines
+
+
 class RQIntegrityChecker:
     """要件定義書の内部整合性チェッカー"""
 
@@ -139,6 +217,7 @@ class RQIntegrityChecker:
         self.is_bug_report: bool = False  # 「不具合の記録」の見出しを持つ不具合修正の記録か
         self.base_file = None  # --base: 正本の要件定義書（不具合の記録が引用する ID の確認に使う）
         self.require_confirmed: bool = False  # --require-confirmed: 「確認の記録」が未チェックなら問題にする
+        self.reverse: bool = False  # --reverse: 既存のコードから書き起こした要件定義書（点検のプロンプトの文が変わる）
         self.confirmation_state: str = "節なし"
         self.ts_verifies: Dict[str, Set[str]] = defaultdict(set)  # RQ-TS → 検証する要件ID
         self.line_verify_ids: Dict[int, Set[str]] = {}  # 行番号 → その行の「検証する要件ID」列の ID
@@ -314,6 +393,60 @@ class RQIntegrityChecker:
                 "✗ 確認の記録が未チェック: 文書の末尾の「確認の記録」にチェックが入っていません"
                 "（ユーザーが文書を開いてチェックを入れるか、エージェントが全文を会話に出して承認を得てから代わりに入れる。requirements-chapters.md）"
             )
+
+    def check_decided_items_approval(self):
+        """1-2 の表の「承認」の列を調べる（requirements-chapters.md の 1-2）。
+
+        承認の列があれば、行の数と未確認の行の数を出力に書く。「確認の記録」がチェック済みなのに
+        「承認済」で始まらない行があれば問題にする。承認の列が無い表（以前の版で作った文書）は確かめない。
+        """
+        if self.is_bug_report:
+            return
+        in_section = False
+        approval_col = None
+        rows = 0
+        pending: List[str] = []
+        for line in self.content_lines:
+            if re.match(r'^\s*#{1,6}\s+', line):
+                in_section = bool(re.match(r'^\s*#{2,4}\s+.*依頼に無く.*決めた項目', line))
+                continue
+            if not in_section or not line.lstrip().startswith('|'):
+                continue
+            cells = self._split_cells(line)
+            if approval_col is None:
+                for i, cell in enumerate(cells):
+                    if cell.startswith('承認'):
+                        approval_col = i
+                if approval_col is None:
+                    return
+                continue
+            if all(re.fullmatch(r':?-{3,}:?', c) for c in cells if c):
+                continue
+            rows += 1
+            value = cells[approval_col] if approval_col < len(cells) else ''
+            if not value.startswith('承認済'):
+                pending.append(cells[0] if cells else '')
+        if approval_col is None:
+            return
+        print(f"自分で決めた項目: {rows} 行（未確認 {len(pending)} 行）")
+        if pending and self.confirmation_state == "チェック済み":
+            self.issues.append(
+                "✗ 確認済みの文書に、承認済みでない行が残っています: 「1-2. 依頼に無く自分で決めた項目」の表の "
+                + "、".join(pending)
+                + "。「確認の記録」のチェックはこの表の全部の行の承認を含むので、承認の列を「承認済（確認日）」に書き換える"
+                "（「確認の記録」のチェックは外さない。requirements-chapters.md）"
+            )
+
+    def print_review_prompts(self):
+        """問題が 0 件で「確認の記録」が未チェックのとき、点検のプロンプトを出す（確認を求める応答に写す）"""
+        if self.is_bug_report or self.require_confirmed or self.confirmation_state != "未チェック":
+            return
+        flow = "change" if self.is_change_doc else ("reverse" if self.reverse else "new")
+        print()
+        print(REVIEW_PROMPTS_BEGIN)
+        for line in review_prompts(flow):
+            print(line)
+        print(REVIEW_PROMPTS_END)
 
     def check_decided_items_moved(self):
         """確認の済んだ正本に、1-2 の表が残っていないか（requirements-chapters.md の 1-2 の規則）。
@@ -615,6 +748,7 @@ class RQIntegrityChecker:
             self.check_bug_report()
         self.check_decided_items_section()
         self.check_confirmation_record()
+        self.check_decided_items_approval()
         self.check_decided_items_moved()
         self.check_environment_extensions()
         self.check_screen_images()
@@ -641,6 +775,7 @@ class RQIntegrityChecker:
             print(f"  - 孤立BK: 0件")
             print(f"  - フォーマット違反: 0件")
             print(f"  - 受け入れテスト欠落: 0件（シナリオ {len(self.ts_verifies)} 本）")
+            self.print_review_prompts()
             return 0
         else:
             print(f"✗ {len(self.issues)} 件の問題が検出されました:\n")
@@ -660,6 +795,7 @@ def main():
     if '--base' in rest and rest.index('--base') + 1 < len(rest):
         checker.base_file = Path(rest[rest.index('--base') + 1])
     checker.require_confirmed = '--require-confirmed' in rest
+    checker.reverse = '--reverse' in rest
 
     if not checker.run():
         for issue in checker.issues:
