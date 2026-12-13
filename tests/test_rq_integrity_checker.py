@@ -139,7 +139,7 @@ class RqIntegrityCheckerTest(TempDirMixin, unittest.TestCase):
         self.assertNotIn("全部読み、問題がないか調べて", out)
         block = prompts.read_text(encoding="utf-8")
         self.assertIn("毎回、新しいセッションで 1 から順に貼ってください。", block)
-        self.assertIn("1. 要件定義書と設計へ回す事項を全部読み、問題がないか調べて、重さ（高・中・低）を付けて表で報告してください。", block)
+        self.assertIn("1. 要件定義書と設計へ回す事項を全部読み、問題がないか調べて、指摘ごとに重さ（高・中・低）を付けて表で報告してください。", block)
         self.assertIn("要約を使わず、今までのセッションの記録そのものを読んでください。", block)
         self.assertIn("2. 要件定義書が、isdd の要件定義書の書き方の決まりに沿っているか、章どうしで食い違っていないか、", block)
         self.assertIn("7. 要件の聞き取りで扱う項目ごとに", block)
