@@ -786,6 +786,8 @@ flowchart TD
 
 調べた結果、サーバーの設定やデータを変える作業が要ると分かったときは、エージェントが手順書を作って提案します。直るまでのあいだの対処（再起動、設定を戻す）も、渡される形は手順書です。手順書はExcelのファイルで、マクロ（Excelの中で動くプログラム）を使いません。実行するのは人です。
 
+手順書の見本を、導入の前にExcelで開いて確かめられます。手順が入った見本は[runbook-staging-1.xlsx](samples/runbook-staging-1.xlsx)、手順が入る前の既定のテンプレートは[runbook-template.xlsx](samples/runbook-template.xlsx)です。見本の題材（受注の数量を直す作業）のデータベースとコマンドは、架空のものです。
+
 手順書には、3枚のシートがあります。
 
 | シート | 中身 |
@@ -857,7 +859,7 @@ isdd-operationsを実行して。検証の2回目の手順書を実行した。�
 
 手順書の枠や色を、自社の書式に変えられます。
 
-1. エージェントに、既定のテンプレートを書き出すよう頼みます。
+1. エージェントに、既定のテンプレートを書き出すよう頼みます。書き出されるファイルは、見本の[runbook-template.xlsx](samples/runbook-template.xlsx)と同じものです。
 
    ```text
    isdd-operationsを実行して。手順書の既定のテンプレートを docs/runbook_template.xlsx に書き出して

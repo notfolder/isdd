@@ -397,6 +397,21 @@ class BuildTest(OpsRunbookCase):
         self.assertEqual(path.read_bytes(), before)
 
 
+class SampleFilesTest(OpsRunbookCase):
+    """docs/samples の見本（マニュアルからリンクする）が、いまのスクリプトの出力と同じ"""
+
+    SAMPLES = Path(__file__).resolve().parent.parent / "docs" / "samples"
+
+    def test_samples_match_the_script_output(self):
+        (self.tmp / "runbook.json").write_bytes((self.SAMPLES / "runbook.json").read_bytes())
+        self.assertEqual(self.run_cmd("check")[0], 0)
+        self.assertEqual(self.run_cmd("build", "--out", "runbook-staging-1.xlsx")[0], 0)
+        self.assertEqual(self.run_cmd("export-template", "runbook-template.xlsx")[0], 0)
+        for name in ("runbook-staging-1.xlsx", "runbook-template.xlsx"):
+            self.assertEqual((self.tmp / name).read_bytes(), (self.SAMPLES / name).read_bytes(),
+                             "docs/samples/%s が古い。docs/samples で作り直す（docs/samples/README.md）" % name)
+
+
 class TemplateTest(OpsRunbookCase):
     def check_template(self, sheets: Dict[str, str], name: str = "t.xlsx", **more) -> Tuple[int, str]:
         make_xlsx(self.tmp / name, sheets, strings=USER_STRINGS, **more)

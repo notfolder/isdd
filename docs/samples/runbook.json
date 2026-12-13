@@ -1,0 +1,42 @@
+{"表紙": {"作業内容": "顧客 C-104 の 12/1 の受注（商品 P-010）の数量を 40 から 4 に直す", "作業開始予定時刻": "10:00", "作業終了予定時刻": "10:30", "作業者": "", "監督者": ""},
+ "変数": [
+  {"名前": "DBホスト", "本番": "db-prod.example.internal", "検証": "db-stg.example.internal"},
+  {"名前": "DB名", "本番": "orders", "検証": "orders_stg"},
+  {"名前": "控えの置き場", "本番": "/var/backups/orders", "検証": "/var/backups/orders-stg"},
+  {"名前": "アプリの場所", "本番": "/srv/orders", "検証": "/srv/orders-stg"}],
+ "大項目": [
+  {"名前": "事前の確認",
+   "手順": [
+    {"種類": "確認", "目的": "直す行が 1 件だけあることを確かめる", "効果": "直す対象の行の件数が表示される",
+     "コマンド": "psql -h {{DBホスト}} -d {{DB名}} -At -c \"SELECT count(*) FROM orders WHERE customer='C-104' AND item='P-010' AND order_date='2026-12-01'\"", "期待する結果": "1"},
+    {"種類": "確認", "目的": "直す前の数量が 40 であることを確かめる", "効果": "いまの数量が表示される",
+     "コマンド": "psql -h {{DBホスト}} -d {{DB名}} -At -c \"SELECT quantity FROM orders WHERE customer='C-104' AND item='P-010' AND order_date='2026-12-01'\"", "期待する結果": "40"},
+    {"種類": "確認", "目的": "直す前の 12/1 の商品 P-010 の合計を控える", "効果": "直す前の合計が表示される",
+     "コマンド": "psql -h {{DBホスト}} -d {{DB名}} -At -c \"SELECT total FROM daily_summary WHERE summary_date='2026-12-01' AND item='P-010'\"", "期待する結果": "112"}],
+   "切り戻し": "なし"},
+  {"名前": "数量の直し",
+   "手順": [
+    {"種類": "変更", "目的": "直す行の控えをファイルに取る", "効果": "直す前の行が控えのファイルに書かれる",
+     "コマンド": "psql -h {{DBホスト}} -d {{DB名}} -At -c \"\\copy (SELECT * FROM orders WHERE customer='C-104' AND item='P-010' AND order_date='2026-12-01') TO '{{控えの置き場}}/orders-c104-p010.csv' CSV\"", "期待する結果": "COPY 1"},
+    {"種類": "確認", "目的": "控えのファイルに 1 行あることを確かめる", "効果": "控えの行数が表示される",
+     "コマンド": "wc -l < {{控えの置き場}}/orders-c104-p010.csv | tr -d ' '", "期待する結果": "1"},
+    {"種類": "変更", "目的": "数量を 4 に直す", "効果": "対象の 1 行の数量が 4 になる",
+     "コマンド": "psql -h {{DBホスト}} -d {{DB名}} -c \"UPDATE orders SET quantity=4 WHERE customer='C-104' AND item='P-010' AND order_date='2026-12-01' AND quantity=40\"", "期待する結果": "UPDATE 1"},
+    {"種類": "確認", "目的": "数量が 4 になったことを確かめる", "効果": "直したあとの数量が表示される",
+     "コマンド": "psql -h {{DBホスト}} -d {{DB名}} -At -c \"SELECT quantity FROM orders WHERE customer='C-104' AND item='P-010' AND order_date='2026-12-01'\"", "期待する結果": "4"}],
+   "切り戻し": [
+    {"種類": "変更", "目的": "数量を直す前の 40 に戻す", "効果": "対象の 1 行の数量が 40 に戻る",
+     "コマンド": "psql -h {{DBホスト}} -d {{DB名}} -c \"UPDATE orders SET quantity=40 WHERE customer='C-104' AND item='P-010' AND order_date='2026-12-01' AND quantity=4\"", "期待する結果": "UPDATE 1"},
+    {"種類": "確認", "目的": "数量が 40 に戻ったことを確かめる", "効果": "戻したあとの数量が表示される",
+     "コマンド": "psql -h {{DBホスト}} -d {{DB名}} -At -c \"SELECT quantity FROM orders WHERE customer='C-104' AND item='P-010' AND order_date='2026-12-01'\"", "期待する結果": "40"}]},
+  {"名前": "日次の集計の出し直し",
+   "手順": [
+    {"種類": "変更", "目的": "12/1 の日次の集計を作り直す", "効果": "12/1 の集計が、直した数量で計算し直される",
+     "コマンド": "cd {{アプリの場所}} && ./bin/daily_summary --date 2026-12-01 --quiet", "期待する結果": "（プロンプトだけが表示される）"},
+    {"種類": "確認", "目的": "商品 P-010 の合計が 36 減ったことを確かめる", "効果": "作り直したあとの合計が表示される",
+     "コマンド": "psql -h {{DBホスト}} -d {{DB名}} -At -c \"SELECT total FROM daily_summary WHERE summary_date='2026-12-01' AND item='P-010'\"", "期待する結果": "76"}],
+   "切り戻し": [
+    {"種類": "変更", "目的": "数量を戻したあとに集計を作り直す", "効果": "12/1 の集計が、戻した数量で計算し直される",
+     "コマンド": "cd {{アプリの場所}} && ./bin/daily_summary --date 2026-12-01 --quiet", "期待する結果": "（プロンプトだけが表示される）"},
+    {"種類": "確認", "目的": "商品 P-010 の合計が直す前に戻ったことを確かめる", "効果": "作り直したあとの合計が表示される",
+     "コマンド": "psql -h {{DBホスト}} -d {{DB名}} -At -c \"SELECT total FROM daily_summary WHERE summary_date='2026-12-01' AND item='P-010'\"", "期待する結果": "112"}]}]}
