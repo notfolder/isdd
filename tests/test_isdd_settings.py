@@ -213,18 +213,21 @@ class IsddSettingsTest(TempDirMixin, unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertTrue(any("選べる値" in e for e in result["errors"]))
 
-    def test_operations_execute_default_and_choices(self):
+    def test_operations_runbook_template_is_optional_free_text(self):
         code, result = self.resolve()
         self.assertEqual(code, 0)
-        self.assertEqual(result["values"]["operations.execute"]["value"], "提案まで")  # 追加スキルが無くても出す
-        self.project_file("| operations.execute | `承認して実行` | 担当者が自分で運用する | 2026-12-13 |")
+        self.assertNotIn("operations.runbook_template", result["values"])  # 既定は空で、必須にしない
+        self.assertFalse([m for m in result["missing"] if m["name"] == "operations.runbook_template"])
+        self.project_file("| operations.runbook_template | `docs/ops/runbook_template.xlsx` | 社内の書式 | 2026-12-13 |")
         code, result = self.resolve()
         self.assertEqual(code, 0, result)
-        self.assertEqual(result["values"]["operations.execute"]["value"], "承認して実行")
-        self.project_file("| operations.execute | `いつでも実行` | 間違い | 2026-12-13 |")
+        self.assertEqual(result["values"]["operations.runbook_template"]["value"], "docs/ops/runbook_template.xlsx")
+
+    def test_operations_execute_is_not_a_setting(self):
+        self.project_file("| operations.execute | `承認して実行` | 消した設定 | 2026-12-13 |")
         code, result = self.resolve()
         self.assertEqual(code, 1)
-        self.assertTrue(any("選べる値" in e for e in result["errors"]))
+        self.assertTrue(any("operations.execute は決められていない" in e for e in result["errors"]))
 
     def test_url_type_is_checked(self):
         self.add("isdd-ext-gitlab", WORKFLOW_GITLAB)

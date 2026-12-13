@@ -19,11 +19,12 @@ Ops DB Script
       文字の検査と、実際の値での実行計画の判定を行い、通ったひな形を未承認で登録する。
       承認を求める応答に書く材料（読む表と項目、目的、見積もりの行数と上限、時間と行数の上限）を出力する。
       同じ SQL（空白の違いは無視）は、値が違っても同じひな形として扱い、番号を増やさない。
-  python3 ops_db.py approve <番号> --by <承認者の名前>
-      ユーザーが承認すると答えたあとに、承認者と日時を書く。
+  python3 ops_db.py approve <番号> --db <接続先の名前> --by <承認者の名前>
+      ユーザーが承認すると答えたあとに、その接続先での承認として、承認者と日時を書く。
+      承認は接続先ごと。検証の接続先で承認したひな形を、本番の接続先で実行するには、本番の接続先での承認が要る。
   python3 ops_db.py run <番号> --db <接続先の名前> --out <結果のファイル> [--param <名前>=<値> …]
-      承認済みのひな形だけを実行する。結果は --out のファイル（JSON）に書き、標準出力には行数と場所だけを出す。
-      実行時間の上限で打ち切られたら、承認を外す。
+      その接続先で承認済みのひな形だけを実行する。結果は --out のファイル（JSON）に書き、標準出力には行数と場所だけを出す。
+      実行時間の上限で打ち切られたら、その接続先での承認を外す。
   python3 ops_db.py status <種類> --db <接続先の名前> [--out <結果のファイル>]
       状態を見る SQL（最初から承認済み）を実行する。種類は connections（接続数と上限）、locks（ロック待ち）、
       long-transactions（長いトランザクション）、replication（複製の遅れ）、sizes（表と索引の大きさ）。
@@ -43,8 +44,14 @@ Ops DB Script
   接続文字列（SQLAlchemy の URL）は環境変数から読み、ファイルにも出力にも書かない。limits は省ける（既定は上の値）。
 
 ひな形の登録（scripts/isdd/ops_sql_templates.json）:
-  番号（id）、SQL（sql）、目的（purpose）、読む表と項目（reads）、製品（product）、承認（approval: 誰がいつ）、
+  番号（id）、SQL（sql）、目的（purpose）、読む表と項目（reads）、製品（product）、
+  承認（approvals: {"<接続先の名前>": {"by": 誰が, "at": いつ}}）、承認を外した記録（revoked: 接続先ごとの日時と理由）、
   最後の見積もり（last_estimate）。
+
+見積もりの行数:
+  DB が読むと見積もった行数（返す行数ではない）。PostgreSQL は、表の全体を読む段を表の統計の行数で数える。
+  LIMIT・TOP で途中で止まる分は、PostgreSQL と SQL Server は製品が見積もった割合で数え、MySQL は絞り込みが無いときだけ数える。
+  PostgreSQL は、索引で範囲を読んでから別の条件で絞り込む段では、絞り込んだあとの行数しか出さないので、実際より小さく出る。
 
 製品ごとの設定:
   本体は PostgreSQL（postgresql）、MySQL（mysql）、SQL Server（mssql）と、テスト用の SQLite（sqlite）。
@@ -54,6 +61,9 @@ Ops DB Script
 必要なもの:
   Python 3.9 以上。DB につなぐサブコマンド（propose・run・status）だけが SQLAlchemy（1.4 か 2.x）と
   製品ごとのドライバーを使う。使うのは、つなぐ・SQL を送る・値を名前で渡す所だけ。
+  DB のアカウントに要る権限: 読む表の SELECT。SQL Server は、実行計画を取るために SHOWPLAN も要る。
+  status は、権限が足りないと自分の接続しか見えない（PostgreSQL は pg_read_all_stats、MySQL は PROCESS、
+  SQL Server は VIEW SERVER STATE）。足りないときは、出力に要る権限を書く。
 
 終了コード:
   0: 成功
@@ -62,13 +72,14 @@ Ops DB Script
 """
 
 import json
+import math
 import os
 import re
 import sys
 import threading
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 
 TARGETS = 'scripts/isdd/ops_targets.json'
 TEMPLATES = 'scripts/isdd/ops_sql_templates.json'
@@ -86,16 +97,22 @@ ACCOUNT_NOTE = '守りの本体は DB のアカウントの権限（読む権限
 # 製品ごとの設定。項目:
 #   label        出力に書く製品の名前
 #   explain      実行計画を取る文（実行しない計画だけ）。before と after は、同じ接続で前後に送る文。{sql} にひな形が入る
-#   rows         見積もりの行数の読み方。format が json なら keys の名前の値、regex なら pattern の 1 つ目の括弧の値を
-#                実行計画の全体から集め、最大の値を見積もりにする
+#   rows         見積もりの行数（DB が読むと見積もった行数）の読み方。format が json なら keys の名前の値、
+#                regex なら pattern の 1 つ目の括弧の値を、実行計画の全体から集め、最大の値を見積もりにする。
+#                本体の 3 製品は、製品の名前の format で、下の plan_rows_* の関数が読む（--profile では使えない）
 #   cost         見積もりのコストの読み方（形は rows と同じ。省ける。出力に添えるだけで、判定には使わない）
 #   limits       実行時間とロック待ちの上限の文。{timeout_ms} {timeout_sec} {lock_ms} {lock_sec} に上限の値が入る
 #   read_only    読むだけにする文（製品に無ければ空）。limits のあとに送る
-#   dbapi_timeout_attribute  ドライバーの接続に実行時間の上限（秒）を入れる属性の名前（サーバー側の文が無い製品）
+#   driver_timeout  サーバー側に実行時間の上限の文が無い製品で、ドライバーに上限（秒）を入れる方法。
+#                {"<ドライバーの名前>": ["attribute", "<接続の属性の名前>"] か ["connect_arg", "<接続するときの引数の名前>"]}。
+#                この項目がある製品では、ここに無いドライバーでは実行しない
 #   dbapi_interrupt_method   時間の上限で実行を止めるために呼ぶ、ドライバーの接続のメソッドの名前
 #   timeout_errors / lock_errors  実行時間の上限・ロック待ちの上限で打ち切られたときに、エラーの文に出る語
 #   deny         通さない書き方（正規表現と説明の組。引用符の中を除いた SQL に、大文字と小文字を分けずに当てる）
 #   status       状態を見る SQL（種類ごとに 1 つ以上。最初から承認済みのひな形として扱う）
+#   status_privilege  状態を見る権限があるかを確かめる SQL（sql。1 行 1 列で、0 か偽なら権限が無い）と、
+#                無いときに出す文（advice）。権限が無くてもエラーにならず、自分の接続しか見えない製品のため
+#   permission_errors  権限が無いときのエラーの文に出る語と、要る権限の説明の組
 #
 # Oracle は本体に入れない。EXPLAIN PLAN FOR が実行計画を表（PLAN_TABLE）に書き込むので、
 # 読むだけのアカウントと読むだけのトランザクションでは実行計画を取れないため。
@@ -103,12 +120,18 @@ PROFILES: Dict[str, Dict[str, Any]] = {
     'postgresql': {
         'label': 'PostgreSQL',
         # ANALYZE を付けると SQL が実行されるので付けない
-        'explain': {'before': [], 'statement': 'EXPLAIN (FORMAT JSON) {sql}', 'after': []},
-        # Plan Rows は各段が返す行数の見積もり。索引を使わない絞り込みでは、読む行数より小さく出る
-        'rows': {'format': 'json', 'keys': ['Plan Rows']},
+        # VERBOSE は、表のスキーマの名前（Schema）を出させるため
+        'explain': {'before': [], 'statement': 'EXPLAIN (FORMAT JSON, VERBOSE) {sql}', 'after': []},
+        # Plan Rows は各段が返す行数の見積もりで、絞り込みのある段では読む行数より小さく出る。plan_rows_postgresql が補う
+        # table_rows は、表の統計の行数。統計が無い表は、表の大きさを 1 行の最小の大きさ（28 バイト）で割った数を上限として使う
+        'rows': {'format': 'postgresql', 'table_rows': (
+            "SELECT CASE WHEN c.reltuples > 0 THEN c.reltuples ELSE pg_relation_size(c.oid) / 28.0 END "
+            "FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+            "WHERE n.nspname = :schema AND c.relname = :name")},
         'cost': {'format': 'json', 'keys': ['Total Cost']},
         'limits': ['SET LOCAL statement_timeout = {timeout_ms}', 'SET LOCAL lock_timeout = {lock_ms}'],
-        'read_only': ['SET TRANSACTION READ ONLY'],
+        # 1 つ目は、文字の検査をすり抜けた COMMIT のあとのトランザクションも読むだけにするため
+        'read_only': ['SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY', 'SET TRANSACTION READ ONLY'],
         'timeout_errors': ['statement timeout', '57014'],
         'lock_errors': ['lock timeout', '55P03'],
         'deny': [
@@ -123,6 +146,15 @@ PROFILES: Dict[str, Dict[str, Any]] = {
             [r'\bpg_(try_)?advisory_\w+\s*\(', 'ロックを取る関数（pg_advisory_lock など）'],
             [r'\b(query|table|cursor|database|schema)_to_xml\w*\s*\(', '文字列の SQL を実行する関数'],
             [r'\bCOPY\b', 'COPY'],
+        ],
+        'status_privilege': {
+            'sql': "SELECT pg_has_role(current_user, 'pg_read_all_stats', 'MEMBER')",
+            'advice': 'このアカウントには pg_read_all_stats が無いので、ほかの利用者の接続の状態・SQL・複製の状態が見えない'
+                      '（ロック待ちや長いトランザクションがあっても 0 件に見える）。'
+                      '見るには、DB の管理者が GRANT pg_read_all_stats TO <アカウント> を実行する（権限を足すのは人）',
+        },
+        'permission_errors': [
+            ['permission denied', 'アカウントに、この表か関数を読む権限が無い。読む表には GRANT SELECT が要る（権限を足すのは人）'],
         ],
         'status': {
             'connections': [
@@ -156,13 +188,15 @@ PROFILES: Dict[str, Dict[str, Any]] = {
         # EXPLAIN ANALYZE は SQL を実行するので使わない
         'explain': {'before': [], 'statement': 'EXPLAIN FORMAT=JSON {sql}', 'after': []},
         # estimated_rows は、実行計画の JSON の新しい形（explain_json_format_version=2）の名前
-        'rows': {'format': 'json', 'keys': ['rows_examined_per_scan', 'rows_produced_per_join', 'estimated_rows']},
+        # 実行計画の JSON の古い形（query_block）は plan_rows_mysql が表ごとに読む。新しい形は keys の最大の値
+        'rows': {'format': 'mysql', 'keys': ['rows_examined_per_scan', 'rows_produced_per_join', 'estimated_rows']},
         'cost': {'format': 'json', 'keys': ['query_cost', 'estimated_total_cost']},
         # MAX_EXECUTION_TIME は MySQL 5.7.8 以降。MariaDB は変数の名前が違うので、--profile で別の設定を足す
         'limits': ['SET SESSION MAX_EXECUTION_TIME = {timeout_ms}',
                    'SET SESSION innodb_lock_wait_timeout = {lock_sec}',
                    'SET SESSION lock_wait_timeout = {lock_sec}'],
-        'read_only': ['START TRANSACTION READ ONLY'],
+        # 1 つ目（MySQL 5.7.20 以降）は、表を作る文などがトランザクションを終わらせても、読むだけのままにするため
+        'read_only': ['SET SESSION transaction_read_only = ON', 'START TRANSACTION READ ONLY'],
         'timeout_errors': ['maximum statement execution time exceeded', '3024'],
         'lock_errors': ['Lock wait timeout exceeded', '1205'],
         'deny': [
@@ -175,15 +209,29 @@ PROFILES: Dict[str, Dict[str, Any]] = {
             [r':=', '変数への代入（:=）'],
             [r'#', '# のコメント'],
         ],
+        'permission_errors': [
+            ['PROCESS privilege', 'アカウントに PROCESS の権限が無い。見るには、DB の管理者が GRANT PROCESS ON *.* TO <アカウント> を実行する（権限を足すのは人）'],
+            ['REPLICATION CLIENT', 'アカウントに REPLICATION CLIENT の権限が無い。見るには、DB の管理者が GRANT REPLICATION CLIENT ON *.* TO <アカウント> を実行する（権限を足すのは人）'],
+            ["for table 'data_lock", 'アカウントに performance_schema を読む権限が無い。見るには、DB の管理者が GRANT SELECT ON performance_schema.* TO <アカウント> と '
+                                     'GRANT PROCESS ON *.* TO <アカウント> を実行する（権限を足すのは人）'],
+            ['command denied', 'アカウントに、この表を読む権限が無い。読む表には GRANT SELECT が要る（権限を足すのは人）'],
+        ],
         'status': {
             'connections': [
-                "SELECT (SELECT COUNT(*) FROM information_schema.PROCESSLIST) AS connections, "
-                "@@max_connections AS max_connections",
+                # PROCESSLIST は、PROCESS の権限が無いと自分の接続しか数えない
+                "SELECT (SELECT CAST(VARIABLE_VALUE AS UNSIGNED) FROM performance_schema.global_status "
+                "WHERE VARIABLE_NAME = 'Threads_connected') AS connections, @@max_connections AS max_connections",
             ],
             'locks': [
-                "SELECT wait_started, wait_age_secs, locked_table, locked_type, waiting_pid, blocking_pid, "
-                "LEFT(waiting_query, 200) AS waiting_query, LEFT(blocking_query, 200) AS blocking_query "
-                "FROM sys.innodb_lock_waits",
+                # MySQL 8.0 以降の表。sys.innodb_lock_waits は、sys の関数を実行する権限まで要るので使わない
+                "SELECT r.trx_wait_started AS wait_started, TIMESTAMPDIFF(SECOND, r.trx_wait_started, NOW()) AS wait_age_secs, "
+                "l.OBJECT_SCHEMA AS locked_schema, l.OBJECT_NAME AS locked_table, l.LOCK_TYPE AS locked_type, "
+                "r.trx_mysql_thread_id AS waiting_pid, b.trx_mysql_thread_id AS blocking_pid, "
+                "LEFT(r.trx_query, 200) AS waiting_query, LEFT(b.trx_query, 200) AS blocking_query "
+                "FROM performance_schema.data_lock_waits w "
+                "JOIN performance_schema.data_locks l ON l.ENGINE_LOCK_ID = w.REQUESTING_ENGINE_LOCK_ID "
+                "JOIN information_schema.INNODB_TRX r ON r.trx_id = w.REQUESTING_ENGINE_TRANSACTION_ID "
+                "JOIN information_schema.INNODB_TRX b ON b.trx_id = w.BLOCKING_ENGINE_TRANSACTION_ID",
             ],
             'long-transactions': [
                 "SELECT trx_id, trx_state, trx_started, TIMESTAMPDIFF(SECOND, trx_started, NOW()) AS duration_sec, "
@@ -204,14 +252,16 @@ PROFILES: Dict[str, Dict[str, Any]] = {
         'label': 'SQL Server',
         # SHOWPLAN_XML が ON のあいだ、SQL は実行されず、実行計画の XML だけが返る
         'explain': {'before': ['SET SHOWPLAN_XML ON'], 'statement': '{sql}', 'after': ['SET SHOWPLAN_XML OFF']},
-        'rows': {'format': 'regex', 'pattern': r'Estimate(?:dRowsRead|Rows)="([0-9.eE+-]+)"'},
+        # plan_rows_mssql が、段（RelOp）ごとに読む行数（EstimatedRowsRead）を読む。段が無ければ pattern の最大の値
+        'rows': {'format': 'mssql', 'pattern': r'Estimate(?:dRowsRead|Rows)="([0-9.eE+-]+)"'},
         'cost': {'format': 'regex', 'pattern': r'StatementSubTreeCost="([0-9.eE+-]+)"'},
         'limits': ['SET LOCK_TIMEOUT {lock_ms}'],
         # 読むだけのトランザクションの文が無い。書き換えを防ぐのは、アカウントの権限と文字の検査だけ
         'read_only': [],
-        # サーバー側に実行時間の上限の文が無いので、ドライバー（pyodbc）の接続の timeout に秒数を入れる
-        'dbapi_timeout_attribute': 'timeout',
-        'timeout_errors': ['HYT00', 'Query timeout expired'],
+        # サーバー側に実行時間の上限の文が無いので、ドライバーに秒数を入れる
+        'driver_timeout': {'pyodbc': ['attribute', 'timeout'], 'pymssql': ['connect_arg', 'timeout']},
+        # 前の 2 つは pyodbc、後ろの 2 つは pymssql のエラーの文
+        'timeout_errors': ['HYT00', 'Query timeout expired', 'DB-Lib error message 20003', 'connection timed out'],
         'lock_errors': ['Lock request time out period exceeded', '(1222)'],
         'deny': [
             [r'\bWAITFOR\b', 'WAITFOR（待つ）'],
@@ -219,6 +269,18 @@ PROFILES: Dict[str, Dict[str, Any]] = {
             [r'\b(xp|sp)_\w+', 'システムのプロシージャ（xp_、sp_）'],
             [r'\bNEXT\s+VALUE\s+FOR\b', '連番を進める書き方（NEXT VALUE FOR）'],
             [r'\b(UPDLOCK|XLOCK|TABLOCKX?|HOLDLOCK|PAGLOCK)\b', 'ロックを取るヒント（UPDLOCK など）'],
+        ],
+        'status_privilege': {
+            'sql': "SELECT COALESCE(HAS_PERMS_BY_NAME(NULL, NULL, 'VIEW SERVER STATE'), 0) + "
+                   "COALESCE(HAS_PERMS_BY_NAME(NULL, NULL, 'VIEW SERVER PERFORMANCE STATE'), 0)",
+            'advice': 'このアカウントには VIEW SERVER STATE が無いので、自分の接続しか見えない'
+                      '（接続数は自分の分だけになり、ロック待ちがあっても 0 件に見える）。'
+                      '見るには、DB の管理者が master で GRANT VIEW SERVER STATE TO <ログイン> を実行する（権限を足すのは人）',
+        },
+        'permission_errors': [
+            ['SHOWPLAN permission denied', 'アカウントに、実行計画を取る権限（SHOWPLAN）が無い。DB の管理者が、その DB で GRANT SHOWPLAN TO <利用者> を実行する（権限を足すのは人）'],
+            ['does not have permission to perform this action', 'アカウントに VIEW SERVER STATE の権限が無い。見るには、DB の管理者が master で GRANT VIEW SERVER STATE TO <ログイン> を実行する（権限を足すのは人）'],
+            ['permission was denied', 'アカウントに、この表を読む権限が無い。読む表には GRANT SELECT が要る（権限を足すのは人）'],
         ],
         'status': {
             'connections': [
@@ -243,14 +305,17 @@ PROFILES: Dict[str, Dict[str, Any]] = {
                 "redo_queue_size, secondary_lag_seconds FROM sys.dm_hadr_database_replica_states",
             ],
             'sizes': [
+                # sys.dm_db_partition_stats は VIEW DATABASE STATE が要るので、表を読む権限だけで読める表を使う
                 "SELECT TOP 50 s.name AS schema_name, t.name AS table_name, "
-                "SUM(CASE WHEN p.index_id IN (0, 1) THEN p.row_count ELSE 0 END) AS row_count, "
-                "SUM(p.reserved_page_count) * 8 AS reserved_kb, "
-                "SUM(CASE WHEN p.index_id IN (0, 1) THEN p.used_page_count ELSE 0 END) * 8 AS table_kb, "
-                "SUM(CASE WHEN p.index_id > 1 THEN p.used_page_count ELSE 0 END) * 8 AS index_kb "
-                "FROM sys.dm_db_partition_stats p JOIN sys.tables t ON t.object_id = p.object_id "
-                "JOIN sys.schemas s ON s.schema_id = t.schema_id "
-                "GROUP BY s.name, t.name ORDER BY SUM(p.reserved_page_count) DESC",
+                "SUM(CASE WHEN p.index_id IN (0, 1) AND a.type = 1 THEN p.rows ELSE 0 END) AS row_count, "
+                "SUM(a.total_pages) * 8 AS reserved_kb, "
+                "SUM(CASE WHEN p.index_id IN (0, 1) THEN a.used_pages ELSE 0 END) * 8 AS table_kb, "
+                "SUM(CASE WHEN p.index_id > 1 THEN a.used_pages ELSE 0 END) * 8 AS index_kb "
+                "FROM sys.tables t JOIN sys.schemas s ON s.schema_id = t.schema_id "
+                "JOIN sys.partitions p ON p.object_id = t.object_id "
+                "JOIN sys.allocation_units a ON (a.type IN (1, 3) AND a.container_id = p.hobt_id) "
+                "OR (a.type = 2 AND a.container_id = p.partition_id) "
+                "GROUP BY s.name, t.name ORDER BY SUM(a.total_pages) DESC",
             ],
         },
     },
@@ -432,34 +497,56 @@ def register(store: Dict[str, Any], sql: str, product: str, purpose: Optional[st
                 if value and entry.get(name) != value:
                     entry[name] = value
                     state = 'changed'
-            if state == 'changed' and entry.get('approval'):
-                # 承認は、目的と読む表の説明に対するもの。説明が変わったら、承認を取り直す
-                entry['approval'] = None
-                entry['revoked'] = {'at': now(), 'reason': '目的か読む表と項目が変わった'}
+            if state == 'changed':
+                # 承認は、目的と読む表の説明に対するもの。説明が変わったら、どの接続先でも承認を取り直す
+                for db in list(approvals(entry)):
+                    revoke(entry, db, '目的か読む表と項目が変わった')
             return entry, state
     if not purpose or not reads:
         raise Refuse('新しいひな形には --purpose（目的）と --reads（読む表と項目）が要る。'
                      '直し方: --purpose \'<何のために読むか>\' --reads \'<表>:<項目>,<項目>\' を付ける')
     numbers = [int(m.group(1)) for m in (re.match(r'Q(\d+)$', str(e.get('id', ''))) for e in store['templates']) if m]
     entry = {'id': 'Q%03d' % (max(numbers, default=0) + 1), 'sql': sql.strip(), 'purpose': purpose, 'reads': reads,
-             'product': product, 'approval': None, 'last_estimate': None}
+             'product': product, 'approvals': {}, 'last_estimate': None}
     store['templates'].append(entry)
     return entry, 'new'
 
 
-def approve(store: Dict[str, Any], template_id: str, by: str) -> Tuple[Dict[str, Any], bool]:
-    """承認者と日時を書く。(登録, 今回書いたか) を返す"""
+def approvals(entry: Dict[str, Any]) -> Dict[str, Any]:
+    """接続先の名前 → 承認（誰がいつ）。承認は接続先ごとで、ほかの接続先での承認は数えない"""
+    value = entry.get('approvals')
+    return value if isinstance(value, dict) else {}
+
+
+def revoked(entry: Dict[str, Any]) -> Dict[str, Any]:
+    """接続先の名前 → 承認を外した記録（いつ、理由）"""
+    value = entry.get('revoked')
+    return value if isinstance(value, dict) and all(isinstance(item, dict) for item in value.values()) else {}
+
+
+def approve(store: Dict[str, Any], template_id: str, db: str, by: str) -> Tuple[Dict[str, Any], bool]:
+    """接続先 db での承認として、承認者と日時を書く。(登録, 今回書いたか) を返す"""
     entry = find_template(store, template_id)
-    if entry.get('approval'):
+    if approvals(entry).get(db):
         return entry, False
-    entry['approval'] = {'by': by, 'at': now()}
+    entry['approvals'] = dict(approvals(entry), **{db: {'by': by, 'at': now()}})
+    entry.pop('approval', None)  # 接続先を持たない古い形の承認は残さない
+    rest = {name: item for name, item in revoked(entry).items() if name != db}
     entry.pop('revoked', None)
+    if rest:
+        entry['revoked'] = rest
     return entry, True
 
 
-def revoke(entry: Dict[str, Any], reason: str) -> None:
-    entry['approval'] = None
-    entry['revoked'] = {'at': now(), 'reason': reason}
+def revoke(entry: Dict[str, Any], db: str, reason: str) -> None:
+    """接続先 db での承認を外す"""
+    entry['approvals'] = {name: item for name, item in approvals(entry).items() if name != db}
+    entry['revoked'] = dict(revoked(entry), **{db: {'at': now(), 'reason': reason}})
+
+
+def how_to_approve(entry: Dict[str, Any], db: str) -> str:
+    return ('propose --db %s でこの接続先での見積もりと材料を出し、その材料でユーザーに承認を求め、'
+            'ユーザーが承認すると答えたあとに approve %s --db %s --by <承認者の名前> を実行する' % (db, entry['id'], db))
 
 
 def load_target(root: Path, name: str) -> Dict[str, Any]:
@@ -515,7 +602,8 @@ INSTALL = """\
   製品ごとのドライバーも入れる（例。接続文字列の始まりと合わせる）:
     PostgreSQL: pip install psycopg2-binary   （postgresql+psycopg2://…）
     MySQL:      pip install pymysql           （mysql+pymysql://…）
-    SQL Server: pip install pyodbc            （mssql+pyodbc://…。別に ODBC Driver for SQL Server が要る）"""
+    SQL Server: pip install pyodbc            （mssql+pyodbc://…。別に ODBC Driver for SQL Server が要る）
+                または pip install pymssql   （mssql+pymssql://…。ODBC のドライバーは要らない）"""
 
 
 def load_sqlalchemy() -> Any:
@@ -549,10 +637,18 @@ class Session:
         if parsed.password:
             self.secrets.append(str(parsed.password))
         self.product = parsed.get_backend_name()
+        self.driver = parsed.get_driver_name()
         if self.product not in profiles:
             raise Refuse('製品 %s の設定が無い（ある設定: %s）。直し方: 環境情報の追加スキルが配る設定の JSON を --profile で渡す'
                          % (self.product, '、'.join(sorted(profiles))))
         self.profile = profiles[self.product]
+        self.driver_timeout = None
+        if self.profile.get('driver_timeout'):
+            self.driver_timeout = self.profile['driver_timeout'].get(self.driver)
+            if not self.driver_timeout:
+                raise Refuse('ドライバー %s では、%s の実行時間の上限を入れられないので、実行しない。直し方: 接続文字列を、次のドライバーのどれかに変える: %s'
+                             % (self.driver, self.profile.get('label', self.product),
+                                '、'.join('%s+%s://' % (self.product, name) for name in self.profile['driver_timeout'])))
         self.engine = None
         self.conn = None
 
@@ -564,8 +660,12 @@ class Session:
         return text.split('\n(Background on this error')[0].strip()
 
     def __enter__(self) -> 'Session':
+        connect_args = {}
+        if self.driver_timeout and self.driver_timeout[0] == 'connect_arg':
+            connect_args[self.driver_timeout[1]] = self.limits['timeout_sec']
         try:
-            self.engine = self.sa.create_engine(self.secrets[0], future=True, poolclass=self.sa.pool.NullPool)
+            self.engine = self.sa.create_engine(self.secrets[0], future=True, poolclass=self.sa.pool.NullPool,
+                                                connect_args=connect_args)
             self.conn = self.engine.connect()
         except ImportError as error:
             raise Missing('DB のドライバーが入っていない（%s）。\n%s' % (self.clean(error), INSTALL))
@@ -573,21 +673,33 @@ class Session:
             raise Refuse('接続先 %s につなげない: %s。直し方: 環境変数 %s の接続文字列、ネットワーク、アカウントを人が確かめる'
                          % (self.target['name'], self.clean(error), self.target['url_env']))
         try:
-            attribute = self.profile.get('dbapi_timeout_attribute')
-            if attribute:
-                try:
-                    setattr(self.raw(), attribute, self.limits['timeout_sec'])
-                except Exception:
-                    print('注意: ドライバーの接続に実行時間の上限（%s）を入れられなかった。実行時間の上限は効かない' % attribute)
-            values = {'timeout_ms': self.limits['timeout_sec'] * 1000, 'timeout_sec': self.limits['timeout_sec'],
-                      'lock_ms': self.limits['lock_wait_sec'] * 1000, 'lock_sec': self.limits['lock_wait_sec']}
-            for statement in list(self.profile.get('limits', [])) + list(self.profile.get('read_only', [])):
-                self.conn.exec_driver_sql(statement.format(**values))
+            if self.driver_timeout and self.driver_timeout[0] == 'attribute':
+                setattr(self.raw(), self.driver_timeout[1], self.limits['timeout_sec'])
+            self.setup()
         except Exception as error:
             self.close()
             raise Refuse('上限と読むだけの設定を DB に送れなかったので、実行しない: %s。直し方: 製品の版が設定の文に対応しているかを確かめる'
                          % self.clean(error))
         return self
+
+    def setup(self) -> None:
+        """実行時間とロック待ちの上限、読むだけの設定を送る"""
+        values = {'timeout_ms': self.limits['timeout_sec'] * 1000, 'timeout_sec': self.limits['timeout_sec'],
+                  'lock_ms': self.limits['lock_wait_sec'] * 1000, 'lock_sec': self.limits['lock_wait_sec']}
+        for statement in list(self.profile.get('limits', [])) + list(self.profile.get('read_only', [])):
+            self.conn.exec_driver_sql(statement.format(**values))
+
+    def reset(self) -> None:
+        """エラーのあとも同じ接続で次の SQL を送れるように、トランザクションを戻して設定を送り直す"""
+        self.conn.rollback()
+        self.setup()
+
+    def advice(self, text: str) -> Optional[str]:
+        """エラーの文が権限の不足なら、要る権限の説明を返す"""
+        for word, advice in self.profile.get('permission_errors', []):
+            if str(word).lower() in text.lower():
+                return advice
+        return None
 
     def raw(self) -> Any:
         proxy = self.conn.connection
@@ -645,14 +757,24 @@ class Session:
         rule = self.profile['rows']
         if rule['format'] == 'sqlite_scan':
             numbers = self.sqlite_scan(rows)
+        elif rule['format'] == 'postgresql':
+            numbers = plan_rows_postgresql(rows, lambda schema, name: self.table_rows(rule['table_rows'], schema, name))
+        elif rule['format'] == 'mysql':
+            numbers = plan_rows_mysql(rows, rule)
+        elif rule['format'] == 'mssql':
+            numbers = plan_rows_mssql(rows, rule)
         else:
             numbers = read_plan(rows, rule)
-            if not numbers:
-                raise Refuse('実行計画から見積もりの行数を読めなかったので、実行しない。'
-                             '直し方: 製品の設定の rows の読み方が、製品の版の実行計画に合っているかを確かめる')
+        if not numbers:
+            raise Refuse('実行計画から見積もりの行数を読めなかったので、実行しない。'
+                         '直し方: 製品の設定の rows の読み方が、製品の版の実行計画に合っているかを確かめる')
         cost = read_plan(rows, self.profile['cost']) if self.profile.get('cost') else []
-        return {'rows': int(max(numbers)), 'cost': max(cost) if cost else None, 'limit': self.limits['rows_estimate'],
-                'db': self.target['name'], 'at': now()}
+        return {'rows': int(math.ceil(max(numbers))), 'cost': max(cost) if cost else None,
+                'limit': self.limits['rows_estimate'], 'db': self.target['name'], 'at': now()}
+
+    def table_rows(self, sql: str, schema: str, name: str) -> Optional[float]:
+        _c, found, _x = self.fetch(sql, {'schema': schema, 'name': name}, 1)
+        return float(found[0][0]) if found and found[0][0] is not None else None
 
     def sqlite_scan(self, plan: List[List[Any]]) -> List[float]:
         numbers = [0.0]
@@ -666,6 +788,145 @@ class Session:
                 _c, count, _x = self.fetch('SELECT COUNT(*) FROM "%s"' % name.replace('"', '""'), {}, 1)
                 numbers.append(float(count[0][0]))
         return numbers
+
+
+def plan_documents(rows: List[List[Any]]) -> Iterator[Any]:
+    """実行計画の JSON を、読み込んだ形で 1 つずつ返す（ドライバーは、文字列か、読み込んだ形で返す）"""
+    for row in rows:
+        for cell in row:
+            if isinstance(cell, (bytes, bytearray)):
+                cell = cell.decode('utf-8', 'replace')
+            if isinstance(cell, str):
+                try:
+                    cell = json.loads(cell)
+                except ValueError:
+                    continue
+            yield cell
+
+
+def number(value: Any) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def plan_rows_postgresql(rows: List[List[Any]], table_rows: Callable[[str, str], Optional[float]]) -> List[float]:
+    """PostgreSQL の実行計画から、段ごとの「読む行数」を集める。
+
+    - Plan Rows は段が返す行数なので、表の全体を読む段（Seq Scan と、索引の条件が無い Index Scan）は、
+      表の統計の行数（table_rows）で数える。
+    - LIMIT の下の段は、製品が見積もった「実行する割合」（LIMIT の段の費用 ÷ 下の段の費用）を掛ける。
+      並べ替えや集計のように、下の段を全部読んでから返す段（始まりの費用が下の段の全体の費用以上）の下には、割合を伝えない。
+    - 並列の段（Gather の下）の Plan Rows は 1 つの作業プロセスの分なので、作業プロセスの数 + 1 を掛ける。
+    - 全体を読む段が 2 つ以上あれば、その合計も見積もりの候補にする。
+    """
+    numbers: List[float] = []
+    scans: List[float] = []
+
+    def walk(node: Dict[str, Any], fraction: float, workers: float) -> None:
+        kind = str(node.get('Node Type'))
+        read = number(node.get('Plan Rows')) * workers
+        whole = kind == 'Seq Scan' or (kind in ('Index Scan', 'Index Only Scan') and not node.get('Index Cond'))
+        if whole and node.get('Relation Name'):
+            total = table_rows(str(node.get('Schema') or ''), str(node['Relation Name']))
+            if total is None:
+                raise Refuse('表 %s の統計の行数を読めなかったので、全体を読む段の行数を見積もれない。実行しない。'
+                             '直し方: 索引を使える条件に変える' % node['Relation Name'])
+            # 並列で分けて読む段（Parallel Aware）は、全部の作業プロセスを合わせて表を 1 回読む
+            read = max(total * (1.0 if node.get('Parallel Aware') else workers), read)
+            scans.append(read * fraction)
+        numbers.append(read * fraction)
+        for child in node.get('Plans') or []:
+            if not isinstance(child, dict):
+                continue
+            run = number(child.get('Total Cost')) - number(child.get('Startup Cost'))
+            if child.get('Parent Relationship') in ('InitPlan', 'SubPlan'):
+                part = 1.0
+            elif kind == 'Limit':
+                done = (number(node.get('Total Cost')) - number(child.get('Startup Cost'))) / run if run > 0 else 1.0
+                part = fraction * min(1.0, max(0.0, done))
+            elif number(node.get('Startup Cost')) >= number(child.get('Total Cost')):
+                part = 1.0
+            else:
+                part = fraction
+            walk(child, part, workers * (number(node.get('Workers Planned')) + 1) if kind in ('Gather', 'Gather Merge') else workers)
+
+    for document in plan_documents(rows):
+        for item in document if isinstance(document, list) else [document]:
+            if isinstance(item, dict) and isinstance(item.get('Plan'), dict):
+                walk(item['Plan'], 1.0, 1.0)
+    if len(scans) > 1:
+        numbers.append(sum(scans))
+    return numbers
+
+
+def plan_rows_mysql(rows: List[List[Any]], rule: Dict[str, Any]) -> List[float]:
+    """MySQL の実行計画（JSON の古い形）から、表ごとの「読む行数」を集める。
+
+    - 1 つの表を絞り込み無しで読むときは rows_examined_per_scan（LIMIT で止まる分が入っている）。
+    - 絞り込み（attached_condition）か結合があるときは、rows_produced_per_join ÷ filtered（その表で読む行数の合計）。
+      MySQL は、絞り込みと LIMIT の組み合わせで止まる行数を見積もらないので、LIMIT が無いものとして数える。
+    JSON の新しい形（query_block が無い）は、rule の keys の値を全部集める。
+    """
+    numbers: List[float] = []
+    blocks = [0]
+
+    def table(node: Dict[str, Any], joined: bool) -> None:
+        if 'rows_examined_per_scan' not in node:
+            return
+        per_scan, produced, filtered = (number(node.get(key)) for key in ('rows_examined_per_scan', 'rows_produced_per_join', 'filtered'))
+        if joined or 'attached_condition' in node:
+            numbers.append(max(per_scan, produced * 100.0 / filtered if filtered > 0 else produced))
+        else:
+            numbers.append(per_scan)
+
+    def walk(node: Any, joined: bool) -> None:
+        if isinstance(node, list):
+            for item in node:
+                walk(item, joined)
+        elif isinstance(node, dict):
+            for key, value in node.items():
+                if key == 'query_block':
+                    blocks[0] += 1
+                if key == 'table' and isinstance(value, dict):
+                    table(value, joined)
+                    walk(value, False)
+                elif key == 'nested_loop' and isinstance(value, list):
+                    walk(value, len(value) > 1)
+                else:
+                    walk(value, False)
+
+    for document in plan_documents(rows):
+        walk(document, False)
+    if not blocks[0]:
+        return read_plan(rows, {'format': 'json', 'keys': rule['keys']})
+    return numbers or [0.0]  # 表を読まない文（SELECT 1 など）
+
+
+def plan_rows_mssql(rows: List[List[Any]], rule: Dict[str, Any]) -> List[float]:
+    """SQL Server の実行計画（XML）から、段（RelOp）ごとの「読む行数」を集める。
+
+    - 読む行数は EstimatedRowsRead（無い段は、返す行数の EstimateRows）。
+    - TOP などで途中で止まる段（EstimateRowsWithoutRowGoal がある）は、止まる割合（EstimateRows ÷ それ）を掛ける。
+    - 結合の内側で繰り返す段は、繰り返す回数（EstimateRebinds + EstimateRewinds + 1）を掛ける。
+    """
+    numbers: List[float] = []
+    for row in rows:
+        for cell in row:
+            for tag in re.findall(r'<RelOp\b[^>]*>', str(cell)):
+                attrs = dict(re.findall(r'(\w+)="([^"]*)"', tag))
+                if 'EstimateRows' not in attrs:
+                    continue
+                returned = number(attrs['EstimateRows'])
+                read = number(attrs.get('EstimatedRowsRead', returned))
+                goal = number(attrs.get('EstimateRowsWithoutRowGoal'))
+                if goal > returned:
+                    read *= returned / goal
+                numbers.append(max(read, returned) * (1 + number(attrs.get('EstimateRebinds')) + number(attrs.get('EstimateRewinds'))))
+    if not numbers and any('<ShowPlanXML' in str(cell) for row in rows for cell in row):
+        return [0.0]  # 表を読まない文（SELECT 1 など）は、段が無い
+    return numbers or read_plan(rows, {'format': 'regex', 'pattern': rule['pattern']})
 
 
 def read_plan(rows: List[List[Any]], rule: Dict[str, Any]) -> List[float]:
@@ -814,15 +1075,16 @@ def cmd_propose(options: Dict[str, Any], root: Path, profiles: Dict[str, Dict[st
         except Refuse:
             raise
         except Exception as error:
-            raise Refuse('実行計画を取れなかったので、登録しない: %s。直し方: 表と項目の名前、値の型（整数は 名前:int=値）を確かめる'
-                         % session.clean(error))
+            text = session.clean(error)
+            raise Refuse('実行計画を取れなかったので、登録しない: %s。直し方: %s'
+                         % (text, session.advice(text) or '表と項目の名前、値の型（整数は 名前:int=値）を確かめる'))
         problem = over_limit(estimate)
         if problem:
             raise Refuse(problem.replace('実行しない', '登録しない'))
         entry, state = register(store, sql, session.product, options.get('--purpose'), reads)
         entry['last_estimate'] = estimate
         save_templates(root, store)
-        approved = bool(entry.get('approval'))
+        approved = bool(approvals(entry).get(target['name']))
         print({'new': 'ひな形 %s を未承認で登録した（%s）', 'same': 'ひな形 %s は登録済み（%s）。値が違っても同じひな形として扱う',
                'changed': 'ひな形 %s の目的か読む表と項目が変わったので、未承認に戻した（%s）'}[state] % (entry['id'], TEMPLATES))
         print('承認を求める応答に書く材料:')
@@ -839,21 +1101,28 @@ def cmd_propose(options: Dict[str, Any], root: Path, profiles: Dict[str, Dict[st
         if approved:
             print('次にすること: 承認済みなので、run %s --db %s --out <ファイル> で実行できる' % (entry['id'], target['name']))
         else:
-            print('次にすること: 上の材料でユーザーに承認を求める。ユーザーが承認すると答えたら approve %s --by <承認者の名前> を実行する。'
-                  '承認の前は run で実行できない' % entry['id'])
+            others = [name for name in approvals(entry) if name != target['name']]
+            if others:
+                print('  ほかの接続先での承認: %s（承認は接続先ごと。接続先 %s では未承認）' % ('、'.join(others), target['name']))
+            print('次にすること: 上の材料でユーザーに、接続先 %s（%s）での実行の承認を求める。ユーザーが承認すると答えたら '
+                  'approve %s --db %s --by <承認者の名前> を実行する。承認の前は run で実行できない'
+                  % (target['name'], target['env'], entry['id'], target['name']))
     return 0
 
 
 def cmd_approve(options: Dict[str, Any], root: Path, profiles: Dict[str, Dict[str, Any]]) -> int:
-    need(options, 'id', '--by')
+    need(options, 'id', '--db', '--by')
     store = load_templates(root)
-    entry, written = approve(store, options['id'], options['--by'])
+    target = load_target(root, options['--db'])
+    entry, written = approve(store, options['id'], target['name'], options['--by'])
+    approval = approvals(entry)[target['name']]
     if written:
         save_templates(root, store)
-        print('ひな形 %s に承認を書いた（承認者: %s、日時: %s）' % (entry['id'], entry['approval']['by'], entry['approval']['at']))
+        print('ひな形 %s に、接続先 %s（%s）での承認を書いた（承認者: %s、日時: %s）。ほかの接続先での実行には、その接続先での承認が要る'
+              % (entry['id'], target['name'], target['env'], approval['by'], approval['at']))
     else:
-        print('ひな形 %s は承認済み（承認者: %s、日時: %s）。書き換えなかった'
-              % (entry['id'], entry['approval'].get('by'), entry['approval'].get('at')))
+        print('ひな形 %s は、接続先 %s では承認済み（承認者: %s、日時: %s）。書き換えなかった'
+              % (entry['id'], target['name'], approval.get('by'), approval.get('at')))
     return 0
 
 
@@ -867,12 +1136,14 @@ def cmd_run(options: Dict[str, Any], root: Path, profiles: Dict[str, Dict[str, A
     need(options, 'id', '--db', '--out')
     store = load_templates(root)
     entry = find_template(store, options['id'])
-    if not entry.get('approval'):
-        reason = entry.get('revoked', {}).get('reason')
-        raise Refuse('ひな形 %s は承認されていないので、実行しない%s。直し方: propose の出力の材料でユーザーに承認を求め、'
-                     'ユーザーが承認すると答えたあとに approve %s --by <承認者の名前> を実行する'
-                     % (entry['id'], '（承認を外した理由: %s）' % reason if reason else '', entry['id']))
     target = load_target(root, options['--db'])
+    if not approvals(entry).get(target['name']):
+        reason = revoked(entry).get(target['name'], {}).get('reason')
+        others = [name for name in approvals(entry) if name != target['name']]
+        raise Refuse('ひな形 %s は、接続先 %s（%s）では承認されていないので、実行しない%s%s。直し方: %s'
+                     % (entry['id'], target['name'], target['env'], '（承認を外した理由: %s）' % reason if reason else '',
+                        '。承認は接続先ごとで、%s での承認はこの接続先には使えない' % '、'.join(others) if others else '',
+                        how_to_approve(entry, target['name'])))
     sql = entry['sql']
     params = parse_params(options['--param'], template_params(sql))
     estimate: Optional[Dict[str, Any]] = None
@@ -897,16 +1168,18 @@ def cmd_run(options: Dict[str, Any], root: Path, profiles: Dict[str, Dict[str, A
         except Exception as error:
             kind = session.kind_of(error)
             if kind == 'timeout':
-                revoke(entry, '実行時間の上限（%d 秒）で打ち切られた（接続先 %s）' % (target['limits']['timeout_sec'], target['name']))
+                revoke(entry, target['name'], '実行時間の上限（%d 秒）で打ち切られた' % target['limits']['timeout_sec'])
                 save_templates(root, store)
-                raise Refuse('実行時間の上限（%d 秒）で打ち切られた。見積もり（%s）が外れたので、ひな形 %s の承認を外した。'
+                raise Refuse('実行時間の上限（%d 秒）で打ち切られた。見積もり（%s）が外れたので、ひな形 %s の接続先 %s での承認を外した。'
                              '直し方: 読む範囲を絞ったひな形を propose で登録し直し、ユーザーに打ち切られたことを伝えて承認を求める'
                              % (target['limits']['timeout_sec'], describe_estimate(estimate) if estimate else '不明',
-                                entry['id']))
+                                entry['id'], target['name']))
             if kind == 'lock':
                 raise Refuse('ロック待ちの上限（%d 秒）で打ち切られた。ほかの処理が表をロックしている。承認は外していない。'
                              '直し方: status locks でロック待ちを確かめ、時間を置いてやり直す' % target['limits']['lock_wait_sec'])
-            raise Refuse('DB がエラーを返した: %s。直し方: 値の型と、アカウントが表を読む権限を持つかを確かめる' % session.clean(error))
+            text = session.clean(error)
+            raise Refuse('DB がエラーを返した: %s。直し方: %s'
+                         % (text, session.advice(text) or '値の型と、アカウントが表を読む権限を持つかを確かめる'))
     write_result(options['--out'], {'template': entry['id'], 'db': target['name'], 'env': target['env'], 'at': now(),
                                     'params': params, 'estimate': estimate, 'columns': columns, 'row_count': len(rows),
                                     'truncated': cut, 'rows': rows})
@@ -925,27 +1198,39 @@ def cmd_status(options: Dict[str, Any], root: Path, profiles: Dict[str, Dict[str
     kind = options['id']
     target = load_target(root, options['--db'])
     results = []
+    notes = []
     with Session(target, profiles) as session:
         statements = session.profile.get('status', {}).get(kind)
         if not statements:
             raise Refuse('製品 %s の設定には、%s の状態を見る SQL が無い。直し方: ほかの種類を使うか、製品の設定の status に足す'
                          % (session.product, kind))
+        privilege = session.profile.get('status_privilege')
+        if privilege and kind != 'sizes':
+            try:
+                _columns, rows, _cut = session.fetch(privilege['sql'], {}, 1)
+                if rows and not rows[0][0]:
+                    notes.append(privilege['advice'])
+            except Exception:
+                session.reset()
         for statement in statements:
             try:
                 columns, rows, cut = session.fetch(statement, {}, target['limits']['fetch_rows'])
                 results.append({'sql': statement, 'columns': columns, 'row_count': len(rows), 'truncated': cut, 'rows': rows})
             except Exception as error:
                 # 状態を見る表は、版と権限で読めないことがある。読めた分は出す
-                results.append({'sql': statement, 'error': session.clean(error)})
+                text = session.clean(error)
+                results.append({'sql': statement, 'error': text, 'advice': session.advice(text)})
+                session.reset()
     title = dict(STATUS_KINDS)[kind]
-    data = {'status': kind, 'db': target['name'], 'env': target['env'], 'at': now(), 'results': results}
+    data = {'status': kind, 'db': target['name'], 'env': target['env'], 'at': now(), 'notes': notes, 'results': results}
     failed = [item for item in results if 'error' in item]
     print('状態（%s）を読んだ（接続先 %s、%s）: SQL %d 本、うち読めなかったもの %d 本'
           % (title, target['name'], target['env'], len(results), len(failed)))
+    for note in notes:
+        print('  注意: %s' % note)
     for item in failed:
         print('  読めなかった: %s' % item['error'])
-    if failed:
-        print('  直し方: 製品の版がこの表に対応しているか、アカウントが状態を見る権限を持つかを人が確かめる')
+        print('  直し方: %s' % (item['advice'] or '製品の版がこの表に対応しているか、アカウントが状態を見る権限を持つかを人が確かめる'))
     if options.get('--out'):
         write_result(options['--out'], data)
         print('行数: %s' % '、'.join(str(item.get('row_count', 0)) for item in results))
@@ -962,13 +1247,12 @@ def cmd_list(options: Dict[str, Any], root: Path, profiles: Dict[str, Dict[str, 
         return 0
     print('登録済みのひな形: %d 件（%s）' % (len(store['templates']), TEMPLATES))
     for entry in store['templates']:
-        approval = entry.get('approval')
-        if approval:
-            state = '承認済み（%s、%s）' % (approval.get('by'), approval.get('at'))
-        else:
-            reason = (entry.get('revoked') or {}).get('reason')
-            state = '未承認' + ('（承認を外した理由: %s）' % reason if reason else '')
+        approved = approvals(entry)
+        state = '承認済みの接続先: ' + '、'.join('%s（%s、%s）' % (name, item.get('by'), item.get('at'))
+                                         for name, item in approved.items()) if approved else '未承認'
         print('%s [%s] %s' % (entry.get('id'), entry.get('product'), state))
+        for name, item in revoked(entry).items():
+            print('  承認を外した接続先: %s（理由: %s）' % (name, item.get('reason')))
         print('  目的: %s' % entry.get('purpose'))
         print('  読む表と項目: %s' % describe_reads(entry.get('reads')))
         estimate = entry.get('last_estimate')
@@ -983,7 +1267,7 @@ COMMANDS = {
     # 名前: (処理, 値を 1 つ取る引数, 繰り返せる引数, 番号や種類を先頭に取るか)
     'check': (cmd_check, ('--product', '--sql', '--sql-file'), (), False),
     'propose': (cmd_propose, ('--db', '--sql', '--sql-file', '--purpose'), ('--reads', '--param'), False),
-    'approve': (cmd_approve, ('--by',), (), True),
+    'approve': (cmd_approve, ('--db', '--by'), (), True),
     'run': (cmd_run, ('--db', '--out'), ('--param',), True),
     'status': (cmd_status, ('--db', '--out'), (), True),
     'list': (cmd_list, (), (), False),

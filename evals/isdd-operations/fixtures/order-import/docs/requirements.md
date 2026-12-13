@@ -151,7 +151,7 @@ flowchart TD
 |---|---|---|---|---|
 | `RQ-OP-IMPORT-LOG` | ログ | 取り込みごとに、開始と終了の時刻、読んだ行数、保存した件数、取り込まなかった件数、かかった秒数をログに書く | `RQ-BK-NIGHTLY-ORDER-IMPORT` | 取り込みが済んだかを確かめられない |
 | `RQ-OP-LOG-RETENTION` | ログ | ログは 30 日保存し、30 日を過ぎたものは消す | `RQ-BK-NIGHTLY-ORDER-IMPORT` | ディスクが埋まり、取り込みが止まる |
-| `RQ-OP-CREDENTIAL-RENEWAL` | 運用 | 共有フォルダにつなぐ資格情報は 90 日で切れる。期限の 14 日前までに更新する | `RQ-BK-NIGHTLY-ORDER-IMPORT` | 受注 CSV を読めなくなり、取り込みが止まる |
+| `RQ-OP-CREDENTIAL-RENEWAL` | 運用 | 共有フォルダにつなぐ資格情報（クライアント証明書）は 90 日で切れる。期限の 14 日前までに更新する | `RQ-BK-NIGHTLY-ORDER-IMPORT` | 受注 CSV を読めなくなり、取り込みが止まる |
 
 - 監査ログは必要ない
 - バックアップ: 受注の保存先を、取り込みの前に毎晩 1 世代だけ控える

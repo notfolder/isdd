@@ -350,6 +350,20 @@ class SarTest(OpsCollectCase):
         self.assertIn("--metrics", text)
         self.assertIn("trend", text)
 
+    def test_long_history_keeps_the_column_names(self):
+        # 行数の上限で末尾だけを残すときも、先頭の 3 行（列の名前の行まで）を残す
+        stub = self.tmp / "stub"
+        stub.mkdir()
+        sar = stub / "sar"
+        sar.write_text("#!/bin/sh\n"
+                       'echo "Linux 6.1 (host)"; echo; echo "00:00:01  CPU  %user  %idle"\n'
+                       'i=10; while [ $i -lt 30 ]; do echo "00:$i:01  all  1.00  99.00"; i=$((i + 1)); done\n', encoding="utf-8")
+        sar.chmod(0o755)
+        text = self.run_sar("%s:/bin:/usr/bin" % stub)
+        self.assertIn("00:00:01  CPU  %user  %idle\n（途中を省いた。下は末尾の 5 行）\n00:25:01", text)
+        self.assertIn("00:29:01", text)
+        self.assertNotIn("00:12:01", text)
+
     def test_no_disk_history(self):
         stub = self.tmp / "stub"
         stub.mkdir()
@@ -419,6 +433,22 @@ class RecordTest(OpsCollectCase):
         self.assertRegex(out, r"伏せた件数: 1\d（")
         for label in ("メールアドレス 1", "Authorization のヘッダー 2", "名前=値 の形の秘密の値", "トークン"):
             self.assertIn(label, out)
+
+    def test_redaction_of_cookies_and_short_password_names(self):
+        # Cookie のヘッダーは値の全体を伏せる。pass・pw は、区切られた 1 語のときだけ伏せる（passed や bypass は伏せない）
+        self.canned("\n".join([
+            "INFO Cookie: sessionid=abc123def456; theme=dark",
+            "INFO Set-Cookie: sid=qqq111; Path=/",
+            "INFO pass=shortpw pw=abc db_pass: xyz789",
+            "INFO tests passed: 12 bypass=3",
+        ]) + "\n")
+        code, out = self.collect("stg1", "os-logs", "--since", "30m", "--lines", "10")
+        self.assertEqual(code, 0, out)
+        body = self.server_output()
+        for secret in ("abc123def456", "theme=dark", "qqq111", "shortpw", "pw=abc", "xyz789"):
+            self.assertNotIn(secret, body)
+        self.assertIn("tests passed: 12 bypass=3", body)
+        self.assertIn("Cookie のヘッダー 2", out)
 
     def test_redaction_of_ssh_error_output(self):
         self.canned("", code=255, err="ssh: connect failed for admin@example.com token=abc123\n")

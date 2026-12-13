@@ -1,0 +1,16 @@
+{
+ "hosts": {
+  "prod-batch": {
+   "env": "本番",
+   "ssh": "ops@prod-batch.example.internal",
+   "log_files": ["/var/log/order-import/import.log"],
+   "cert_files": ["/etc/order-import/share-client.pem"]
+  },
+  "stg-batch": {
+   "env": "検証",
+   "ssh": "ops@stg-batch.example.internal",
+   "log_files": ["/var/log/order-import/import.log"],
+   "cert_files": ["/etc/order-import/share-client.pem"]
+  }
+ }
+}

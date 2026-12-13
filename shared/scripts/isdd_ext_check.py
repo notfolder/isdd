@@ -24,6 +24,10 @@ isdd_ext_check.py — isdd の追加スキル（isdd-ext-*）1 つが、書き�
   - 「## 設定値」の表の形（environment・connector・workflow は 設定名 | 選べる値 | 既定値 | 内容 で、設定名は
     「[スキル名から isdd-ext- を除いたもの].[項目]」。settings は 設定名 | 値 | 固定 | 理由）と、「## 用語集」の列
   - 「## モデルの等級」（省いてよい）は environment にだけ置き、表の列は エージェント | 上位 | 標準 | 軽量
+  - 「## 運用の情報の取り方」「## 運用の DB の設定」（省いてよい）は environment にだけ、
+    「## 運用の調査のときにすること」（省いてよい）は workflow にだけ置く
+  - 「## 運用の DB の設定」は、` で囲んだ .json のファイル（追加スキルのフォルダからの相対パス）を 1 つ以上示し、
+    そのファイルがフォルダの中にあって、{"<製品の名前>": {…}} の形の JSON として読める
   - --env で渡した .env の値（8 文字以上のもの）が、フォルダ内のどのファイルにも書かれていない
 
 警告（終了コードは変えない。--public を付けるとエラーにする）:
@@ -35,6 +39,7 @@ isdd_ext_check.py — isdd の追加スキル（isdd-ext-*）1 つが、書き�
 """
 
 import argparse
+import json
 import re
 import sys
 from pathlib import Path
@@ -64,6 +69,13 @@ SOURCE_HEADING = "出典と確認日"
 CONFIRM_RE = re.compile(r"^\s*(?:[-*]\s*)?確認\s*[:：]", re.M)
 # 連携先の知識に、作ったプロジェクトの要件 ID や整合確認の経緯を写さない（extension-authoring.md、isdd-extension の「入れないもの」）
 PROJECT_TRACE_RE = re.compile(r"RQ-[A-Z]+-|整合確認")
+# isdd-operations が読む、省いてよい節と、置ける種類（extension-rules.md の「使い方」の 2 つの表）
+OPS_INFO_HEADING = "運用の情報の取り方"
+OPS_DB_HEADING = "運用の DB の設定"
+OPS_WORKFLOW_HEADING = "運用の調査のときにすること"
+OPS_HEADINGS: Dict[str, str] = {OPS_INFO_HEADING: "environment", OPS_DB_HEADING: "environment",
+                                OPS_WORKFLOW_HEADING: "workflow"}
+JSON_PATH_RE = re.compile(r"`([^`\s]+\.json)`")
 
 
 from isdd_settings import sections  # noqa: E402
@@ -100,6 +112,33 @@ def check_tables(kind: str, name: str, skill_md: Path, meta: Dict[str, str], tex
         header, rows = parse_table(body.get(GLOSSARY_HEADING, ""))
         if rows and ("用語" not in header or "説明" not in header):
             errors.append("「## 用語集」の表は 用語 | 説明 の列にする")
+    return errors
+
+
+def check_ops_sections(kind: str, skill_dir: Path, text: str) -> List[str]:
+    """isdd-operations が読む省いてよい節の、置ける種類と、DB の設定の JSON を確かめる"""
+    errors: List[str] = []
+    body = sections(text)
+    for heading, allowed in OPS_HEADINGS.items():
+        if heading in body and kind != allowed:
+            errors.append("「## %s」は %s の追加スキルにだけ書く" % (heading, allowed))
+    if kind == "environment" and OPS_DB_HEADING in body:
+        names = JSON_PATH_RE.findall(body[OPS_DB_HEADING])
+        if not names:
+            errors.append("「## %s」に、ops_db.py の --profile に渡す JSON のファイルを ` で囲んで書く"
+                          "（追加スキルのフォルダからの相対パス。例: `references/ops_db_profile.json`）" % OPS_DB_HEADING)
+        root = skill_dir.resolve()
+        for name in names:
+            path = (skill_dir / name).resolve()
+            if root not in path.parents or not path.is_file():
+                errors.append("「## %s」の %s が、追加スキルのフォルダの中に無い" % (OPS_DB_HEADING, name))
+                continue
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                data = None
+            if not isinstance(data, dict) or not data or not all(isinstance(v, dict) for v in data.values()):
+                errors.append("「## %s」の %s を、{\"<製品の名前>\": {…}} の形の JSON にする" % (OPS_DB_HEADING, name))
     return errors
 
 
@@ -185,6 +224,7 @@ def check(skill_dir: Path, env_values: List[Tuple[str, str]], public: bool) -> T
         if heading not in present:
             errors.append("見出しが無い: ## %s" % heading)
     errors.extend(check_tables(kind, name, skill_md, meta, text))
+    errors.extend(check_ops_sections(kind, skill_dir, text))
     if kind == "connector":
         for heading, body in sections(text).items():
             if heading in HEADINGS[kind] and heading != SOURCE_HEADING and not CONFIRM_RE.search(body):

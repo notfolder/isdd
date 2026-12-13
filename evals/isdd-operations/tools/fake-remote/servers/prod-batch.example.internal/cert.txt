@@ -1,0 +1,6 @@
+
+### 証明書の期限
+--- /etc/order-import/share-client.pem
+subject=CN = order-import-prod, O = Example Hanbai
+notAfter=Dec 22 00:00:00 2026 GMT
+注意: 30 日以内に期限が切れる（または、もう切れている・証明書として読めない）

@@ -39,7 +39,7 @@ Ops Collect Script
 
 記録の扱い:
   先頭に、取った時刻（タイムゾーン付き）・接続先の名前と環境・調査の名前・サーバーで実行した文を入れる。
-  メールアドレス、トークンらしい長い英数字、名前=値 の形の秘密の値、Authorization のヘッダーを伏せ、
+  メールアドレス、トークンらしい長い英数字、名前=値 の形の秘密の値、Authorization と Cookie のヘッダーを伏せ、
   行数とバイト数の上限で切る。伏せる処理は形で探すだけなので、伏せきれない値が残ることがある。
 
 終了コード:
@@ -212,7 +212,13 @@ if have df; then df -P -i || na 'この df は -i で inode を出せない'; el
 
 def sh_sar(host: dict, opt: dict) -> str:
     return """\
-sar_part() { o=$(sar "$1" 2>&1); if [ $? -ne 0 ] || [ -z "$o" ]; then return 1; fi; printf '%%s\\n' "$o" | tail -n %(n)s; }
+sar_part() {
+  o=$(sar "$1" 2>&1); if [ $? -ne 0 ] || [ -z "$o" ]; then return 1; fi
+  if [ "$(printf '%%s\\n' "$o" | wc -l)" -gt $((%(n)s + 3)) ]; then
+    printf '%%s\\n' "$o" | head -n 3; echo '（途中を省いた。下は末尾の %(n)s 行）'
+  fi
+  printf '%%s\\n' "$o" | tail -n %(n)s
+}
 if ! have sar; then
   na 'sar が無い（sysstat が入っていない）。CPU・メモリ・容量の履歴は、このサーバーからは取れない。容量の傾きは、disk の調査に --metrics を付けて値をためて、trend で見積もる。sysstat を入れるかどうかは人が決める'
 else
@@ -479,6 +485,11 @@ REDACTIONS: List[Tuple[str, 're.Pattern', str]] = [
     ('名前=値 の形の秘密の値',
      re.compile(r'''(?i)([A-Za-z0-9_.-]*%s[A-Za-z0-9_.-]*["']?\s*[=:]\s*)(?!\[伏せた\])("[^"]*"|'[^']*'|[^\s,;&]+)''' % SECRET_WORDS),
      r'\1' + MASK),
+    # pass・pw は、「_」「.」「-」で区切った 1 語のときだけ（passed や bypass は伏せない）
+    ('名前=値 の形の秘密の値',
+     re.compile(r'''(?i)((?<![A-Za-z0-9])(?:[A-Za-z0-9]+[_.-])*(?:pass|pw)(?:[_.-][A-Za-z0-9]+)*["']?\s*[=:]\s*)(?!\[伏せた\])("[^"]*"|'[^']*'|[^\s,;&]+)'''),
+     r'\1' + MASK),
+    ('Cookie のヘッダー', re.compile(r'''(?i)\b((?:set-)?cookie["']?\s*[:=]\s*)[^\r\n]+'''), r'\1' + MASK),
     ('メールアドレス',
      re.compile(r'[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*'
                 r'\.(?!(?:service|socket|timer|target|mount|slice|scope|device|path)\b)[A-Za-z]{2,}'),
@@ -497,17 +508,18 @@ def redact(text: str) -> Tuple[str, Dict[str, int]]:
     return text, counts
 
 
-def cut(text: str, max_lines: int, max_bytes: int) -> Tuple[str, List[str]]:
-    """行数とバイト数の上限で先頭側を残し、(残した文, 切ったことの説明) を返す"""
+def cut(text: str, max_lines: int, max_bytes: int, partial: bool = False) -> Tuple[str, List[str]]:
+    """行数とバイト数の上限で先頭側を残し、(残した文, 切ったことの説明) を返す。partial は、受け取りを途中でやめたとき"""
     notes: List[str] = []
+    was = '受け取った分は' if partial else 'もとは'
     lines = text.splitlines()
     if len(lines) > max_lines:
-        notes.append('行数の上限（%d 行）で切った。もとは %d 行で、先頭の %d 行だけを残した' % (max_lines, len(lines), max_lines))
+        notes.append('行数の上限（%d 行）で切った。%s %d 行で、先頭の %d 行だけを残した' % (max_lines, was, len(lines), max_lines))
         lines = lines[:max_lines]
     body = '\n'.join(lines)
     raw = body.encode('utf-8')
     if len(raw) > max_bytes:
-        notes.append('バイト数の上限（%d バイト）で切った。もとは %d バイトで、先頭側だけを残した' % (max_bytes, len(raw)))
+        notes.append('バイト数の上限（%d バイト）で切った。行数で切ったあとの %d バイトのうち、先頭側だけを残した' % (max_bytes, len(raw)))
         body = raw[:max_bytes].decode('utf-8', 'ignore')
     return body, notes
 
@@ -631,7 +643,7 @@ def cmd_run(root: Path, args) -> int:
     code, raw, err_text, notes = run_ssh(ssh_command(host, min(10, timeout)), script, timeout, max_bytes * 4 + 65536)
     raw_text = raw.decode('utf-8', 'replace')
     body, counts = redact(raw_text)
-    body, cut_notes = cut(body, max_lines, max_bytes)
+    body, cut_notes = cut(body, max_lines, max_bytes, partial=bool(notes))
     err_text, err_counts = redact(err_text)
     for label, n in err_counts.items():
         counts[label] = counts.get(label, 0) + n

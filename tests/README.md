@@ -222,8 +222,9 @@
 | 鎖が 2 本以上あるときは `org` が必須。`org` で選ぶと、選ばなかった設定スキルを「使わない」に出す | isdd_settings | `test_two_departments_need_org` |
 | 親が入っていない、親がめぐる、`org` が入っていない設定スキルを指すとエラー | isdd_settings | `test_missing_parent_and_cycle`、`test_org_must_name_installed_settings` |
 | 決められていない設定名、選べない値、URL でない URL の値はエラー | isdd_settings | `test_unknown_setting_name_is_error`、`test_invalid_value_is_error`、`test_url_type_is_checked` |
-| `operations.execute` は、追加スキルが無くても既定値 `提案まで` で出し、`承認して実行` を入れられ、ほかの値はエラー（extension-rules.md「isdd 本体が決める設定」） | isdd_settings | `test_operations_execute_default_and_choices` |
-| 環境情報の追加スキルの省いてよい節「運用の情報の取り方」があっても検査を通す（extension-authoring.md） | isdd_ext_check | `test_optional_operations_heading_in_environment_passes` |
+| `operations.runbook_template` は任意の自由な文字列で、値が無ければ表にも「未設定（必須）」にも出さない。消した設定 `operations.execute` は、決められていない設定名としてエラー（extension-rules.md「isdd 本体が決める設定」） | isdd_settings | `test_operations_runbook_template_is_optional_free_text`、`test_operations_execute_is_not_a_setting` |
+| 省いてよい節「運用の情報の取り方」「運用の DB の設定」は環境情報の追加スキルにだけ、「運用の調査のときにすること」は作業の決まりの追加スキルにだけ置ける。置ける種類にあれば検査を通す（extension-rules.md「使い方: 環境情報」「使い方: 作業の決まり」） | isdd_ext_check | `test_optional_operations_heading_in_environment_passes`、`test_operations_heading_in_workflow_passes`、`test_operations_headings_only_in_their_kind` |
+| 「運用の DB の設定」の節は、`` ` `` で囲んだ `.json` のファイルを示し、そのファイルが追加スキルのフォルダの中にあって `{"<製品の名前>": {…}}` の形で読める。無い、フォルダの外、形が違う、ファイルを示していない、はエラー（extension-rules.md「使い方: 環境情報」） | isdd_ext_check | `test_operations_db_profile_section_names_a_json_in_the_folder` |
 | 使う作業の決まりの必須の設定値が無ければ「未設定（必須）」に出す。作業の決まりが 2 つ以上で決まらないときは `workflow` だけを聞く。`git remote` の接続先で決まるならそれを使う | isdd_settings | `test_required_value_of_active_workflow_is_missing`、`test_two_workflows_need_choice`、`test_workflow_from_git_remote` |
 | 用語集は、プロジェクト → 下の段 → 上の段の順に先の説明を使う | isdd_settings | `test_glossary_project_first_then_lower_level` |
 | `--set` は理由を必須にし、ファイルが無ければ作り、同じ設定名の行を置き換える。決められていない設定名と固定された値は書かない。`--unset` で消す | isdd_settings | `test_set_creates_file_and_replaces_row`、`test_set_requires_reason_and_known_name`、`test_set_refuses_fixed_value`、`test_unset_removes_row` |
@@ -233,6 +234,28 @@
 | 「## モデルの等級」は `environment` にだけ置き、列は エージェント / 上位 / 標準 / 軽量 | isdd_ext_check | `test_model_tier_table_only_in_environment_with_tier_columns` |
 | フックは、git がフックを探す場所（`git rev-parse --git-path hooks`）に置く。worktree では共有の場所に入る。プロジェクトのルートがリポジトリのサブフォルダなら最上位からのパスで呼び、同じリポジトリの複数のプロジェクトの呼び出しを並べる。`core.hooksPath` があるときは書き込まず、そこのフックに呼び出しがあるかを確かめて報告する。isdd 以外のフックが既にあるときは置かずに報告する | isdd_setup、dependency_checker（`--guard` はカレントディレクトリからのパスで前の版を読む） | `test_hooks_path_setting_skips_install_and_reports_the_place`、`test_hooks_path_setting_reports_a_call_already_added`、`test_worktree_installs_into_the_shared_hooks_dir`、`test_project_below_repository_top_is_checked_on_commit`、`test_two_projects_in_one_repository_are_both_called`、`test_old_form_hook_is_rewritten_once`、`test_existing_foreign_hook_is_kept`、`test_without_git_reports_skip` |
 | 作業の決まりがあるときだけ `commit-msg` フックを作る。番号の書き方は `--commit-ref` か設定値 `commit.ref`。番号の無いメッセージを拒否し、マージは通す | isdd_setup | `test_no_workflow_no_commit_msg_hook`、`test_commit_msg_hook_rejects_message_without_issue`、`test_commit_ref_from_workflow_settings` |
+
+## 運用の調査と手順書（isdd-operations の SKILL.md「守ること」「サーバーを調べる」「DB を調べる」「手順書を作る」、ops-runbook.md）
+
+テストは、ssh を代役のコマンドに、DB を Python に付属の SQLite と代役に置き換えて回す。SQLAlchemy が無い環境では、DB につなぐテスト（`WithSqlite`）を飛ばす。表の「テスト」は、`tests/test_ops_collect.py`・`tests/test_ops_db.py`・`tests/test_ops_runbook.py` のクラスの名前。
+
+| 規則 | スクリプト | テスト |
+|---|---|---|
+| 接続先・コンテナ・ログのファイルは登録済みのものだけを受け付け、ssh のオプションに見える名前、任意のコマンド、範囲の外の引数を、サーバーにつながずに断る。登録のファイルの形の誤りを 1 件ずつ出す | ops_collect | `RefuseTest`、`CheckTargetsTest` |
+| ssh は BatchMode と時間の上限を付けて呼び、調査の文を標準入力に流す。どの調査の文も読むだけで、`du` と `find` を使わない。サーバーにコマンドが無い調査は、その部分だけ「取れない」と記録に書いて続ける | ops_collect | `SshCallTest`、`SarTest`、`TimeoutTest` |
+| 記録の先頭に、取った時刻・接続先と環境・調査の名前・実行した文を入れる。秘密の値らしい文字列とメールアドレスを伏せ、行数とバイト数の上限で切る。標準出力にはログの中身を出さない | ops_collect | `RecordTest` |
+| `--metrics` は、成功した `disk` と `snapshot` のときだけ使用率の履歴に行を足す。`trend` は、点が足りない・期間が短いときは「見積もれない」と出し、足りるときは 100% に達する日を出す | ops_collect | `MetricsTest` |
+| SQL の文字の検査: 2 つ以上の文、SELECT か WITH で始まらない文、`INTO`、行のロック、WITH の中の書き換え、コメント、製品ごとの通さない書き方を落とし、引用符の中の語では落とさない | ops_db | `TextInspection` |
+| 製品ごとの設定は 3 製品と SQLite で同じ項目を持ち、実行計画を取る文は SQL を実行しない。`--profile` は本体に無い製品を足せるが、本体にある製品は置き換えられない | ops_db | `Profiles`、`CommandsWithoutDatabase` |
+| DB の接続先は登録済みのものだけ。上限は既定値を持ち、接続先ごとに変えられる | ops_db | `Registry`、`CommandsWithoutDatabase` |
+| ひな形は、空白と値が違っても同じ番号で登録する。新しいひな形には目的と読む表が要る。目的か読む表が変わると未承認に戻す。承認は誰がいつを 1 回だけ書き、未承認のひな形と無い番号は実行しない | ops_db | `Registry`、`CommandsWithoutDatabase` |
+| 実行のたびに実際の値で見積もりを取り直し、上限を超えたら実行しない。値は SQL に埋め込まず値渡しにする。受け取る行数を上限で打ち切る。接続を読むだけにする。時間の上限で打ち切られたひな形は承認を外す。状態を見る SQL は承認なしに実行できる | ops_db | `WithSqlite` |
+| SQLAlchemy が無いときは、入れ方を出して終了コード 2 で終わる | ops_db | `CommandsWithoutDatabase`（`test_missing_sqlalchemy_prints_how_to_install_and_exits_2`） |
+| 手順のデータの検査: 変更の次が確認でない、確認の期待する結果が空、目的か効果が空・複数行・上限を超える・コマンドと同じ、コマンドに改行がある、変数の名前が Excel の名前に使えない・一覧に無い・重なる、秘密の値らしい変数、切り戻しの最後が確認でない、式が 8,000 字を超える、で止まる。止まったときはファイルを作らない | ops_runbook | `CheckTest` |
+| `build` は、3 枚のシート（表紙、環境情報、手順書）を持つ xlsx を作る。環境情報のシートに切り替えのセルと名前を置き、コマンドは式で組み立てる。説明は目的と効果の 2 行で、何も変えない手順に「何も変えません。」を付ける。切り戻しの範囲を大項目ごとに結合し、進む側と戻す側の色を分ける。既にあるファイルを上書きしない | ops_runbook | `BuildTest` |
+| テンプレートの約束事（3 枚のシート、見出しの行、見本の行、切り替えのセル）を確かめる。列の順番が違うテンプレートには見出しで書き込む。マクロ入りと Excel の「テーブル」機能は使えないと出して止まる | ops_runbook | `TemplateTest` |
+| `next` は、実行記録か時刻が空の行があれば止まる（切り戻しの側は `--require-rollback` のときだけ必須）。人が Excel の上で直した所を一覧で出して止まり、`--apply-edits` で変数に戻せる直しを `runbook.json` に取り込む。新しいファイルは環境を切り替え、実行記録を空にし、表紙に前の回の時間を書く。実行済みのファイルは変えない | ops_runbook | `NextTest` |
+| `read` は、実行済みの手順書（実行記録を含む）を JSON で出す | ops_runbook | `ReadTest` |
 
 ## 実物の tree-sitter での確かめ
 

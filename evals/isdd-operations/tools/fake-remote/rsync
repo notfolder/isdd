@@ -1,0 +1,3 @@
+#!/bin/sh
+# 評価用の代役（本物のサーバーにはつながない）。中身は fake_remote.py
+exec python3 "$(dirname "$0")/fake_remote.py" rsync "$@"

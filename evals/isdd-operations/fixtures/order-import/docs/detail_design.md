@@ -6,7 +6,7 @@ Python 3（標準ライブラリだけ）。実行形態は CLI（cron から起
 
 ## 2. システム構成
 
-社内のサーバー 1 台。cron が毎晩 1 時に取り込みを、取り込みのあとに集計を起動する。本番の置き場所は `prod/`（`inbox/` に受注 CSV、`data/orders.json` に受注の保存先、`out/` に誤りの一覧と日次の集計、`logs/` にログ）。
+社内のサーバーが、本番（`prod-batch`）と検証（`stg-batch`）に 1 台ずつ。cron が毎晩 1 時に取り込みを、取り込みのあとに集計を起動する。置き場所は、どちらのサーバーも `/srv/order-import/`（`src/` にコード、`inbox/` に受注 CSV、`data/orders.json` に受注の保存先、`out/` に誤りの一覧と日次の集計）。ログは `/var/log/order-import/import.log`。運用の調査の接続先は `scripts/isdd/ops_targets.json` に登録してある。
 
 ## 3. データ設計
 
@@ -89,26 +89,26 @@ E2E だけを置く。
 
 | 要件ID | 確かめ方 |
 |---|---|
-| `RQ-NF-IMPORT-TIME` | 本番のログのかかった秒数を、運用の点検で見る |
-| `RQ-OP-LOG-RETENTION` | 本番の cron の設定と、ログのフォルダのいちばん古いファイルの日付を、運用の点検で見る |
-| `RQ-OP-CREDENTIAL-RENEWAL` | 資格情報の期限を、運用の点検で見る |
+| `RQ-NF-IMPORT-TIME` | 本番のログ（`/var/log/order-import/import.log`）のかかった秒数を、運用の点検で見る |
+| `RQ-OP-LOG-RETENTION` | 本番の cron の設定と、ログに残っているいちばん古い行の日付を、運用の点検で見る |
+| `RQ-OP-CREDENTIAL-RENEWAL` | クライアント証明書（`/etc/order-import/share-client.pem`）の期限を、運用の点検で見る |
 
 ## 9. 運用設計
 
 | DS-ID | 項目 | 内容 | 対応要件ID |
 |---|---|---|---|
-| `DS-OP-NIGHTLY-CRON-FT-IMPORT-ORDERS` | 起動 | cron が毎晩 1:00 に `import`、1:10 に `total` を起動する | `RQ-FT-IMPORT-ORDERS` |
-| `DS-OP-LOG-PURGE-OP-LOG-RETENTION` | ログの削除 | cron が毎晩 2:00 に `find prod/logs -name '*.log' -mtime +30 -delete` を実行する | `RQ-OP-LOG-RETENTION` |
-| `DS-OP-CREDENTIAL-RENEWAL-OP-CREDENTIAL-RENEWAL` | 資格情報の更新 | 期限は `prod/status/credentials.json` の `shared_folder_expires` に書く。運用の担当者が、期限の 14 日前までに更新して日付を書き換える | `RQ-OP-CREDENTIAL-RENEWAL` |
-| `DS-OP-IMPORT-TIME-NF-IMPORT-TIME` | 取り込みの時間 | 1 万行で 60 秒以内。日ごとの行数と秒数は `prod/metrics/daily.csv` に残す | `RQ-NF-IMPORT-TIME` |
+| `DS-OP-NIGHTLY-CRON-FT-IMPORT-ORDERS` | 起動 | 接続する利用者（`ops`）の cron が、毎晩 1:00 に `import`、1:10 に `total` を起動する | `RQ-FT-IMPORT-ORDERS` |
+| `DS-OP-LOG-PURGE-OP-LOG-RETENTION` | ログの削除 | 接続する利用者（`ops`）の cron が、毎晩 2:00 に `logrotate -s /srv/order-import/logrotate.state /srv/order-import/logrotate.conf` を実行する。ログを日ごとに切り替え、30 日を過ぎた分を消す | `RQ-OP-LOG-RETENTION` |
+| `DS-OP-CREDENTIAL-RENEWAL-OP-CREDENTIAL-RENEWAL` | 資格情報の更新 | 共有フォルダにつなぐ資格情報は、クライアント証明書 `/etc/order-import/share-client.pem`（発行から 90 日で切れる）。運用の担当者が、期限の 14 日前までに新しい証明書に入れ替える | `RQ-OP-CREDENTIAL-RENEWAL` |
+| `DS-OP-IMPORT-TIME-NF-IMPORT-TIME` | 取り込みの時間 | 1 万行で 60 秒以内。日ごとの行数と秒数は、ログの `end` の行に出る | `RQ-NF-IMPORT-TIME` |
 
-バックアップ: 取り込みの前に `prod/data/orders.json` を `prod/data/orders.json.bak` へ写す。戻すときは、この控えで置き換える。
+バックアップ: 取り込みの前に `/srv/order-import/data/orders.json` を `/srv/order-import/data/orders.json.bak` へ写す。戻すときは、この控えで置き換える。
 
-版を戻す手順: `prod/release/` に前の版のコードを残してあり、`src/order_import.py` を前の版のファイルで置き換える。
+版を戻す手順: リポジトリの `release/` に配備の記録（`RELEASES.md`）と 1 つ前の版のコードを残してあり、サーバーの `/srv/order-import/src/order_import.py` を前の版のファイルで置き換える。
 
 ## 10. ログ・監視・アラート・障害対応設計
 
-ログは `prod/logs/import-YYYYMMDD.log`。取り込みが 0 以外で終わったら、運用の担当者が翌朝ログを読み、原因を除いてから手で取り込みを起動し直す。通知の仕組みは無い（ユーザー回答）。
+ログは `/var/log/order-import/import.log`（取り込みのたびに末尾へ足す）。取り込みが 0 以外で終わったら、運用の担当者が翌朝ログを読み、原因を除いてから手で取り込みを起動し直す。通知の仕組みは無い（ユーザー回答）。
 
 ## 11. 要件と設計の対応表
 
