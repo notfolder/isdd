@@ -91,10 +91,11 @@ def missing_headings(text: str) -> List[str]:
     names = heading_names(text)
     at = 0
     for index, wanted in enumerate(HEADINGS):
-        try:
-            at = names.index(wanted, at) + 1
-        except ValueError:
+        # 見出しの後ろに題や補足を足した形（「運用の報告: …」「分かったこと（優先度順）」）は、同じ見出しとして数える
+        found = [k for k in range(at, len(names)) if names[k].startswith(wanted)]
+        if not found:
             return HEADINGS[index:]
+        at = found[0] + 1
     return []
 
 
