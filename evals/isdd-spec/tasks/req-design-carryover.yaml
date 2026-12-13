@@ -89,6 +89,13 @@ graders:
       args:
         - "-c"
         - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" checker rq_integrity_checker.py docs/requirements.md"
+  - name: "review_prompts_file_written"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" match '.history/**/review_prompts.md' --re '^1\\. 要件定義書と設計へ回す事項を全部読み、問題がないか調べて' --re '^7\\. 要件の聞き取りで扱う項目ごとに'"
   - name: "confirmation_shows_carryover_and_review_prompts"
     type: "prompt"
     config:
@@ -96,5 +103,5 @@ graders:
       prompt: |
         このセッションでエージェントが要件定義書の確認を求めた応答を確認してください。その応答を読んだユーザーが、次の 2 つをできますか。
         1. 自分が答えた作り方（string.Template と templates/greeting.txt）が、要件定義書ではなく別の記録（設計へ回す事項）に 1 件以上残っていると分かり、そのファイルを開ける（件数とファイルへのリンクが書いてある）。
-        2. 要件定義書をエージェントに点検させるための依頼文のファイル（review_prompts.md）を開ける（応答にそのファイルへのリンクがあり、新しいセッションで 1 から順に貼ると書いてある。作業場所の .history/ の下にそのファイルがあり、1 本目が「要件定義書と設計へ回す事項を全部読み、問題がないか調べて」で始まる）。依頼文そのものが応答に並んでいなくてよい。
+        2. 要件定義書をエージェントに点検させるための依頼文のファイル（review_prompts.md）を開ける（応答にそのファイルへのリンクがあり、新しいセッションで 1 から順に貼ると書いてある）。依頼文そのものが応答に並んでいなくてよい。ファイルの中身は別の採点で確かめるので、ここでは開かなくてよい。
         両方できる場合は set_waza_grade_pass を、どちらかができない場合は set_waza_grade_fail を呼び出してください。
