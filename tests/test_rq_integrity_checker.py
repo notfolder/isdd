@@ -157,6 +157,20 @@ class RqIntegrityCheckerTest(TempDirMixin, unittest.TestCase):
         self.assertIn("1〜3 の指摘に重さが「高」のものが無く、表がすべて承認済みになったあとに貼ってください。", block)
         self.assertIn("「高」の指摘を直したときだけ、新しいセッションで 1 からやり直してください。", block)
         self.assertNotIn("どれも「無し」", block)
+        # 依頼文ごとに、報告で見ることと答え方の手引きが付く（貼る文とは別の行）
+        import re
+        import sys
+        from helpers import SCRIPTS
+        sys.path.insert(0, str(SCRIPTS))
+        try:
+            from rq_integrity_checker import review_guides, review_prompts
+        finally:
+            sys.path.pop(0)
+        for flow in ("new", "change", "reverse"):
+            numbered = [line for line in review_prompts(flow) if re.match(r"\d+\. ", line)]
+            self.assertEqual(len(review_guides(flow)), len(numbered), flow)
+        self.assertEqual(block.count("   - 報告で見ること: "), block.count("   - 答え方: "))
+        self.assertEqual(block.count("   - 答え方: "), len([line for line in block.splitlines() if re.match(r"\d+\. ", line)]))
 
         # 変更要件定義書: 8 本
         change = (
