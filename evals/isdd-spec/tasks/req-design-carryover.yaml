@@ -95,7 +95,7 @@ graders:
       command: "bash"
       args:
         - "-c"
-        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" match '.history/**/review_prompts.md' --re '^1\\. 要件定義書と設計へ回す事項を全部読み、問題がないか調べて' --re '^7\\. 要件の聞き取りで扱う項目ごとに'"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" match '.history/**/review_prompts.md' --re '^1\\. 要件定義書と設計へ回す事項を全部読み、次の 3 つを順に、別々に調べてください' --re '^3\\. 「依頼に無く自分で決めた項目」の表で承認済みでない行を、重さで分けて'"
   - name: "confirmation_shows_carryover_and_review_prompts"
     type: "prompt"
     config:

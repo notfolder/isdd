@@ -1,8 +1,10 @@
 """rq_integrity_checker.py の単体テスト"""
 
+import re
+import sys
 import unittest
 
-from helpers import TempDirMixin, run_script, write
+from helpers import SCRIPTS, TempDirMixin, run_script, write
 
 GOOD = """
 ### 1-2. 依頼に無く自分で決めた項目（必須）
@@ -127,7 +129,7 @@ class RqIntegrityCheckerTest(TempDirMixin, unittest.TestCase):
         label = "点検の案内（次の 1 行を"
         prompts = self.tmp / "review_prompts.md"
 
-        # 新しく書いた要件定義書: 正本と比べる文と、変えていない要件の文は書かない（7 本）
+        # 新しく書いた要件定義書: 3 本（点検、抜けの確認、承認）。正本と比べる文と、変えていない要件の文は書かない
         path = write(self.tmp, "req.md", GOOD + unchecked)
         code, out = run_script("rq_integrity_checker.py", [str(path)])
         self.assertEqual(code, 0, out)
@@ -136,43 +138,50 @@ class RqIntegrityCheckerTest(TempDirMixin, unittest.TestCase):
         self.assertIn("新しいセッションで [", line)
         self.assertIn(f"review_prompts.md]({prompts.resolve()})", line.replace(str(prompts), str(prompts.resolve())))
         self.assertIn("のプロンプトを 1 から順に貼ってください。", line)
-        self.assertNotIn("全部読み、問題がないか調べて", out)
+        self.assertNotIn("次の 3 つを順に、別々に調べてください", out)
         block = prompts.read_text(encoding="utf-8")
-        self.assertIn("毎回、新しいセッションで 1 から順に貼ってください。", block)
-        self.assertIn("1. 要件定義書と設計へ回す事項を全部読み、問題がないか調べて、指摘ごとに重さ（高・中・低）を付けて表で報告してください。", block)
-        self.assertIn("要約を使わず、今までのセッションの記録そのものを読んでください。", block)
-        self.assertIn("2. 要件定義書が、isdd の要件定義書の書き方の決まりに沿っているか、章どうしで食い違っていないか、", block)
-        self.assertIn("7. 要件の聞き取りで扱う項目ごとに", block)
-        self.assertNotIn("8. ", block)
+        numbered = [text for text in block.splitlines() if re.match(r"\d+\. ", text)]
+        self.assertEqual([text[:2] for text in numbered], ["1.", "2.", "3."])
+        self.assertIn("新しいセッションで、1 から順に貼ってください。", block)
+        self.assertIn("1. 要件定義書と設計へ回す事項を全部読み、次の 3 つを順に、別々に調べてください。", block)
+        self.assertIn("要約を使わず、記録そのものを読んでください。", block)
+        self.assertIn("(b) isdd の要件定義書の書き方の決まりに沿っていない所。", block)
+        # 1: 意味を変えない直しだけを聞かずに直し、高は全部・中は題・低は件数を報告する
+        self.assertIn("意味を変えない直し（書き方の決まり、用語のゆれ、表への載せ忘れ）だけを、聞かずに直してください。", block)
+        self.assertIn("「高」は表で全部（場所、問題、直す案）、「中」は題だけを 1 行ずつ、「低」は件数だけを出してください。", block)
+        self.assertIn("意味が変わる直しは、私が答えるまでしないでください。", block)
+        # 2: 書かれていない抜けは、できないことの一覧と、業務フローの場面と問いで確かめる
+        self.assertIn("私ができないことの一覧。", numbered[1])
+        self.assertIn("順番は実際の仕事と合っているか。", numbered[1])
+        self.assertIn("どのシナリオも確かめていない段", numbered[1])
+        self.assertNotIn("変えないことにしたもの", numbered[1])
+        # 3: 承認。高は 1 行ずつ、中は 1 文、低は件数。自分の言葉で答えた回答だけを並べる
+        self.assertIn("「中」の行は 1 行 1 文で、「低」の行は件数と項目の名前だけにしてください。", numbered[2])
+        self.assertIn("私が案を選ばずに自分の言葉で答えた回答", numbered[2])
+        # やり直すのは、高の指摘を直したときと、2 で要件を足したときだけ
+        self.assertIn("1 で重さが「高」の指摘を直したときは、新しいセッションで 1 をもう一度貼ってください。", block)
+        self.assertIn("2 で要件を足す直しを頼んだときは、新しいセッションで 1 をもう一度貼ってから、3 へ進んでください。", block)
         self.assertNotIn("変更要件定義書", block)
         self.assertNotIn("1-2", block)
-
-        # 既存のコードから書き起こした要件定義書: 今のコードと比べる
-        code, out = run_script("rq_integrity_checker.py", [str(path), "--reverse"])
-        block = prompts.read_text(encoding="utf-8")
-        self.assertIn("1. 要件定義書を全部読み、", block)
-        self.assertIn("2. 要件定義書が、今のコード、isdd の要件定義書の書き方の決まりと食い違っていないか、", block)
-        self.assertIn("根拠になるコードも回答も見つからない文を、重さ（高・中・低）を付けて挙げてください。", block)
-        # 終わる条件は「高の指摘が無い」。中と低の指摘では 1 からやり直さない
-        self.assertIn("1〜3 の指摘に重さが「高」のものが無く、表がすべて承認済みになったあとに貼ってください。", block)
-        self.assertIn("「高」の指摘を直したときだけ、新しいセッションで 1 からやり直してください。", block)
-        self.assertNotIn("どれも「無し」", block)
         # 依頼文ごとに、報告で見ることと答え方の手引きが付く（貼る文とは別の行）
-        import re
-        import sys
-        from helpers import SCRIPTS
         sys.path.insert(0, str(SCRIPTS))
         try:
             from rq_integrity_checker import review_guides, review_prompts
         finally:
             sys.path.pop(0)
         for flow in ("new", "change", "reverse"):
-            numbered = [line for line in review_prompts(flow) if re.match(r"\d+\. ", line)]
-            self.assertEqual(len(review_guides(flow)), len(numbered), flow)
-        self.assertEqual(block.count("   - 報告で見ること: "), block.count("   - 答え方: "))
-        self.assertEqual(block.count("   - 答え方: "), len([line for line in block.splitlines() if re.match(r"\d+\. ", line)]))
+            self.assertEqual(len(review_guides(flow)), len([text for text in review_prompts(flow) if re.match(r"\d+\. ", text)]), flow)
+        self.assertEqual(block.count("   - 報告で見ること: "), 3)
+        self.assertEqual(block.count("   - 答え方: "), 3)
 
-        # 変更要件定義書: 8 本
+        # 既存のコードから書き起こした要件定義書: 今のコードと比べる
+        code, out = run_script("rq_integrity_checker.py", [str(path), "--reverse"])
+        block = prompts.read_text(encoding="utf-8")
+        self.assertIn("1. 要件定義書を全部読み、", block)
+        self.assertIn("(a) 今のコード、今までのセッションの記録にある私の依頼と回答と食い違う文と、根拠になるコードも回答も見つからない文。", block)
+        self.assertIn("のとおりのシステム（今のコード）で、私ができないことの一覧。", block)
+
+        # 変更要件定義書: 正本と今のコードとも比べ、変えないことにした既存の要件を挙げる
         change = (
             "### 1-2. 依頼に無く自分で決めた項目\n\n無し\n\n## 3. 業務課題\n\n"
             "| 区分 | RQ-BK-ID | 業務課題 |\n|---|---|---|\n| [追加] | `RQ-BK-SHOW-TIME` | 時刻を出す |\n\n"
@@ -182,9 +191,9 @@ class RqIntegrityCheckerTest(TempDirMixin, unittest.TestCase):
         code, out = run_script("rq_integrity_checker.py", [str(path)])
         self.assertEqual(code, 0, out)
         block = prompts.read_text(encoding="utf-8")
-        self.assertIn("2. 変更要件定義書が、正本、今のコード、isdd の要件定義書の書き方の決まりと食い違っていないか、", block)
-        self.assertIn("7. この変更が書き換える要件・データ・画面を前提にしている既存の要件を全部挙げ、", block)
-        self.assertIn("8. 要件の聞き取りで扱う項目ごとに", block)
+        self.assertIn("(b) 正本、今のコード、isdd の要件定義書の書き方の決まりと食い違う所。", block)
+        self.assertIn("(4) この変更が書き換える要件・データ・画面を前提にしている既存の要件のうち、変えないことにしたものを挙げ、", block)
+        self.assertEqual(len([text for text in block.splitlines() if re.match(r"\d+\. ", text)]), 3)
 
         # チェック済みの文書と、設計へ進む前の確かめ（--require-confirmed）では書かない
         prompts.unlink()
