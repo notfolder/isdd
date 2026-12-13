@@ -155,6 +155,9 @@ class RqIntegrityCheckerTest(TempDirMixin, unittest.TestCase):
         self.assertIn("順番は実際の仕事と合っているか。", numbered[1])
         self.assertIn("どのシナリオも確かめていない段", numbered[2])
         self.assertNotIn("シナリオ", numbered[1])
+        # 1: 根拠の無い文を表に足すのは、重さが高か中のものだけ
+        self.assertIn("重さが「高」か「中」に当たるものだけを", numbered[0])
+        self.assertIn("表に足さずに件数だけを報告してください。", numbered[0])
         # シナリオは、1 本ずつ場面にして並べ、合格とする結果・要らないもの・無い場面を聞く
         self.assertIn("シナリオを 1 本ずつ、1〜2 文の場面（誰が、何をすると、何が起きれば合格か）にして番号を付け、", numbered[2])
         self.assertIn("合格とする結果は、私の期待と合っているか。実際には起きない場面や、細かすぎて要らないシナリオがあるか。", numbered[2])
