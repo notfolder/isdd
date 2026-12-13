@@ -40,4 +40,4 @@ DB は `ops_db.py` の `propose` → 承認 → `run`（SKILL.md「DB を調べ�
 
 ## 5. 記録と報告
 
-`.history/[YYYYMMDD]-ops-[概要]/report.md` に書き、SKILL.md の「最終報告」の見出しで報告する。実行済みの手順書を受け取ったら、`ops_runbook.py read` で読み、いつ、誰が、何を実行し、結果がどうだったかを「手順書」に書く（監査の記録になるため）。
+報告は、SKILL.md の「記録と最終報告」の手順（`ops_report.py` の `init` と `finish`）で書いて出す。実行済みの手順書を受け取ったら、`ops_runbook.py read` で読み、いつ、誰が、何を実行し、結果がどうだったかを「手順書」に書く（監査の記録になるため）。

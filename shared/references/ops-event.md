@@ -66,4 +66,4 @@ SKILL.md の「要件からコードの場所までたどる」の順で、要�
 
 ## 7. 記録と報告
 
-`.history/[YYYYMMDD]-ops-[概要]/report.md` に書き、SKILL.md の「最終報告」の見出しで報告する。
+報告は、SKILL.md の「記録と最終報告」の手順（`ops_report.py` の `init` と `finish`）で書いて出す。

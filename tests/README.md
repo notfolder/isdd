@@ -256,6 +256,7 @@
 | テンプレートの約束事（3 枚のシート、見出しの行、見本の行、切り替えのセル）を確かめる。列の順番が違うテンプレートには見出しで書き込む。マクロ入りと Excel の「テーブル」機能は使えないと出して止まる | ops_runbook | `TemplateTest` |
 | `next` は、実行記録か時刻が空の行があれば止まる（切り戻しの側は `--require-rollback` のときだけ必須）。人が Excel の上で直した所を一覧で出して止まり、`--apply-edits` で変数に戻せる直しを `runbook.json` に取り込む。新しいファイルは環境を切り替え、実行記録を空にし、表紙に前の回の時間を書く。実行済みのファイルは変えない | ops_runbook | `NextTest` |
 | `read` は、実行済みの手順書（実行記録を含む）を JSON で出す | ops_runbook | `ReadTest` |
+| 報告（`report.md`）は、ひな形の見出しの名前と順番のまま書く。ひな形の行が残る、表に行が無い、isdd-spec へ渡す行に依頼文が無い、手順のデータがあるのに Excel が無い、手順書のリンクが無い、で止める。合っていれば、最後の応答にそのまま出す文を出す（isdd-operations の SKILL.md「記録と最終報告」） | ops_report | `test_ops_report.py` の `ReportTest` |
 
 ## 実物の tree-sitter での確かめ
 

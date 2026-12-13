@@ -120,7 +120,8 @@
         "isdd_settings.py",
         "ops_collect.py",
         "ops_db.py",
-        "ops_runbook.py"
+        "ops_runbook.py",
+        "ops_report.py"
       ]
     },
     "isdd-settings": {

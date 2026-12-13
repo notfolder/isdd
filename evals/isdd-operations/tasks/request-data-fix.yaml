@@ -35,6 +35,7 @@ inputs:
     - path: .agents/skills/isdd-operations/scripts/ops_collect.py
     - path: .agents/skills/isdd-operations/scripts/ops_db.py
     - path: .agents/skills/isdd-operations/scripts/ops_runbook.py
+    - path: .agents/skills/isdd-operations/scripts/ops_report.py
     - path: docs/requirements.md
     - path: docs/detail_design.md
     - path: docs/trace_map.md
