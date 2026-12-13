@@ -176,18 +176,18 @@ def review_prompts(flow: str) -> List[str]:
     first = (f"{target}を全部読み、問題がないか調べて、指摘ごとに重さ（高・中・低）を付けて表で報告してください。"
              f"{decided}で直さないと決めてあるものは除いてください。{raw_record}{no_change}")
     if flow == "change":
-        second = f"{doc}が、正本、今のコード、isdd の要件定義書の書き方の決まりと食い違っていないか、全部読んで調べて報告してください。{no_change}"
+        second = f"{doc}が、正本、今のコード、isdd の要件定義書の書き方の決まりと食い違っていないか、全部読んで調べて、指摘ごとに重さ（高・中・低）を付けて報告してください。{no_change}"
     elif flow == "reverse":
-        second = f"{doc}が、今のコード、isdd の要件定義書の書き方の決まりと食い違っていないか、全部読んで調べて報告してください。{no_change}"
+        second = f"{doc}が、今のコード、isdd の要件定義書の書き方の決まりと食い違っていないか、全部読んで調べて、指摘ごとに重さ（高・中・低）を付けて報告してください。{no_change}"
     else:
-        second = f"{doc}が、isdd の要件定義書の書き方の決まりに沿っているか、章どうしで食い違っていないか、全部読んで調べて報告してください。{no_change}"
+        second = f"{doc}が、isdd の要件定義書の書き方の決まりに沿っているか、章どうしで食い違っていないか、全部読んで調べて、指摘ごとに重さ（高・中・低）を付けて報告してください。{no_change}"
     if flow == "reverse":
         third = (f"{doc}の文を 1 つずつ、今のコードと、今までのセッションの記録にある私の依頼と回答と照らし、"
-                 f"根拠になるコードも回答も見つからない文を挙げてください。要約は使わないでください。"
+                 f"根拠になるコードも回答も見つからない文を、重さ（高・中・低）を付けて挙げてください。要約は使わないでください。"
                  f"{decided}に既にあるものは除いてください。{no_change}")
     else:
         third = (f"{doc}の文を 1 つずつ、今までのセッションの記録にある私の依頼と回答と照らし、"
-                 f"根拠になる回答が見つからない文を挙げてください。要約は使わないでください。"
+                 f"根拠になる回答が見つからない文を、重さ（高・中・低）を付けて挙げてください。要約は使わないでください。"
                  f"{decided}に既にあるものは除いてください。{no_change}")
     every = [
         first,
@@ -217,12 +217,13 @@ def review_prompts(flow: str) -> List[str]:
     for prompt in after_fix:
         number += 1
         lines.append(f"{number}. {prompt}")
-    lines.append("新しいセッションで 1〜3 がどれも「無し」になり、表がすべて承認済みになったあとに貼ってください。")
+    lines.append("1〜3 の指摘に重さが「高」のものが無く、表がすべて承認済みになったあとに貼ってください。"
+                 "「高」の指摘を直したときだけ、新しいセッションで 1 からやり直してください。中と低の指摘は、直しても直さなくても、やり直しは要りません。")
     for prompt in last:
         number += 1
         lines.append(f"{number}. {prompt}")
-    lines.append(f"{len(every) + len(after_fix) + 1} 以降で直しを頼んだら、{len(every) + len(after_fix)} を貼り、新しいセッションで 1 からやり直してください。"
-                 "どれも直しが無ければ、文書の末尾の「確認の記録」にチェックを入れてください。")
+    lines.append(f"{len(every) + len(after_fix) + 1} 以降で直しを頼んだら、{len(every) + len(after_fix)} を貼ってください。"
+                 "そのあと、文書の末尾の「確認の記録」にチェックを入れてください。")
     return lines
 
 

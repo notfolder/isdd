@@ -152,7 +152,11 @@ class RqIntegrityCheckerTest(TempDirMixin, unittest.TestCase):
         block = prompts.read_text(encoding="utf-8")
         self.assertIn("1. 要件定義書を全部読み、", block)
         self.assertIn("2. 要件定義書が、今のコード、isdd の要件定義書の書き方の決まりと食い違っていないか、", block)
-        self.assertIn("根拠になるコードも回答も見つからない文を挙げてください。", block)
+        self.assertIn("根拠になるコードも回答も見つからない文を、重さ（高・中・低）を付けて挙げてください。", block)
+        # 終わる条件は「高の指摘が無い」。中と低の指摘では 1 からやり直さない
+        self.assertIn("1〜3 の指摘に重さが「高」のものが無く、表がすべて承認済みになったあとに貼ってください。", block)
+        self.assertIn("「高」の指摘を直したときだけ、新しいセッションで 1 からやり直してください。", block)
+        self.assertNotIn("どれも「無し」", block)
 
         # 変更要件定義書: 8 本
         change = (
