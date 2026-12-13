@@ -14,7 +14,7 @@ Ops DB Script
   登録のファイル（ops_sql_templates.json）は手でも書き換えられるので、承認の記録は git の差分で人が確かめます。
 
 使用方法:
-  python3 ops_db.py propose --db <接続先の名前> (--sql '<ひな形>' | --sql-file <ファイル>) --purpose '<目的>'
+  python3 ops_db.py propose --db <接続先の名前> (--sql '<ひな形>' | --sql-file <ファイル>) --purpose '<目的>' --what '<何を読むかを業務の言葉で>'
                             --reads '<表>:<項目>,<項目>' [--reads …] [--param <名前>=<値> …]
       文字の検査と、実際の値での実行計画の判定を行い、通ったひな形を未承認で登録する。
       承認を求める応答に書く材料（読む表と項目、目的、見積もりの行数と上限、時間と行数の上限）を出力する。
@@ -1111,7 +1111,9 @@ def cmd_propose(options: Dict[str, Any], root: Path, profiles: Dict[str, Dict[st
             print('----- ここから -----')
             print('### 確認のお願い: データベースを読む SQL（ひな形 %s）' % entry['id'])
             print()
-            print('- 何を読むか: %s。見積もりでは %s' % (describe_reads(entry['reads']), describe_estimate(estimate)))
+            what = (options.get('--what') or '').strip()
+            print('- 何を読むか: %s表と項目の名前は %s。実行の前の見積もりでは、読む行数は %s'
+                  % ((what.rstrip('。') + '。') if what else '', describe_reads(entry['reads']), describe_estimate(estimate)))
             print('- なぜ読むか: %s' % entry['purpose'])
             print('- 接続先: %s（%s、%s）' % (target['name'], target['env'], session.profile.get('label', session.product)))
             print('- SQL と今回の値: `%s`。値は %s' % (normalize(entry['sql']), '、'.join('%s=%r' % item for item in params.items()) or 'なし'))
@@ -1281,7 +1283,7 @@ def cmd_list(options: Dict[str, Any], root: Path, profiles: Dict[str, Dict[str, 
 COMMANDS = {
     # 名前: (処理, 値を 1 つ取る引数, 繰り返せる引数, 番号や種類を先頭に取るか)
     'check': (cmd_check, ('--product', '--sql', '--sql-file'), (), False),
-    'propose': (cmd_propose, ('--db', '--sql', '--sql-file', '--purpose'), ('--reads', '--param'), False),
+    'propose': (cmd_propose, ('--db', '--sql', '--sql-file', '--purpose', '--what'), ('--reads', '--param'), False),
     'approve': (cmd_approve, ('--db', '--by'), (), True),
     'run': (cmd_run, ('--db', '--out'), ('--param',), True),
     'status': (cmd_status, ('--db', '--out'), (), True),

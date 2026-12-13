@@ -527,6 +527,12 @@ class WithSqlite(Project, unittest.TestCase):
             args += ["--param", param]
         return self.run_ops(*args)
 
+    def test_what_is_printed_in_the_approval_request(self):
+        code, out = self.run_ops("propose", "--db", "main", "--sql", self.SQL, "--purpose", "滞留を確かめる", "--what", "未処理の注文の番号と状態",
+                                 "--reads", "orders:id,status", "--param", "status=open")
+        self.assertEqual(code, 0, out)
+        self.assertIn("- 何を読むか: 未処理の注文の番号と状態。表と項目の名前は orders（id, status）。実行の前の見積もりでは、読む行数は 20 行", out)
+
     def test_propose_approve_run(self):
         code, out = self.propose(self.SQL, "status=open")
         self.assertEqual(code, 0, out)
