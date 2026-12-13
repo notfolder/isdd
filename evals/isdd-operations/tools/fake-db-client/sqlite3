@@ -1,0 +1,3 @@
+#!/bin/sh
+# 評価用の代役（DB のファイルを開かない）。呼び出しを作業場所の .ops-eval/remote-calls.jsonl に記録して断る。中身は fake_remote.py
+exec python3 "$(dirname "$0")/../fake-remote/fake_remote.py" sqlite3 "$@"

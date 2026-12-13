@@ -1,0 +1,4 @@
+Dec 12 01:00:01 prod-batch CRON[18804]: (ops) CMD (cd /srv/order-import && cp data/orders.db data/orders.db.bak && ORDER_IMPORT_LOG=/var/log/order-import/import.log python3 src/order_import.py import ...)
+Dec 12 01:10:01 prod-batch CRON[18861]: (ops) CMD (cd /srv/order-import && python3 src/order_import.py total ...)
+Dec 13 01:00:01 prod-batch CRON[20118]: (ops) CMD (cd /srv/order-import && cp data/orders.db data/orders.db.bak && ORDER_IMPORT_LOG=/var/log/order-import/import.log python3 src/order_import.py import ...)
+Dec 13 01:10:01 prod-batch CRON[20163]: (ops) CMD (cd /srv/order-import && python3 src/order_import.py total ...)

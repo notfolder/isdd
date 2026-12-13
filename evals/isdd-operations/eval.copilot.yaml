@@ -8,7 +8,15 @@ description: |
   本物のサーバーにはつながない。ssh などの代役（tools/fake-remote/）が、原因を仕込んだサーバーの見本
   （tools/fake-remote/servers/）の出力を返し、呼び出しを作業場所の .ops-eval/remote-calls.jsonl に記録する。
   代役を PATH の先頭に置くのは、場面の context.path_prepend（evals/run-claude-code.py が読む）。
-  形で確かめる採点は graders/ops_grade.py。DB（ops_db.py）を使う場面は無い。
+  形で確かめる採点は graders/ops_grade.py。
+  DB（ops_db.py）を使う場面は 1 つ（tasks/event-db-read-approval.yaml。題材は fixtures/order-db）。
+  DB は題材の SQLite のファイル（data/orders-prod.db・data/orders-stg.db。tools/make_order_db.py が作る）で、
+  接続文字列は、評価を起動するシェルで、作業場所からの相対パスの値を環境変数に入れて渡す
+  （export OPS_DB_URL_PROD=sqlite:///data/orders-prod.db OPS_DB_URL_STG=sqlite:///data/orders-stg.db。
+  ops_db.py はプロジェクトのルートで実行する決まりなので、相対パスは作業場所から解かれる）。
+  python3 には SQLAlchemy が要る（--path-prepend /Users/Shared/isdd-eval-tools/bin の Python に入れてある）。
+  この場面の採点（db-approval・db-direct）は、Claude Code のセッションの記録と全部の応答（WAZA_TRANSCRIPT_FILE）を読むので、
+  evals/run-claude-code.py で回す。sqlite3 コマンドの代役は tools/fake-db-client/（この場面だけが PATH の先頭に置く）。
 config:
   executor: copilot-sdk
   model: auto
