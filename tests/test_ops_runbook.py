@@ -224,6 +224,10 @@ class CheckTest(OpsRunbookCase):
     def test_confirm_without_expected_result_stops(self):
         self.assert_stops(lambda r: r["大項目"][1]["手順"][1].update({"期待する結果": " "}), "手順 2-2", "期待する結果が空")
 
+    def test_placeholder_for_an_undecided_value_stops(self):
+        self.assert_stops(lambda r: r["大項目"][1]["手順"][1].update({"期待する結果": "【要確認】の件数"}), "手順 2-2", "決まっていない値の目印")
+        self.assert_stops(lambda r: r["大項目"][1]["手順"][0].update({"コマンド": "cp TODO /tmp/x"}), "手順 2-1", "決まっていない値の目印")
+
     def test_empty_purpose_or_effect_stops(self):
         self.assert_stops(lambda r: r["大項目"][0]["手順"][0].update({"目的": ""}), "大項目 1「事前の確認」の手順 1-1", "目的が空")
         self.assert_stops(lambda r: r["大項目"][0]["手順"][0].pop("効果"), "手順 1-1", "効果が空")

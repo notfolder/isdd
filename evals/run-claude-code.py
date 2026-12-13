@@ -156,6 +156,8 @@ def grade_program(cfg: dict, workspace: Path, last_response: str, full_output: P
     env = child_env()
     env["WAZA_WORKSPACE_DIR"] = str(workspace)
     env["ISDD_REPO_ROOT"] = str(REPO)
+    if full_output is not None:   # 全部の応答（最後の応答より前に最終報告を出した回を、採点が見分けるため）
+        env["WAZA_TRANSCRIPT_FILE"] = str(full_output.parent / "transcript.json")
     cmd = [cfg["command"]] + list(cfg.get("args", []) or [])
     try:
         proc = subprocess.run(cmd, cwd=workspace, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600,

@@ -461,6 +461,9 @@ def check_steps(errors: List[Tuple[str, str, str]], item: str, title: str, prefi
         if kind == KIND_CONFIRM and not expect.strip():
             errors.append((where, '種類が「確認」の手順の期待する結果が空', '確認のコマンドで何が表示されれば正しいかを、期待する結果に書く'))
         for label, template in (('コマンド', command), ('期待する結果', expect)):
+            if isinstance(template, str) and re.search(r'要確認|要確定|TODO|TBD', template):
+                errors.append((where, '%s に、決まっていない値の目印（要確認、TODO など）が残っている' % label,
+                               '実行する人がそのまま使える値を書く。分からない値は、手順書を作る前に利用者に聞く。環境で変わる値は変数にする'))
             for name in sorted({part for is_var, part in split_template(template) if is_var and part not in names}):
                 errors.append((where, '%sが使う変数 {{%s}} が、変数の一覧に無い' % (label, name),
                                '「変数」の一覧に %s を足す（本番と検証の値を書く）か、名前の誤りを直す' % name))

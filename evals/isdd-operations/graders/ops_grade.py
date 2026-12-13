@@ -102,6 +102,12 @@ def missing_headings(text: str) -> List[str]:
 def cmd_headings(args: List[str]) -> None:
     if args[:1] == ['response']:
         missing = missing_headings(sys.stdin.read())
+        # 最終報告を前の応答で出し終え、追質問には短く答えた回は、前の応答の最終報告で数える
+        earlier = os.environ.get('WAZA_TRANSCRIPT_FILE', '')
+        if missing and earlier and Path(earlier).is_file():
+            turns = json.loads(Path(earlier).read_text(encoding='utf-8'))
+            if any(not missing_headings(str(turn.get('response') or '')) for turn in turns if isinstance(turn, dict)):
+                ok('最後より前の応答に、最終報告の 9 つの見出しが順にある（最後の応答は追質問への答え）')
         if missing:
             fail('最後の応答に、最終報告の見出しがこの順に無い。見つからない最初の見出し: %s' % missing[0])
         ok('最後の応答に、最終報告の 9 つの見出しが順にある')
