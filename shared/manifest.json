@@ -116,7 +116,10 @@
       ],
       "scripts": [
         "isdd_ext_list.py",
-        "isdd_settings.py"
+        "isdd_settings.py",
+        "ops_collect.py",
+        "ops_db.py",
+        "ops_runbook.py"
       ]
     },
     "isdd-settings": {
