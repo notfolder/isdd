@@ -1104,9 +1104,24 @@ def cmd_propose(options: Dict[str, Any], root: Path, profiles: Dict[str, Dict[st
             others = [name for name in approvals(entry) if name != target['name']]
             if others:
                 print('  ほかの接続先での承認: %s（承認は接続先ごと。接続先 %s では未承認）' % ('、'.join(others), target['name']))
-            print('次にすること: 上の材料でユーザーに、接続先 %s（%s）での実行の承認を求める。ユーザーが承認すると答えたら '
-                  'approve %s --db %s --by <承認者の名前> を実行する。承認の前は run で実行できない'
-                  % (target['name'], target['env'], entry['id'], target['name']))
+            print('次にすること: 下の「----- ここから -----」の次の行から「----- ここまで -----」の前の行までを、1 字も変えずに応答に出して、'
+                  '承認を待って止まる。ほかの問いと 1 つにまとめない。見出しと項目の名前を変えない。'
+                  'ユーザーが承認すると答えたら approve %s --db %s --by <承認者の名前> を実行する。承認の前は run で実行できない'
+                  % (entry['id'], target['name']))
+            print('----- ここから -----')
+            print('### 確認のお願い: データベースを読む SQL（ひな形 %s）' % entry['id'])
+            print()
+            print('- 何を読むか: %s。見積もりでは %s' % (describe_reads(entry['reads']), describe_estimate(estimate)))
+            print('- なぜ読むか: %s' % entry['purpose'])
+            print('- 接続先: %s（%s、%s）' % (target['name'], target['env'], session.profile.get('label', session.product)))
+            print('- SQL と今回の値: `%s`。値は %s' % (normalize(entry['sql']), '、'.join('%s=%r' % item for item in params.items()) or 'なし'))
+            print('- 守る仕組み: %s実行の前に読む行数の見積もりを取り、上限を超えたら実行しません。実行の時間と受け取る行数に上限があり、超えたら打ち切ります（%s）。'
+                  % ('読むだけのトランザクションで実行します。' if session.profile.get('read_only') else '', describe_limits(target['limits'])))
+            print('- 残ること: 結果はエージェントが読むので、AI の提供元へ送られます。見積もりは外れることがあり、そのときは時間の上限まで DB に負荷がかかります。'
+                  '読む表と項目はエージェントの申告で、スクリプトは SQL と照らしていません。アカウントが読む権限だけかどうかは、スクリプトでは確かめられません。')
+            print()
+            print('承認する場合は、承認者として記録するお名前と一緒に「承認する」と答えてください。')
+            print('----- ここまで -----')
     return 0
 
 

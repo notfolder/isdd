@@ -532,7 +532,8 @@ class WithSqlite(Project, unittest.TestCase):
         self.assertEqual(code, 0, out)
         for text in ("ひな形 Q001 を未承認で登録した", "目的: 滞留している注文を確かめる", "読む表と項目: orders（id, status）",
                      "見積もりの行数: 20 行（上限 100,000 行）", "実行時間 30 秒、ロック待ち 3 秒、受け取る行数 1,000 行",
-                     "接続先 main（検証）での実行の承認を求める", "approve Q001 --db main --by"):
+                     "### 確認のお願い: データベースを読む SQL（ひな形 Q001）", "- 何を読むか: ", "- なぜ読むか: ", "- 接続先: main（検証",
+                     "- SQL と今回の値: ", "- 守る仕組み: ", "- 残ること: ", "----- ここまで -----", "approve Q001 --db main --by"):
             self.assertIn(text, out)
         self.assertNotIn(str(self.db), out)  # 接続文字列を出力しない
         entry = self.templates()[0]
