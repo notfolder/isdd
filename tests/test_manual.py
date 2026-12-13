@@ -7,6 +7,7 @@
 
 import importlib.util
 import re
+import sys
 import unittest
 from pathlib import Path
 from typing import List, Tuple
@@ -26,10 +27,51 @@ MERMAID_KINDS = ("flowchart", "sequenceDiagram")
 # 出どころの文言を変えたら、マニュアルの該当する所を直してから、この表を直す。
 # マニュアルからその説明を消したら、この表の行も消す。
 QUOTED: List[Tuple[str, str]] = [
+    ("運用の報告", "skills/isdd-operations/SKILL.md"),
+    ("### 依頼ときっかけ", "skills/isdd-operations/SKILL.md"),
+    ("### 分かったこと", "skills/isdd-operations/SKILL.md"),
+    ("### 要件とコードの場所", "skills/isdd-operations/SKILL.md"),
+    ("### 次にすること", "skills/isdd-operations/SKILL.md"),
+    ("### 未確認のこと", "skills/isdd-operations/SKILL.md"),
+    ("直接実行できないようにする設定を作りますか", "skills/isdd-operations/SKILL.md"),
+    ("### 確認のお願い: データベースを読む SQL", "skills/isdd-operations/SKILL.md"),
+    ("何を読むか", "skills/isdd-operations/SKILL.md"),
+    ("なぜ読むか", "skills/isdd-operations/SKILL.md"),
+    ("SQL と今回の値", "skills/isdd-operations/SKILL.md"),
+    ("守る仕組み", "skills/isdd-operations/SKILL.md"),
+    ("残ること", "skills/isdd-operations/SKILL.md"),
+    ("scripts/isdd/ops_targets.json", "skills/isdd-operations/SKILL.md"),
+    ("url_env", "skills/isdd-operations/SKILL.md"),
+    ("scripts/isdd/ops_sql_templates.json", "shared/scripts/ops_db.py"),
+    ("evidence/", "skills/isdd-operations/SKILL.md"),
+    ("report.md", "skills/isdd-operations/SKILL.md"),
+    ("runbook.json", "skills/isdd-operations/SKILL.md"),
+    ("runbook-staging-1.xlsx", "skills/isdd-operations/SKILL.md"),
+    ("runbook-staging-2.xlsx", "skills/isdd-operations/SKILL.md"),
+    ("runbook-production.xlsx", "skills/isdd-operations/SKILL.md"),
+    (".history/ops_metrics.csv", "shared/references/ops-periodic.md"),
+    ("見積もれない", "shared/scripts/ops_collect.py"),
+    ("取れない", "shared/scripts/ops_collect.py"),
+    ("実行コマンド", "shared/scripts/ops_runbook.py"),
+    ("実行記録", "shared/scripts/ops_runbook.py"),
+    ("期待する結果", "shared/scripts/ops_runbook.py"),
+    ("切り戻し範囲", "shared/scripts/ops_runbook.py"),
+    ("切り戻し No.", "shared/scripts/ops_runbook.py"),
+    ("切り戻しコマンド", "shared/scripts/ops_runbook.py"),
+    ("切り戻しの実行記録", "shared/scripts/ops_runbook.py"),
+    ("切り戻しの期待する結果", "shared/scripts/ops_runbook.py"),
+    ("何も変えません。", "shared/scripts/ops_runbook.py"),
+    ("作業開始予定時刻", "shared/scripts/ops_runbook.py"),
+    ("監督者", "shared/scripts/ops_runbook.py"),
     ("### 要約", "skills/isdd-spec/SKILL.md"),
     ("### 自分で決めた項目（1-2 の表）", "skills/isdd-spec/SKILL.md"),
     ("### 答えをもらえていないこと", "skills/isdd-spec/SKILL.md"),
     ("### お願い", "skills/isdd-spec/SKILL.md"),
+    ("review_prompts.md", "skills/isdd-spec/SKILL.md"),
+    ("review_prompts.md", "skills/isdd-reverse-engineering/SKILL.md"),
+    ("design_carryover.md", "shared/references/spec-requirements.md"),
+    ("承認済", "shared/references/requirements-chapters.md"),
+    ("未確認", "shared/references/requirements-chapters.md"),
     ("全文を出して", "skills/isdd-spec/SKILL.md"),
     ("3 は空行をエラーにする", "skills/isdd-spec/SKILL.md"),
     ("このコードは使わずに新しく作る", "skills/isdd-spec/SKILL.md"),
@@ -128,6 +170,17 @@ class ManualTest(unittest.TestCase):
             if key not in squeeze((REPO / source).read_text(encoding="utf-8")):
                 problems.append("%s に「%s」が無い（文言が変わった。docs/manual.md を直してから QUOTED を直す）" % (source, phrase))
         self.assertEqual(problems, [], "\n".join(problems))
+
+    def test_review_prompts_match_checker_output(self):
+        """マニュアルに載せた点検のプロンプトが、rq_integrity_checker.py が出す文と同じ（片方だけ直すと落ちる）"""
+        sys.path.insert(0, str(REPO / "shared" / "scripts"))
+        try:
+            from rq_integrity_checker import review_prompts
+        finally:
+            sys.path.pop(0)
+        missing = ["%s: %s" % (flow, line) for flow in ("new", "change", "reverse")
+                   for line in review_prompts(flow) if squeeze(line) not in self.squeezed]
+        self.assertEqual(missing, [], "docs/manual.md に無い点検のプロンプトの行:\n" + "\n".join(missing))
 
     def test_links_and_paths_exist(self):
         problems = []

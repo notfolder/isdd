@@ -17,7 +17,7 @@ isdd のスキル（`skills/*/SKILL.md`、`shared/references/`、`shared/scripts
 W=/Users/Shared/isdd-try/<名前>
 test -e "$W" && echo "もうある: $W"
 mkdir -p "$W/.claude/skills"
-for s in isdd-spec isdd-build isdd-setup isdd-reverse-engineering isdd-extension isdd-settings; do
+for s in isdd-spec isdd-build isdd-setup isdd-reverse-engineering isdd-extension isdd-settings isdd-operations; do
   cp -R ~/Documents/isdd/skills/$s "$W/.claude/skills/"
 done
 rm -rf "$W"/.claude/skills/*/evals

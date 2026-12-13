@@ -1,0 +1,6 @@
+
+### 待ち受けているポート
+Netid State  Recv-Q Send-Q Local Address:Port Peer Address:Port
+udp   UNCONN 0      0          127.0.0.53:53        0.0.0.0:*
+tcp   LISTEN 0      128           0.0.0.0:22        0.0.0.0:*
+tcp   LISTEN 0      128              [::]:22           [::]:*

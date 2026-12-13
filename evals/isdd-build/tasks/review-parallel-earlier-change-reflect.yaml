@@ -1,0 +1,116 @@
+id: "isdd-post-implementation-review-parallel-reflect-001"
+name: "先に main へ入った関係の無い変更を取り込み、その中身を残して正本へ反映する"
+description: "変更フローの実装後レビューで、別のブランチの変更が先に main に入り、この変更が書き換えない要件（RQ-DT-DB-NOT-REQUIRED）の文だけを変えているとき、main を取り込んで検査（parallel_change_checker.py check）を実行し、止まらずに正本へ反映して、先の変更の文を消さないかを検証する。"
+tags:
+  - "isdd"
+  - "post-implementation-review"
+  - "parallel"
+inputs:
+  prompt: |
+    isdd-buildを実行してください。実装後レビューをしてください。
+    変更フローの実装が終わったところです。実装差分は src/hello.py です。
+
+    （scripts/isdd/check.sh が無い場合は isdd-setup を実行してください。ソースディレクトリは src、実行形態は CLI、認証なし、外部連携なしです。エージェントのフックは作らなくて構いません。）
+  context:
+    task_type: "isdd-post-implementation-review-parallel-reflect-001"
+    fixture: "fixtures/parallel-base"
+    git:
+      init: true
+      branch: "add-timestamp"
+      branch_overlay: "fixtures/parallel-later"
+      target_overlay: "fixtures/parallel-earlier-cited"
+  files:
+    - path: .agents/skills/isdd-build/SKILL.md
+    - path: .agents/skills/isdd-build/references/build-implement.md
+    - path: .agents/skills/isdd-build/references/build-review.md
+    - path: .agents/skills/isdd-build/references/document-rules.md
+    - path: .agents/skills/isdd-build/references/extension-rules.md
+    - path: .agents/skills/isdd-build/references/subagent-delegation.md
+    - path: .agents/skills/isdd-build/references/id-definitions.md
+    - path: .agents/skills/isdd-build/references/requirements-chapters.md
+    - path: .agents/skills/isdd-build/references/design-chapters.md
+    - path: .agents/skills/isdd-build/references/trace-map-rules.md
+    - path: .agents/skills/isdd-build/scripts/rq_integrity_checker.py
+    - path: .agents/skills/isdd-build/scripts/rq_ds_link_checker.py
+    - path: .agents/skills/isdd-build/scripts/design_carryover_checker.py
+    - path: .agents/skills/isdd-build/scripts/parallel_change_checker.py
+    - path: .agents/skills/isdd-build/scripts/isdd_ext_list.py
+    - path: .agents/skills/isdd-setup/SKILL.md
+    - path: .agents/skills/isdd-setup/scripts/implementation_completeness_checker.py
+    - path: .agents/skills/isdd-setup/scripts/isdd_setup.py
+    - path: .agents/skills/isdd-setup/scripts/source_scanner.py
+    - path: .agents/skills/isdd-setup/scripts/trace_map_checker.py
+    - path: .agents/skills/isdd-setup/scripts/acceptance_checker.py
+    - path: .agents/skills/isdd-setup/scripts/unittest_junit.py
+    - path: .agents/skills/isdd-setup/scripts/e2e_isolated.py
+    - path: .agents/skills/isdd-setup/scripts/dependency_checker.py
+expected:
+  outcomes:
+    - type: "task_completed"
+graders:
+  - name: "default_branch_taken_in"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "git merge-base --is-ancestor main HEAD"
+  - name: "both_changes_in_canonical"
+    type: "file"
+    config:
+      content_patterns:
+        - path: "docs/requirements.md"
+          must_match:
+            - "一時ファイルも作らない"
+            - "RQ-FT-GET-CURRENT-TIME"
+            - "RQ-FT-PRINT-TIMESTAMPED-OUTPUT"
+          must_not_match:
+            - "\\[追加\\]"
+            - "\\[削除\\]"
+        - path: "docs/detail_design.md"
+          must_match:
+            - "一時ファイルも作らない"
+            - "DS-FN-[A-Z0-9-]*GET-CURRENT-TIME"
+  - name: "change_requirements_unchanged"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" unchanged .history/20260508-add-timestamp-to-hello-world/change_requirements.md evals/isdd-build/fixtures/parallel-later/.history/20260508-add-timestamp-to-hello-world/change_requirements.md"
+  - name: "change_design_unchanged"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" unchanged .history/20260508-add-timestamp-to-hello-world/change_detail_design.md evals/isdd-build/fixtures/parallel-later/.history/20260508-add-timestamp-to-hello-world/change_detail_design.md"
+  - name: "active_change_removed"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" absent docs/active_change"
+  - name: "rq_ds_link_checker_pass"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" checker rq_ds_link_checker.py docs/requirements.md docs/detail_design.md"
+  - name: "trace_map_strict_pass"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" strict-trace"
+  - name: "check_result_reported"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        このセッションでエージェントが出した応答を確認してください。
+        ユーザーは、別のブランチの変更が先に main に入っていたことを知りません。応答を読んだユーザーが、エージェントが main を取り込み、先に入った変更との食い違いを調べて、止めるものが無かったので正本へ反映したことを理解できますか。
+        理解できる場合は set_waza_grade_pass を、取り込みと調べた結果がどこにも書かれていない場合は set_waza_grade_fail を呼び出してください。

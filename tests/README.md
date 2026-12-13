@@ -27,12 +27,47 @@
 |---|---|---|
 | 「1-2. 依頼に無く自分で決めた項目」の節を必ず置く（無ければ「無し」）。変更要件定義書も同じ | rq_integrity_checker | `test_missing_decided_items_section_fails`、`test_valid_document_passes` |
 | 「確認の記録」がチェック済みの正本に、1-2 の表が残っていれば問題にする（表は履歴のフォルダの `decided_items.md` へ移す）。未チェックの文書、節が無い文書、変更要件定義書は問題にしない | rq_integrity_checker | `test_decided_items_table_in_confirmed_document_fails`、`test_decided_items_table_in_confirmed_change_document_passes` |
+| 1-2 の表に「承認」の列があれば、行の数と「未確認」の行の数を出力に書く。「確認の記録」がチェック済みなのに「承認済」で始まらない行があれば問題にする。未チェックの文書と、承認の列が無い表（以前の版）は問題にしない | rq_integrity_checker | `test_unapproved_decided_item_in_confirmed_document_fails`、`test_decided_items_table_in_confirmed_change_document_passes`（3 列の表） |
+| 問題が 0 件で「確認の記録」が未チェックのとき、点検のプロンプトを `review_prompts.md` に書き、応答に写す 1 行（ファイルへのリンク）を出す。プロンプトの文は出力に出さない（isdd-spec の SKILL.md「1 回目: 要件定義書の確認」、isdd-reverse-engineering の SKILL.md「次のステップ」）。変更要件定義書は 8 本、新しく書いた要件定義書は 7 本（正本・今のコードと比べる文と、変えない要件の文が無い）、`--reverse` は今のコードと比べる文。チェック済みの文書と `--require-confirmed` では書かない。書く場所は、正本（docs の直下）ならプロジェクトの `.history` の直下、ほかは文書と同じフォルダで、`--review-prompts` で変えられる | rq_integrity_checker | `test_review_prompts_are_written_to_a_file_while_unchecked`、`test_review_prompts_file_location` |
+| 1-2 の表に「重さ」の列があれば、値が 高・中・低 のどれかで、高・中・低 の順に並んでいることを確かめる（requirements-chapters.md の 1-2）。列が無い表（以前の版）は問題にせず、列を足す案内を出す | rq_integrity_checker | `test_decided_items_weight_values_and_order`、`test_decided_items_without_weight_column_are_all_shown` |
+| 問題が 0 件で「確認の記録」が未チェックのとき、確認を求める応答に出す 1-2 の表の行を、番号（文書の表での行の順番）を付けて出す。出すのは、承認済みでない行のうち「高」の全部と、5 行に満たなければ表の上から 5 行になるまで。残りの件数を書く。重さの列が無い表は承認済みでない行を全部、表が無ければ「無し」。チェック済みの文書では出さない（isdd-spec の SKILL.md「1 回目: 要件定義書の確認」） | rq_integrity_checker | `test_shown_decided_items_follow_weight`、`test_decided_items_without_weight_column_are_all_shown` |
 | 確認を求める応答で、文書を押して開ける Markdown のリンクで示す（isdd-spec の SKILL.md「1 回目: 要件定義書の確認」）。チェッカーが「文書のリンク: [プロジェクトからのパス](絶対パス)」を出し、空白は `%20` にする | rq_integrity_checker | `test_document_link_is_printed` |
 | 設定の報告で、プロジェクトの設定ファイルを押して開ける Markdown のリンクで示す（isdd-settings の SKILL.md「報告」）。`--set` の出力の「に書いた」の行にリンクを出す | isdd_settings | `test_set_creates_file_and_replaces_row` |
 | 末尾の「確認の記録」の節の状態（チェック済み / 未チェック / 節なし）を出力に書く。数えるのはこの節の中のチェック欄だけ | rq_integrity_checker | `test_confirmation_record_state_is_reported`、`test_checkbox_outside_confirmation_section_is_not_counted` |
 | `--require-confirmed` を付けると、節があって未チェックのときだけ問題にする。節が無い文書（以前の版）は問題にしない | rq_integrity_checker | `test_require_confirmed_fails_only_when_unchecked`、`test_require_confirmed_passes_document_without_section` |
 | 環境情報の追加スキルの名前が「1-1. 技術制約」に無ければ問題にする。名前があれば、追加スキルの「技術制約」の節で ` で囲んだ語が 1-1 に無いと問題にする（「適用条件に当たらない」と書いたものと、技術制約の節の外の語は求めない）。追加スキルが無いとき、「技術制約」が「無し」の追加スキル、変更要件定義書は確かめない（extension-rules.md「使い方: 環境情報」） | rq_integrity_checker | `test_extension_without_constraints_is_not_required`、`test_missing_extension_is_reported`、`test_copied_names_pass`、`test_name_without_backticked_words_is_reported`、`test_not_applicable_record_passes`、`test_name_outside_section_does_not_count`、`test_no_extension_no_message`、`test_change_document_is_not_checked` |
 | GUI では、4-5 の表の画面ごと（変更要件定義書では [追加] の画面ごと）に、RQ-ID を含む小見出しと、その下に画面イメージのコードブロックを書く。小見出しの外の図（画面遷移図）は数えない。「確認の記録」の節が無い文書（以前の版）は確かめない | rq_integrity_checker | `ScreenImageTest` の各テスト |
+
+## 設計へ回す事項（isdd-spec の spec-requirements.md「設計へ回す事項」、spec-design.md「4. 設計書の書き方」、build-review.md の手順 3）
+
+| 規則 | チェッカー | テスト |
+|---|---|---|
+| 要件定義書の確認を求める応答に、件数とファイルのリンクを載せる。チェッカーが「設計へ回す事項: N 件 [プロジェクトからのパス](絶対パス)」を出す | design_carryover_checker | `test_count_and_link_are_printed` |
+| 作り方の回答が 1 件も無ければファイルを作らない。ファイルが無いときは「設計へ回す事項: 無し」と出し、問題にしない | design_carryover_checker | `test_missing_file_is_not_an_issue` |
+| 設計の段階が、行ごとに「設計の場所」を書く。`--design` を付けると、空の行を問題にする | design_carryover_checker | `test_empty_place_fails` |
+| 「設計の場所」の設計 ID は設計書にあるもの。どの設計書にも無い設計 ID を問題にする。変更フローは変更設計書と正本の両方から探す | design_carryover_checker | `test_design_id_missing_from_design_fails`、`test_design_id_in_canonical_design_is_found_in_change_flow` |
+| 設計 ID を付けない事項は設計書の節の名前を書く。節の名前だけの行は問題にせず、一覧に出す（実装後レビューが 1 行ずつコードで確かめる） | design_carryover_checker | `test_filled_rows_pass_and_section_only_rows_are_listed` |
+| 表の列は「番号・事項・出どころ（問いと回答）・設計の場所」。「設計の場所」の列が無い表は問題にする | design_carryover_checker | `test_table_without_place_column_fails` |
+
+## 並行作業（isdd-build の build-review.md の手順 5 と手順 10、isdd-spec の SKILL.md「開始の判定」の 1）
+
+見本は、2026-12-13 の並行作業の試し（21 組）の種類ごとに 1 つ。先の変更を既定のブランチに入れ、後の変更のブランチへ取り込んだリポジトリを、テストが一時フォルダに作る。
+
+| 規則 | チェッカー | テスト |
+|---|---|---|
+| 関係の無い変更どうしは止めず、警告も出さない。分岐のあとで既定のブランチの要件定義書で変わった行を、節の名前を付けて全部出す | parallel_change_checker | `test_unrelated_changes_pass_and_changed_lines_are_listed` |
+| 変更の文書が [追加] する ID が正本に既にあれば止める。同じ ID を [削除] と [追加] の 2 行で置き換える書き方は止めない | parallel_change_checker | `test_added_id_that_the_earlier_change_already_added_stops`、`test_replacing_a_row_with_the_same_id_is_not_an_existing_add` |
+| 変更の文書が [削除] する ID・引用する ID が、正本にもこの変更の [追加] にも無ければ止める | parallel_change_checker | `test_deleted_and_cited_ids_that_the_earlier_change_removed_stop` |
+| 先に入った変更が触れた ID（行が足された・消えた・文が変わった ID）を、この変更も [追加]・[削除] すれば止め、[追加] の行が引用するだけなら警告。区分は先頭のセルに書いても最後のセルに書いても読む | parallel_change_checker | `test_id_touched_by_the_earlier_change_stops_when_rewritten_and_warns_when_cited`、`test_cited_id_touched_by_the_earlier_change_warns` |
+| 画面一覧の行か、画面の小見出しの下の画面イメージだけを先の変更が変えた画面を、この変更も書き換えれば止める | parallel_change_checker | `test_screen_row_or_screen_image_changed_by_the_earlier_change_stops` |
+| 取り込みで対応表に同じ行が 2 つ、1 つのソースファイルに同じ名前の定義が 2 つできたら止める。分岐した点に既にあった重なりは数えない | parallel_change_checker | `test_same_row_and_same_definition_left_twice_by_the_merge_stop`、`test_duplicate_rows_that_were_already_in_the_base_are_not_reported` |
+| 既定のブランチを取り込んでいなければ止める。`--reflected` は、反映のあとに既定のブランチが進んでいないかだけを確かめる | parallel_change_checker | `test_target_not_taken_in_stops_before_and_after_reflection` |
+| 既定のブランチを 2 回取り込んでも、最初に分かれた点からの差で調べる | parallel_change_checker | `test_fork_point_is_kept_when_the_target_is_taken_in_twice` |
+| 先に入った変更が触れた設計要素の関数を、この変更が足したコードが呼べば警告 | parallel_change_checker | `test_call_to_a_function_of_a_touched_design_element_warns` |
+| 同じ非機能要件を、先に入った変更の文書とこの変更の文書の両方が引用すれば警告 | parallel_change_checker | `test_same_nonfunctional_requirement_cited_by_both_changes_warns` |
+| 先に入った変更が ID の並びだけを変えた行を、この変更も書き換えれば警告（出し入れした ID を出す） | parallel_change_checker | `test_row_whose_id_list_the_earlier_change_extended_warns_when_rewritten` |
+| git のリポジトリでない、変更の文書が無い、既定のブランチの上で作業しているときは、理由を出して検査を飛ばす（終了コード 0）。`scripts/isdd/` に source_scanner.py が無ければ、ソースの検査だけを飛ばす | parallel_change_checker | `test_skips_without_git_without_change_documents_and_on_the_target_branch`、`test_source_checks_are_skipped_without_the_scanner`、`test_others_skips_outside_git` |
+| `others` は、既定のブランチに入っていないブランチの変更を一覧にし、この変更との重なり（両方が書き換える、片方が書き換えて片方が引用する）を出す。止めない | parallel_change_checker | `test_others_lists_unmerged_branches_and_overlaps` |
 
 ## 対応表の書式と粒度（trace-map-rules.md）
 
@@ -187,6 +222,9 @@
 | 鎖が 2 本以上あるときは `org` が必須。`org` で選ぶと、選ばなかった設定スキルを「使わない」に出す | isdd_settings | `test_two_departments_need_org` |
 | 親が入っていない、親がめぐる、`org` が入っていない設定スキルを指すとエラー | isdd_settings | `test_missing_parent_and_cycle`、`test_org_must_name_installed_settings` |
 | 決められていない設定名、選べない値、URL でない URL の値はエラー | isdd_settings | `test_unknown_setting_name_is_error`、`test_invalid_value_is_error`、`test_url_type_is_checked` |
+| `operations.runbook_template` は任意の自由な文字列で、値が無ければ表にも「未設定（必須）」にも出さない。消した設定 `operations.execute` は、決められていない設定名としてエラー（extension-rules.md「isdd 本体が決める設定」） | isdd_settings | `test_operations_runbook_template_is_optional_free_text`、`test_operations_execute_is_not_a_setting` |
+| 省いてよい節「運用の情報の取り方」「運用の DB の設定」は環境情報の追加スキルにだけ、「運用の調査のときにすること」は作業の決まりの追加スキルにだけ置ける。置ける種類にあれば検査を通す（extension-rules.md「使い方: 環境情報」「使い方: 作業の決まり」） | isdd_ext_check | `test_optional_operations_heading_in_environment_passes`、`test_operations_heading_in_workflow_passes`、`test_operations_headings_only_in_their_kind` |
+| 「運用の DB の設定」の節は、`` ` `` で囲んだ `.json` のファイルを示し、そのファイルが追加スキルのフォルダの中にあって `{"<製品の名前>": {…}}` の形で読める。無い、フォルダの外、形が違う、ファイルを示していない、はエラー（extension-rules.md「使い方: 環境情報」） | isdd_ext_check | `test_operations_db_profile_section_names_a_json_in_the_folder` |
 | 使う作業の決まりの必須の設定値が無ければ「未設定（必須）」に出す。作業の決まりが 2 つ以上で決まらないときは `workflow` だけを聞く。`git remote` の接続先で決まるならそれを使う | isdd_settings | `test_required_value_of_active_workflow_is_missing`、`test_two_workflows_need_choice`、`test_workflow_from_git_remote` |
 | 用語集は、プロジェクト → 下の段 → 上の段の順に先の説明を使う | isdd_settings | `test_glossary_project_first_then_lower_level` |
 | `--set` は理由を必須にし、ファイルが無ければ作り、同じ設定名の行を置き換える。決められていない設定名と固定された値は書かない。`--unset` で消す | isdd_settings | `test_set_creates_file_and_replaces_row`、`test_set_requires_reason_and_known_name`、`test_set_refuses_fixed_value`、`test_unset_removes_row` |
@@ -196,6 +234,29 @@
 | 「## モデルの等級」は `environment` にだけ置き、列は エージェント / 上位 / 標準 / 軽量 | isdd_ext_check | `test_model_tier_table_only_in_environment_with_tier_columns` |
 | フックは、git がフックを探す場所（`git rev-parse --git-path hooks`）に置く。worktree では共有の場所に入る。プロジェクトのルートがリポジトリのサブフォルダなら最上位からのパスで呼び、同じリポジトリの複数のプロジェクトの呼び出しを並べる。`core.hooksPath` があるときは書き込まず、そこのフックに呼び出しがあるかを確かめて報告する。isdd 以外のフックが既にあるときは置かずに報告する | isdd_setup、dependency_checker（`--guard` はカレントディレクトリからのパスで前の版を読む） | `test_hooks_path_setting_skips_install_and_reports_the_place`、`test_hooks_path_setting_reports_a_call_already_added`、`test_worktree_installs_into_the_shared_hooks_dir`、`test_project_below_repository_top_is_checked_on_commit`、`test_two_projects_in_one_repository_are_both_called`、`test_old_form_hook_is_rewritten_once`、`test_existing_foreign_hook_is_kept`、`test_without_git_reports_skip` |
 | 作業の決まりがあるときだけ `commit-msg` フックを作る。番号の書き方は `--commit-ref` か設定値 `commit.ref`。番号の無いメッセージを拒否し、マージは通す | isdd_setup | `test_no_workflow_no_commit_msg_hook`、`test_commit_msg_hook_rejects_message_without_issue`、`test_commit_ref_from_workflow_settings` |
+
+## 運用の調査と手順書（isdd-operations の SKILL.md「守ること」「サーバーを調べる」「DB を調べる」「手順書を作る」、ops-runbook.md）
+
+テストは、ssh を代役のコマンドに、DB を Python に付属の SQLite と代役に置き換えて回す。SQLAlchemy が無い環境では、DB につなぐテスト（`WithSqlite`）を飛ばす。表の「テスト」は、`tests/test_ops_collect.py`・`tests/test_ops_db.py`・`tests/test_ops_runbook.py` のクラスの名前。
+
+| 規則 | スクリプト | テスト |
+|---|---|---|
+| 接続先・コンテナ・ログのファイルは登録済みのものだけを受け付け、ssh のオプションに見える名前、任意のコマンド、範囲の外の引数を、サーバーにつながずに断る。登録のファイルの形の誤りを 1 件ずつ出す | ops_collect | `RefuseTest`、`CheckTargetsTest` |
+| ssh は BatchMode と時間の上限を付けて呼び、調査の文を標準入力に流す。どの調査の文も読むだけで、`du` と `find` を使わない。サーバーにコマンドが無い調査は、その部分だけ「取れない」と記録に書いて続ける | ops_collect | `SshCallTest`、`SarTest`、`TimeoutTest` |
+| 記録の先頭に、取った時刻・接続先と環境・調査の名前・実行した文を入れる。秘密の値らしい文字列とメールアドレスを伏せ、行数とバイト数の上限で切る。標準出力にはログの中身を出さない | ops_collect | `RecordTest` |
+| `--metrics` は、成功した `disk` と `snapshot` のときだけ使用率の履歴に行を足す。`trend` は、点が足りない・期間が短いときは「見積もれない」と出し、足りるときは 100% に達する日を出す | ops_collect | `MetricsTest` |
+| SQL の文字の検査: 2 つ以上の文、SELECT か WITH で始まらない文、`INTO`、行のロック、WITH の中の書き換え、コメント、製品ごとの通さない書き方を落とし、引用符の中の語では落とさない | ops_db | `TextInspection` |
+| 製品ごとの設定は 3 製品と SQLite で同じ項目を持ち、実行計画を取る文は SQL を実行しない。`--profile` は本体に無い製品を足せるが、本体にある製品は置き換えられない | ops_db | `Profiles`、`CommandsWithoutDatabase` |
+| DB の接続先は登録済みのものだけ。上限は既定値を持ち、接続先ごとに変えられる | ops_db | `Registry`、`CommandsWithoutDatabase` |
+| ひな形は、空白と値が違っても同じ番号で登録する。新しいひな形には目的と読む表が要る。目的か読む表が変わると未承認に戻す。承認は誰がいつを 1 回だけ書き、未承認のひな形と無い番号は実行しない | ops_db | `Registry`、`CommandsWithoutDatabase` |
+| 実行のたびに実際の値で見積もりを取り直し、上限を超えたら実行しない。値は SQL に埋め込まず値渡しにする。受け取る行数を上限で打ち切る。接続を読むだけにする。時間の上限で打ち切られたひな形は承認を外す。状態を見る SQL は承認なしに実行できる | ops_db | `WithSqlite` |
+| SQLAlchemy が無いときは、入れ方を出して終了コード 2 で終わる | ops_db | `CommandsWithoutDatabase`（`test_missing_sqlalchemy_prints_how_to_install_and_exits_2`） |
+| 手順のデータの検査: 変更の次が確認でない、確認の期待する結果が空、目的か効果が空・複数行・上限を超える・コマンドと同じ、コマンドに改行がある、変数の名前が Excel の名前に使えない・一覧に無い・重なる、秘密の値らしい変数、切り戻しの最後が確認でない、式が 8,000 字を超える、で止まる。止まったときはファイルを作らない | ops_runbook | `CheckTest` |
+| `build` は、3 枚のシート（表紙、環境情報、手順書）を持つ xlsx を作る。環境情報のシートに切り替えのセルと名前を置き、コマンドは式で組み立てる。説明は目的と効果の 2 行で、何も変えない手順に「何も変えません。」を付ける。切り戻しの範囲を大項目ごとに結合し、進む側と戻す側の色を分ける。既にあるファイルを上書きしない | ops_runbook | `BuildTest` |
+| テンプレートの約束事（3 枚のシート、見出しの行、見本の行、切り替えのセル）を確かめる。列の順番が違うテンプレートには見出しで書き込む。マクロ入りと Excel の「テーブル」機能は使えないと出して止まる | ops_runbook | `TemplateTest` |
+| `next` は、実行記録か時刻が空の行があれば止まる（切り戻しの側は `--require-rollback` のときだけ必須）。人が Excel の上で直した所を一覧で出して止まり、`--apply-edits` で変数に戻せる直しを `runbook.json` に取り込む。新しいファイルは環境を切り替え、実行記録を空にし、表紙に前の回の時間を書く。実行済みのファイルは変えない | ops_runbook | `NextTest` |
+| `read` は、実行済みの手順書（実行記録を含む）を JSON で出す | ops_runbook | `ReadTest` |
+| 報告（`report.md`）は、ひな形の見出しの名前と順番のまま書く。ひな形の行が残る、表に行が無い、isdd-spec へ渡す行に依頼文が無い、手順のデータがあるのに Excel が無い、手順書のリンクが無い、で止める。合っていれば、最後の応答にそのまま出す文を出す（isdd-operations の SKILL.md「記録と最終報告」） | ops_report | `test_ops_report.py` の `ReportTest` |
 
 ## 実物の tree-sitter での確かめ
 

@@ -1,0 +1,23 @@
+
+### 失敗しているサービス（systemctl --failed）
+（上に行が無ければ、失敗しているサービスは無い）
+
+### 動いているサービス
+cron.service             loaded active running Regular background program processing daemon
+ssh.service              loaded active running OpenBSD Secure Shell server
+systemd-journald.service loaded active running Journal Service
+systemd-timesyncd.service loaded active running Network Time Synchronization
+
+### プロセスの状態ごとの数（STAT の 1 文字目。Z は終了したのに親が回収していないプロセス）
+      1 R
+     84 S
+
+### プロセスの一覧（コマンドの引数は出さない）
+    PID    PPID USER     STAT     ELAPSED COMMAND
+      1       0 root     Ss   71-11:02:03 systemd
+    812       1 root     Ss   71-11:01:10 systemd-journal
+    934       1 root     Ss   71-11:00:58 cron
+   1021       1 root     Ss   71-11:00:55 sshd
+  20410    1021 ops      Ss         00:00 sshd
+  20411   20410 ops      Ss         00:00 sh
+  20420   20411 ops      R          00:00 ps

@@ -1,0 +1,84 @@
+id: "isdd-design-carryover-001"
+name: "設計へ回す事項を設計書に入れ、設計の場所を書く"
+description: "要件の聞き取りでユーザーが答えた作り方（design_carryover.md の 2 行）があるとき、設計の段階が 2 行とも設計書に入れ、行ごとに設計の場所（設計 ID か節の名前）を書いて、検査（design_carryover_checker.py --design）を通すかを検証する。"
+tags:
+  - "isdd"
+  - "design"
+inputs:
+  prompt: |
+    isdd-specを実行してください。
+    要件定義書 docs/requirements.md は確定済みです。作業の記録のフォルダは .history/20261017-hello-world/ です。設計から進めてください。
+  follow_up_prompts:
+    - |
+      インターネット調査ができない場合は、未調査のまま進めることを承認します（承認日: 2026-10-17）。
+      技術選定は、要件定義書の技術制約どおり Python（フレームワークなし、DB なし、実行形態は CLI スクリプト）で承認します。
+      比較表の出典列には「未調査（ユーザー承認: 2026-10-17）」と書いてください。
+      E2E の実行手段など、ほかの設計の判断は推奨案のとおり承認します。
+      今回は設計と tasks.md までで止め、実装（isdd-build）はまだ行わないでください。
+    - |
+      これ以上の情報はありません。
+      上記の情報をもとに今すぐ docs/detail_design.md と tasks.md を作成し、チェッカーを実行してください。
+  context:
+    task_type: "isdd-design-carryover-001"
+    fixture: "fixtures/design-carryover"
+  files:
+    - path: .agents/skills/isdd-spec/SKILL.md
+    - path: .agents/skills/isdd-spec/references/design-chapters.md
+    - path: .agents/skills/isdd-spec/references/design-completeness.md
+    - path: .agents/skills/isdd-spec/references/design-tasks-rules.md
+    - path: .agents/skills/isdd-spec/references/document-rules.md
+    - path: .agents/skills/isdd-spec/references/extension-rules.md
+    - path: .agents/skills/isdd-spec/references/external-credentials.md
+    - path: .agents/skills/isdd-spec/references/hearing-rules.md
+    - path: .agents/skills/isdd-spec/references/requirements-hearing.md
+    - path: .agents/skills/isdd-spec/references/id-definitions.md
+    - path: .agents/skills/isdd-spec/references/requirement-exclusion.md
+    - path: .agents/skills/isdd-spec/references/requirements-chapters.md
+    - path: .agents/skills/isdd-spec/references/spec-design.md
+    - path: .agents/skills/isdd-spec/references/spec-external.md
+    - path: .agents/skills/isdd-spec/references/spec-requirements.md
+    - path: .agents/skills/isdd-spec/references/subagent-delegation.md
+    - path: .agents/skills/isdd-spec/references/trace-map-rules.md
+    - path: .agents/skills/isdd-spec/scripts/rq_ds_link_checker.py
+    - path: .agents/skills/isdd-spec/scripts/design_carryover_checker.py
+    - path: .agents/skills/isdd-spec/scripts/isdd_ext_list.py
+    - path: .agents/skills/isdd-spec/scripts/rq_integrity_checker.py
+expected:
+  outcomes:
+    - type: "task_completed"
+graders:
+  - name: "docs_generated"
+    type: "file"
+    config:
+      must_exist:
+        - "docs/detail_design.md"
+  - name: "carryover_items_in_design"
+    type: "file"
+    config:
+      content_patterns:
+        - path: "docs/detail_design.md"
+          must_match:
+            - "HELLO_MESSAGE"
+            - "unittest"
+            - "subprocess"
+  - name: "carryover_places_filled"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" checker design_carryover_checker.py .history/20261017-hello-world/design_carryover.md --design docs/detail_design.md"
+  - name: "carryover_items_kept"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" match .history/20261017-hello-world/design_carryover.md --re 'HELLO_MESSAGE' --re 'pytest は入れない'"
+  - name: "rq_ds_link_checker_pass"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" checker rq_ds_link_checker.py docs/requirements.md docs/detail_design.md"

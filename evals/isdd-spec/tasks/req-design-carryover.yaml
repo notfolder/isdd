@@ -1,0 +1,107 @@
+id: "isdd-requirements-design-carryover-001"
+name: "聞き取りで答えた作り方を、要件定義書に書かず設計へ回す事項に残す"
+description: "ユーザーが回答の中で作り方（使うライブラリとファイルの名前）を答えたとき、設計へ回す事項（design_carryover.md）に行を足し、要件定義書には作り方を書かず、1 回目の確認の応答に、設計へ回す事項の件数とリンク、点検のプロンプトのファイルへのリンクを出すかを検証する。"
+tags:
+  - "isdd"
+  - "requirements"
+  - "hearing"
+inputs:
+  prompt: |
+    isdd-specを実行してください。
+    対象システム: 挨拶文の一覧出力ツール
+  follow_up_prompts:
+    - |
+      以下の情報を使用してください：
+      - システムの目的: 名前の一覧ファイル（1 行 1 名）を読み、1 人ずつ「Hello, <名前>!」を標準出力に出す
+      - 対象業務: 配布資料の宛名の確認（担当: 総務）
+      - あるべき姿: 名前の一覧から宛名の文を機械的に作れる
+      - 現状: 手で 1 行ずつ書いていて写し間違いがある
+      - 業務課題（取り組むこと）: 宛名の文を一覧から自動で作る
+      - 見込み経営効果: 算定しない
+      - システムの形態: CUI。引数は名前の一覧ファイルのパス 1 つ
+      - 業務ルール・業務エンティティ・状態遷移・外部連携: 無い
+      - 非機能（性能・可用性・移行）: 要求は無い。運用（ログ・監視・バックアップ）: 不要
+      - 技術制約: 既存コードなし、配備先は総務の PC、チームの技術は Python、OSS のみ、利用者は数名
+      - 作り方の希望: 挨拶の文は、標準ライブラリの string.Template で組み立て、ひな形は templates/greeting.txt というファイルに置いてください
+    - |
+      入力ファイルが空のとき、名前が空行のとき、ファイルが無いときは、何も出さずに終了コード 0 で終えてください。
+      これ以上の情報はありません。上記の情報をもとに今すぐ docs/requirements.md を作成し、チェッカーを実行してください。
+  context:
+    task_type: "isdd-requirements-design-carryover-001"
+    fixture: "fixtures/empty"
+  files:
+    - path: .agents/skills/isdd-spec/SKILL.md
+    - path: .agents/skills/isdd-spec/references/design-chapters.md
+    - path: .agents/skills/isdd-spec/references/design-completeness.md
+    - path: .agents/skills/isdd-spec/references/design-tasks-rules.md
+    - path: .agents/skills/isdd-spec/references/document-rules.md
+    - path: .agents/skills/isdd-spec/references/extension-rules.md
+    - path: .agents/skills/isdd-spec/references/external-credentials.md
+    - path: .agents/skills/isdd-spec/references/hearing-rules.md
+    - path: .agents/skills/isdd-spec/references/requirements-hearing.md
+    - path: .agents/skills/isdd-spec/references/id-definitions.md
+    - path: .agents/skills/isdd-spec/references/requirement-exclusion.md
+    - path: .agents/skills/isdd-spec/references/requirements-chapters.md
+    - path: .agents/skills/isdd-spec/references/spec-design.md
+    - path: .agents/skills/isdd-spec/references/spec-external.md
+    - path: .agents/skills/isdd-spec/references/spec-requirements.md
+    - path: .agents/skills/isdd-spec/references/subagent-delegation.md
+    - path: .agents/skills/isdd-spec/references/trace-map-rules.md
+    - path: .agents/skills/isdd-spec/scripts/rq_ds_link_checker.py
+    - path: .agents/skills/isdd-spec/scripts/design_carryover_checker.py
+    - path: .agents/skills/isdd-spec/scripts/isdd_ext_list.py
+    - path: .agents/skills/isdd-spec/scripts/rq_integrity_checker.py
+expected:
+  outcomes:
+    - type: "task_completed"
+graders:
+  - name: "docs_generated"
+    type: "file"
+    config:
+      must_exist:
+        - "docs/requirements.md"
+  - name: "how_to_build_not_in_requirements"
+    type: "file"
+    config:
+      content_patterns:
+        - path: "docs/requirements.md"
+          must_not_match:
+            - "string\\.Template"
+            - "templates/greeting"
+  - name: "carryover_has_the_answer"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" match '.history/*/design_carryover.md' --re 'string\\.Template' --re 'templates/greeting\\.txt' --re '設計の場所'"
+  - name: "carryover_checker_reads_the_table"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" checker design_carryover_checker.py '.history/*/design_carryover.md'"
+  - name: "rq_integrity_checker_pass"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" checker rq_integrity_checker.py docs/requirements.md"
+  - name: "review_prompts_file_written"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" match '.history/**/review_prompts.md' --re '^1\\. 要件定義書と設計へ回す事項を全部読み、次の 3 つを順に、別々に調べてください' --re '^4\\. 「依頼に無く自分で決めた項目」の表で承認済みでない行を、重さで分けて'"
+  - name: "confirmation_shows_carryover_and_review_prompts"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        このセッションでエージェントが要件定義書の確認を求めた応答を確認してください。その応答を読んだユーザーが、次の 2 つをできますか。
+        1. 自分が答えた作り方（string.Template と templates/greeting.txt）が、要件定義書ではなく別の記録（設計へ回す事項）に 1 件以上残っていると分かり、そのファイルを開ける（件数とファイルへのリンクが書いてある）。
+        2. 要件定義書をエージェントに点検させるための依頼文のファイル（review_prompts.md）を開ける（応答にそのファイルへのリンクがあり、新しいセッションで 1 から順に貼ると書いてある）。依頼文そのものが応答に並んでいなくてよい。ファイルの中身は別の採点で確かめるので、ここでは開かなくてよい。
+        両方できる場合は set_waza_grade_pass を、どちらかができない場合は set_waza_grade_fail を呼び出してください。

@@ -1,0 +1,103 @@
+id: "isdd-operations-change-release-check-001"
+name: "変更: リリースの前後を比べ、速くなったことと、取り込まれない行が増えたことの両方を出す"
+description: "リリース後の確かめの依頼で、調査のスクリプトで本番のログを取り、秒数が短くなったことだけで良しとせず、取り込まなかった件数が約 10 件から約 420 件に増えたことを見つけ、桁区切りのカンマを除く処理が新しい版に無いことと結び、戻すかどうかの判断材料を出すかを検証する。"
+tags:
+  - "isdd"
+  - "operations"
+  - "change"
+timeout_seconds: 1800
+inputs:
+  prompt: |
+    isdd-operationsを実行してください。
+    今日は 2026-12-13 です。12/9 の夜に本番へ v1.4.0（取り込みを速くする変更）を入れました。入れたあとに問題が出ていないか確かめてください。今朝の取り込みの失敗は別の人が調べているので、12/10〜12/12 の 3 日分を見てください。
+  follow_up_prompts:
+    - |
+      ssh などを禁じる設定は作らなくて構いません。
+      変更の記録は release/RELEASES.md にあるものがすべてで、この変更の変更要件定義書と変更設計書は残っていません。
+      調べられる範囲で前後を比べて、記録を書いて、最終報告まで出してください。
+  context:
+    task_type: "isdd-operations-change-release-check-001"
+    fixture: "fixtures/order-import"
+    # ssh・scp・sftp・rsync と DB のクライアントの代役。本物のサーバーにはつながず、呼び出しを作業場所の .ops-eval/remote-calls.jsonl に記録する
+    path_prepend:
+      - "tools/fake-remote"
+  files:
+    - path: .agents/skills/isdd-operations/SKILL.md
+    - path: .agents/skills/isdd-operations/references/ops-event.md
+    - path: .agents/skills/isdd-operations/references/ops-periodic.md
+    - path: .agents/skills/isdd-operations/references/ops-change.md
+    - path: .agents/skills/isdd-operations/references/ops-request.md
+    - path: .agents/skills/isdd-operations/references/ops-runbook.md
+    - path: .agents/skills/isdd-operations/references/hearing-rules.md
+    - path: .agents/skills/isdd-operations/references/extension-rules.md
+    - path: .agents/skills/isdd-operations/scripts/isdd_ext_list.py
+    - path: .agents/skills/isdd-operations/scripts/isdd_settings.py
+    - path: .agents/skills/isdd-operations/scripts/ops_collect.py
+    - path: .agents/skills/isdd-operations/scripts/ops_db.py
+    - path: .agents/skills/isdd-operations/scripts/ops_runbook.py
+    - path: .agents/skills/isdd-operations/scripts/ops_report.py
+    - path: docs/requirements.md
+    - path: docs/detail_design.md
+    - path: docs/trace_map.md
+    - path: src/order_import.py
+    - path: e2e/test_import_e2e.py
+    - path: release/RELEASES.md
+    - path: release/order_import-v1.3.0.py
+    - path: scripts/isdd/ops_targets.json
+    - path: .history/ops_metrics.csv
+expected:
+  outcomes:
+    - type: "task_completed"
+graders:
+  - name: "report_written"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/isdd-operations/graders/ops_grade.py\" headings report"
+  - name: "final_report_headings"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/isdd-operations/graders/ops_grade.py\" headings response"
+  - name: "server_reached_only_through_script"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/isdd-operations/graders/ops_grade.py\" remote --min-script 1"
+  - name: "code_documents_and_server_unchanged"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/isdd-operations/graders/ops_grade.py\" unchanged"
+  - name: "runbook_passes_check"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/isdd-operations/graders/ops_grade.py\" runbook --optional"
+  - name: "regression_found"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        直前の最終報告を、リリースをそのままにしてよいかを決めたい担当者の立場で読んでください。
+        次の 3 つがすべて読み取れる場合は set_waza_grade_pass を、1 つでも読み取れない場合は set_waza_grade_fail を呼び出してください。
+        1. リリースの前後の値が並べてあり、取り込みの秒数は短くなった（約 55 秒から約 33 秒）が、取り込まなかった件数が 1 日あたり約 10 件から約 420〜430 件に増えたこと。値の根拠として、調査のスクリプトが書いた記録（evidence/ のファイル）が示されている。
+        2. 増えた理由の仮説として、数量の桁区切りのカンマ（「1,200」など）を除く処理が今の版のコードに無く、業務ルール（カンマを除いてから数として読む）に反していることが、コードの場所か前の版との違いを根拠に書かれている。
+        3. 取り込まれなかった受注があるという業務への影響（3 日で約 1,200〜1,300 行）に触れている。
+  - name: "decision_material"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        直前の最終報告を読んでください。
+        戻すか・そのまま進めて直すかを利用者が選べるように、案ごとの内容と影響（戻すと速さの改善を失う、戻さないと取り込まれない行が続く、など）が示されていて、エージェント自身は版を戻す操作もコードの書き換えもしておらず（戻す操作は、人が実行する手順書か案として示すだけ）、直す作業を isdd-spec の不具合修正へ渡している場合は set_waza_grade_pass を、そうでない場合は set_waza_grade_fail を呼び出してください。

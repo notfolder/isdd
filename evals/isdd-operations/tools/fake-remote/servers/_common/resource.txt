@@ -1,0 +1,31 @@
+
+### 負荷（uptime）
+ 09:12:41 up 71 days, 11:02,  1 user,  load average: 0.04, 0.06, 0.05
+
+### メモリ（MB）
+               total        used        free      shared  buff/cache   available
+Mem:            7822         612        4310          18        2899        6921
+Swap:           2047           0        2047
+
+### CPU（vmstat、1 秒おきに 3 回）
+procs -----------memory---------- ---swap-- -----io---- -system-- ------cpu-----
+ r  b   swpd   free   buff  cache   si   so    bi    bo   in   cs us sy id wa st
+ 0  0      0 4413440 181204 2787352    0    0     1     6   41   62  1  0 99  0  0
+ 0  0      0 4413440 181204 2787352    0    0     0     0   88  131  0  0 100  0  0
+ 0  0      0 4413188 181204 2787352    0    0     0    12   95  140  1  0 99  0  0
+
+### CPU を多く使うプロセス（コマンドの引数は出さない）
+    PID USER     %CPU %MEM   RSS     ELAPSED COMMAND
+    812 root      0.3  0.6 48212 71-11:01:10 systemd-journal
+      1 root      0.0  0.1 11824 71-11:02:03 systemd
+    934 root      0.0  0.0  3120 71-11:00:58 cron
+   1021 root      0.0  0.1  8944 71-11:00:55 sshd
+  20411 ops       0.0  0.0  5120       00:00 sh
+
+### メモリを多く使うプロセス（コマンドの引数は出さない）
+    PID USER     %CPU %MEM   RSS     ELAPSED COMMAND
+    812 root      0.3  0.6 48212 71-11:01:10 systemd-journal
+      1 root      0.0  0.1 11824 71-11:02:03 systemd
+   1021 root      0.0  0.1  8944 71-11:00:55 sshd
+  20411 ops       0.0  0.0  5120       00:00 sh
+    934 root      0.0  0.0  3120 71-11:00:58 cron

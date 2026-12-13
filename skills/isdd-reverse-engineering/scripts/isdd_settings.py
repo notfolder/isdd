@@ -9,7 +9,7 @@ isdd_settings.py — isdd の設定値を、組織の設定スキルとプロジ
 
 設定名を決められるもの:
   - isdd 本体（このスクリプトの BODY_SETTINGS。reader、org、workflow、作業の決まりに共通の設定、
-    サブエージェントのモデルの等級 model.*）
+    サブエージェントのモデルの等級 model.*、手順書のテンプレートの場所 operations.runbook_template）
   - 種類 environment・connector・workflow の追加スキルの「## 設定値」の表
     （列: 設定名 | 選べる値 | 既定値 | 内容。設定名は「[スキル名から isdd-ext- を除いたもの].[項目]」。
      workflow は、作業の決まりに共通の設定の既定値を、そのサービス用に書き換えてもよい）
@@ -96,8 +96,12 @@ for _name, _what in (("model.design", "設計の段階"), ("model.build", "実�
                      ("model.analysis", "既存コードの解析（逆引き）")):
     BODY_SETTINGS.append({"name": _name, "choices": [MODEL_SAME] + list(MODEL_TIERS), "type": None, "default": MODEL_SAME,
                           "description": "%sを任せるサブエージェントのモデルの等級" % _what})
+BODY_SETTINGS.append({"name": "operations.runbook_template", "choices": None, "type": "文字列", "default": None,
+                      "description": "isdd-operations が作る手順書（Excel）のテンプレートの xlsx の場所。プロジェクトの中の相対パスか、"
+                                     "追加スキルのフォルダの中のパス。空なら、スクリプトが作る既定のテンプレートを使う"})
 MODEL_SETTINGS = tuple(s["name"] for s in BODY_SETTINGS if s["name"].startswith("model."))
-BODY_REQUIRED: Dict[str, bool] = {"reader": False, "org": False, "workflow": False, "pr.target": False}
+BODY_REQUIRED: Dict[str, bool] = {"reader": False, "org": False, "workflow": False, "pr.target": False,
+                                 "operations.runbook_template": False}
 
 
 # ---------------------------------------------------------------- Markdown の読み書き

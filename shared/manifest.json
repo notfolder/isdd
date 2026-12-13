@@ -25,6 +25,8 @@
       "scripts": [
         "rq_integrity_checker.py",
         "rq_ds_link_checker.py",
+        "design_carryover_checker.py",
+        "parallel_change_checker.py",
         "isdd_ext_list.py",
         "isdd_settings.py",
         "tree_sitter_probe.py"
@@ -47,6 +49,8 @@
       "scripts": [
         "rq_integrity_checker.py",
         "rq_ds_link_checker.py",
+        "design_carryover_checker.py",
+        "parallel_change_checker.py",
         "isdd_ext_list.py",
         "isdd_settings.py"
       ]
@@ -99,6 +103,25 @@
         "isdd_ext_list.py",
         "isdd_settings.py",
         "tree_sitter_probe.py"
+      ]
+    },
+    "isdd-operations": {
+      "references": [
+        "ops-event.md",
+        "ops-periodic.md",
+        "ops-change.md",
+        "ops-request.md",
+        "ops-runbook.md",
+        "hearing-rules.md",
+        "extension-rules.md"
+      ],
+      "scripts": [
+        "isdd_ext_list.py",
+        "isdd_settings.py",
+        "ops_collect.py",
+        "ops_db.py",
+        "ops_runbook.py",
+        "ops_report.py"
       ]
     },
     "isdd-settings": {

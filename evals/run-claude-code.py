@@ -156,6 +156,8 @@ def grade_program(cfg: dict, workspace: Path, last_response: str, full_output: P
     env = child_env()
     env["WAZA_WORKSPACE_DIR"] = str(workspace)
     env["ISDD_REPO_ROOT"] = str(REPO)
+    if full_output is not None:   # 全部の応答（最後の応答より前に最終報告を出した回を、採点が見分けるため）
+        env["WAZA_TRANSCRIPT_FILE"] = str(full_output.parent / "transcript.json")
     cmd = [cfg["command"]] + list(cfg.get("args", []) or [])
     try:
         proc = subprocess.run(cmd, cwd=workspace, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600,
@@ -208,16 +210,19 @@ def prepare_workspace(eval_dir: Path, task: dict, skill_name: str) -> Path:
             # evals/ は場面定義（秘密の文字列の fixture を含む）なので配らない（run-all.sh の files-check と同じ扱い）
             shutil.copytree(skill, dest / skill.name, dirs_exist_ok=True,
                             ignore=shutil.ignore_patterns("evals", "__pycache__", "*.pyc", ".DS_Store"))
-    prepare_git(workspace, (task.get("inputs", {}).get("context", {}) or {}).get("git") or {})
+    prepare_git(workspace, (task.get("inputs", {}).get("context", {}) or {}).get("git") or {}, eval_dir)
     return workspace
 
 
-def prepare_git(workspace: Path, spec: dict) -> None:
+def prepare_git(workspace: Path, spec: dict, eval_dir: Path = Path(".")) -> None:
     """context.git の指定どおりに作業場所を Git のリポジトリにする（作業の決まりの場面用）。
 
     init: true で git init と最初のコミット（.claude/ は .gitignore で外す）。
     bare_remote: true で作業場所の隣に空のリポジトリを作り origin にする（push を手元で受ける）。
     branch: 名前 で、そのブランチを作って移る。
+    branch_overlay: フォルダ で、そのブランチの上に、フォルダの中身を重ねてコミットする（進行中の変更）。
+    target_overlay: フォルダ で、main の上に、フォルダの中身を重ねてコミットする（別のブランチから先に入った変更）。
+    フォルダは評価のフォルダ（evals/<スキル>/）からの相対パス。重ねたあとは branch のブランチに戻る。
     """
     if not spec.get("init"):
         return
@@ -237,8 +242,24 @@ def prepare_git(workspace: Path, spec: dict) -> None:
         git("init", "-q", "--bare", str(remote), cwd=workspace.parent)
         git("remote", "add", "origin", str(remote))
         git("push", "-q", "-u", "origin", "main")
+    def overlay(key: str, message: str) -> None:
+        if not spec.get(key):
+            return
+        shutil.copytree(eval_dir / str(spec[key]), workspace, dirs_exist_ok=True,
+                        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store"))
+        git("add", "-A")
+        git("commit", "-q", "-m", message)
+
     if spec.get("branch"):
         git("switch", "-q", "-c", str(spec["branch"]))
+        overlay("branch_overlay", "進行中の変更")
+    if spec.get("target_overlay"):
+        git("switch", "-q", "main")
+        overlay("target_overlay", "別のブランチから先に入った変更")
+        if spec.get("bare_remote"):
+            git("push", "-q", "origin", "main")
+        if spec.get("branch"):
+            git("switch", "-q", str(spec["branch"]))
 
 
 def run_task(eval_dir: Path, skill_name: str, task: dict, model: str, attempt_dir: Path, judge_model: str,

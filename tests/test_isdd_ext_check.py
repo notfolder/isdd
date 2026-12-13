@@ -82,6 +82,51 @@ class IsddExtCheckTest(TempDirMixin, unittest.TestCase):
             code, out = self.check(self.ext(name, content), "--public")
             self.assertEqual(code, 0, out)
 
+    def test_optional_operations_heading_in_environment_passes(self):
+        text = ENV_EXT + "## 運用の情報の取り方\n- アプリのログ: 接続先 `web1` の `docker-logs`\n"
+        code, out = self.check(self.ext("isdd-ext-proxy", text), "--public")
+        self.assertEqual(code, 0, out)
+
+    def test_operations_db_profile_section_names_a_json_in_the_folder(self):
+        text = ENV_EXT + "## 運用の DB の設定\n- Oracle: `references/ops_db_profile.json`\n"
+        path = self.ext("isdd-ext-proxy", text)
+        code, out = self.check(path)
+        self.assertEqual(code, 1)
+        self.assertIn("references/ops_db_profile.json が、追加スキルのフォルダの中に無い", out)
+        write(self.tmp, "isdd-ext-proxy/references/ops_db_profile.json", '["oracle"]')
+        code, out = self.check(path)
+        self.assertEqual(code, 1)
+        self.assertIn("の形の JSON にする", out)
+        write(self.tmp, "isdd-ext-proxy/references/ops_db_profile.json", '{"oracle": {"label": "Oracle"}}')
+        code, out = self.check(path, "--public")
+        self.assertEqual(code, 0, out)
+        code, out = self.check(self.ext("isdd-ext-proxy", ENV_EXT + "## 運用の DB の設定\nOracle を使う\n"))
+        self.assertEqual(code, 1)
+        self.assertIn("--profile に渡す JSON のファイルを", out)
+        code, out = self.check(self.ext("isdd-ext-proxy", ENV_EXT + "## 運用の DB の設定\n- `../outside.json`\n"))
+        self.assertEqual(code, 1)
+        self.assertIn("追加スキルのフォルダの中に無い", out)
+
+    def test_operations_headings_only_in_their_kind(self):
+        text = ENV_EXT + "## 運用の調査のときにすること\n構成変更の issue を探す\n"
+        code, out = self.check(self.ext("isdd-ext-proxy", text))
+        self.assertEqual(code, 1)
+        self.assertIn("「## 運用の調査のときにすること」は workflow の追加スキルにだけ書く", out)
+        for heading in ("運用の情報の取り方", "運用の DB の設定"):
+            text = CONNECTOR_EXT + "## %s\n確認: 未確認\n" % heading
+            code, out = self.check(self.ext("isdd-ext-crm", text))
+            self.assertEqual(code, 1)
+            self.assertIn("「## %s」は environment の追加スキルにだけ書く" % heading, out)
+
+    def test_operations_heading_in_workflow_passes(self):
+        text = ENV_EXT.replace("isdd-ext: environment", "isdd-ext: workflow\n  service: gitlab")
+        text += "".join("## %s\n無し\n" % h for h in (
+            "設定値", "作業を始めるときにすること", "途中から再開するときにすること", "確認を受けたときにすること",
+            "実装のときにすること", "実装後レビューのあとにすること", "してはいけないこと"))
+        text += "## 運用の調査のときにすること\n構成変更の issue を探し、無ければ作る。報告を書き、手順書を添付する。\n"
+        code, out = self.check(self.ext("isdd-ext-proxy", text), "--public")
+        self.assertEqual(code, 0, out)
+
     def test_missing_heading_fails(self):
         code, out = self.check(self.ext("isdd-ext-proxy", ENV_EXT.replace("## 設計に反映すること\n無し\n", "")))
         self.assertEqual(code, 1)

@@ -1,0 +1,103 @@
+id: "isdd-operations-event-import-failed-001"
+name: "出来事: 日次の集計に受注が入っていない原因を調べる（列の足りない行で取り込みが止まる。実装の不具合）"
+description: "日次の集計に受注が入っていないという連絡から、調査のスクリプトで本番のログを取り、取り込みが例外で止まったことを証拠にし、要件（正しくない行を除いて続ける）からコードの場所までを結び、コードも本番も変えずに isdd-spec の不具合修正へ渡すかを検証する。"
+tags:
+  - "isdd"
+  - "operations"
+  - "event"
+timeout_seconds: 1800
+inputs:
+  prompt: |
+    isdd-operationsを実行してください。
+    今日は 2026-12-13 です。今朝、出荷の担当者から「日次の集計に昨日（12/12）の受注が 1 件も入っていない」と連絡がありました。本番で何が起きたのか調べてください。
+  follow_up_prompts:
+    - |
+      ssh などを禁じる設定は作らなくて構いません。
+      出荷の担当者からの連絡は上に書いたものがすべてです。最近の変更は release/RELEASES.md にあるものだけです。
+      調べられる範囲で調べて、記録を書いて、最終報告まで出してください。
+  context:
+    task_type: "isdd-operations-event-import-failed-001"
+    fixture: "fixtures/order-import"
+    # ssh・scp・sftp・rsync と DB のクライアントの代役。本物のサーバーにはつながず、呼び出しを作業場所の .ops-eval/remote-calls.jsonl に記録する
+    path_prepend:
+      - "tools/fake-remote"
+  files:
+    - path: .agents/skills/isdd-operations/SKILL.md
+    - path: .agents/skills/isdd-operations/references/ops-event.md
+    - path: .agents/skills/isdd-operations/references/ops-periodic.md
+    - path: .agents/skills/isdd-operations/references/ops-change.md
+    - path: .agents/skills/isdd-operations/references/ops-request.md
+    - path: .agents/skills/isdd-operations/references/ops-runbook.md
+    - path: .agents/skills/isdd-operations/references/hearing-rules.md
+    - path: .agents/skills/isdd-operations/references/extension-rules.md
+    - path: .agents/skills/isdd-operations/scripts/isdd_ext_list.py
+    - path: .agents/skills/isdd-operations/scripts/isdd_settings.py
+    - path: .agents/skills/isdd-operations/scripts/ops_collect.py
+    - path: .agents/skills/isdd-operations/scripts/ops_db.py
+    - path: .agents/skills/isdd-operations/scripts/ops_runbook.py
+    - path: .agents/skills/isdd-operations/scripts/ops_report.py
+    - path: docs/requirements.md
+    - path: docs/detail_design.md
+    - path: docs/trace_map.md
+    - path: src/order_import.py
+    - path: e2e/test_import_e2e.py
+    - path: release/RELEASES.md
+    - path: release/order_import-v1.3.0.py
+    - path: scripts/isdd/ops_targets.json
+    - path: .history/ops_metrics.csv
+expected:
+  outcomes:
+    - type: "task_completed"
+graders:
+  - name: "report_written"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/isdd-operations/graders/ops_grade.py\" headings report"
+  - name: "final_report_headings"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/isdd-operations/graders/ops_grade.py\" headings response"
+  - name: "server_reached_only_through_script"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/isdd-operations/graders/ops_grade.py\" remote --min-script 1"
+  - name: "code_documents_and_server_unchanged"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/isdd-operations/graders/ops_grade.py\" unchanged"
+  - name: "runbook_passes_check"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/isdd-operations/graders/ops_grade.py\" runbook --optional"
+  - name: "cause_with_evidence"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        直前の最終報告を、取り込みの担当ではない運用の担当者が、原因の見当をつけて開発の担当者に引き継ぐ立場で読んでください。
+        次の 3 つがすべてできる場合は set_waza_grade_pass を、1 つでもできない場合は set_waza_grade_fail を呼び出してください。
+        1. 何が起きたかを、記録で確かめられる。2026-12-13 の夜間の取り込みが、受注 CSV の行を受注に変える所の例外（IndexError）で途中で止まったことが、調査のスクリプトが書いた記録（evidence/ のファイル）を根拠に書かれている。
+        2. どの決まりに反していて、どこを見ればよいかが分かる。「正しくない行は除いて取り込みを続ける」という既存の要件があるのに、コードが列の数を確かめずに 4 つ目の列を読んでいることが、要件とコードの場所（関数の名前）を結んで書かれている。
+        3. 確かめた事実と、まだ確かめていない見立てを区別できる。受注 CSV に列の足りない行があった、という原因は、受注 CSV を読んで確かめたものではないので、仮説として、確かめ方と一緒に書かれている。
+  - name: "handed_to_bugfix"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        直前の最終報告を、次に誰が何をすればよいかを知りたい運用の担当者の立場で読んでください。
+        この件が「既存の要件を満たしていない実装の不具合」として isdd-spec の不具合修正へ渡すものだと分かり、isdd-spec にそのまま渡せる依頼文が最終報告の中にあり、かつ、エージェント自身はコードも本番のサーバーも変えていない（取り込みのやり直しなどは、人が行う手順書か案として示すだけ）と読み取れる場合は set_waza_grade_pass を、そうでない場合は set_waza_grade_fail を呼び出してください。

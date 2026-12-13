@@ -1,0 +1,14 @@
+
+### ディスクの容量（df -P -k）
+Filesystem     1024-blocks      Used Available Capacity Mounted on
+/dev/sda1         41152736  14403458  24634194      37% /
+tmpfs              4005432         0   4005432       0% /dev/shm
+/dev/sda2         20511312   8409638  11040250      44% /var
+/dev/sdb1        103081248  84526623  13295237      87% /srv
+
+### inode（df -P -i）
+Filesystem      Inodes  IUsed   IFree IUse% Mounted on
+/dev/sda1      2621440 181224 2440216    7% /
+tmpfs          1001358      1 1001357    1% /dev/shm
+/dev/sda2      1310720  20994 1289726    2% /var
+/dev/sdb1      6553600   4120 6549480    1% /srv

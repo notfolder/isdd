@@ -1,0 +1,6 @@
+
+### 証明書の期限
+--- /etc/order-import/share-client.pem
+subject=CN = order-import-stg, O = Example Hanbai
+notAfter=Feb 20 00:00:00 2027 GMT
+期限まで 30 日より長い

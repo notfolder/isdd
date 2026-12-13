@@ -1,0 +1,41 @@
+
+### cron のサービス
+cron: active
+crond: inactive
+
+### 接続した利用者の crontab
+# order-import
+0 1 * * * cd /srv/order-import && cp data/orders.json data/orders.json.bak && ORDER_IMPORT_LOG=/var/log/order-import/import.log python3 src/order_import.py import inbox/orders-$(date +\%Y\%m\%d).csv data/orders.json out/errors-$(date +\%Y\%m\%d).csv
+10 1 * * * cd /srv/order-import && python3 src/order_import.py total data/orders.json $(date -d yesterday +\%Y-\%m-\%d) out/total-$(date -d yesterday +\%Y\%m\%d).csv
+0 2 * * * /usr/sbin/logrotate -s /srv/order-import/logrotate.state /srv/order-import/logrotate.conf
+
+### システムの cron の登録（ファイルの名前と更新日時だけ）
+-rw-r--r-- 1 root root 1136 Mar 23  2026 /etc/crontab
+
+/etc/cron.d:
+total 4
+-rw-r--r-- 1 root root 201 Mar 23  2026 e2scrub_all
+
+/etc/cron.daily:
+total 12
+-rwxr-xr-x 1 root root 1478 Mar 23  2026 apt-compat
+-rwxr-xr-x 1 root root  123 Mar 23  2026 dpkg
+-rwxr-xr-x 1 root root 1395 Mar 23  2026 man-db
+
+/etc/cron.hourly:
+total 0
+
+/etc/cron.monthly:
+total 0
+
+/etc/cron.weekly:
+total 4
+-rwxr-xr-x 1 root root 1055 Mar 23  2026 man-db
+
+### タイマー（systemctl list-timers）
+NEXT                        LEFT     LAST                        PASSED  UNIT                         ACTIVATES
+Mon 2026-12-14 00:00:00 JST 14h left Sun 2026-12-13 00:00:00 JST 9h ago  dpkg-db-backup.timer         dpkg-db-backup.service
+Mon 2026-12-14 06:12:31 JST 21h left Sun 2026-12-13 06:40:02 JST 2h ago  apt-daily-upgrade.timer      apt-daily-upgrade.service
+Mon 2026-12-14 09:02:10 JST 23h left Sun 2026-12-13 09:02:10 JST 10min ago systemd-tmpfiles-clean.timer systemd-tmpfiles-clean.service
+
+3 timers listed.
