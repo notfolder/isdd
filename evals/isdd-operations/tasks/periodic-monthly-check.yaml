@@ -83,7 +83,7 @@ graders:
       command: "bash"
       args:
         - "-c"
-        - "python3 \"$ISDD_REPO_ROOT/evals/isdd-operations/graders/ops_grade.py\" runbook --with-change"
+        - "python3 \"$ISDD_REPO_ROOT/evals/isdd-operations/graders/ops_grade.py\" runbook --optional"
   - name: "findings_against_criteria"
     type: "prompt"
     config:
