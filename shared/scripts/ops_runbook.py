@@ -439,6 +439,12 @@ def check_text(errors: List[Tuple[str, str, str]], where: str, label: str, text:
                        '%sに、コマンドの写しではなく、何のために行うか・何が変わるかを書く' % label))
 
 
+# 期待する結果は、実行記録と文字どおり比べる。説明の文（「〜が表示される」「〜であること」）を止める
+NO_OUTPUT = '（プロンプトだけが表示される）'
+PROSE_EXPECT = re.compile(r'。\s*$|(こと|される|されている|されない|である|ます|ません|ている|ていない|になる|が出る|終わる|ない|ある|いる|する)\s*$'
+                          r'|表示され|出力され|を確認|であること|含まれ|減って|増えて|と同じ|のまま')
+
+
 def check_steps(errors: List[Tuple[str, str, str]], item: str, title: str, prefix: str, steps: Any, names: Dict[str, Any]) -> None:
     for index, step in enumerate(steps, 1):
         where = '%sの%s %s%d' % (item, title, prefix, index)
@@ -460,6 +466,11 @@ def check_steps(errors: List[Tuple[str, str, str]], item: str, title: str, prefi
             expect = ''
         if kind == KIND_CONFIRM and not expect.strip():
             errors.append((where, '種類が「確認」の手順の期待する結果が空', '確認のコマンドで何が表示されれば正しいかを、期待する結果に書く'))
+        if expect.strip() and expect.strip() != NO_OUTPUT and PROSE_EXPECT.search(expect):
+            errors.append((where, '期待する結果が、ターミナルに表示される出力そのものでなく、説明の文になっている',
+                           '成功したときにターミナルに表示される出力を、一字一句そのまま書く。出力が長い・毎回変わるコマンドは、'
+                           '決まった短い出力になるように直す（件数だけを出す、値だけを出す、成り立てば OK と出す）。'
+                           'エラーが無ければ何も表示されず、次のプロンプトだけが出るコマンドは %s と書く' % NO_OUTPUT))
         for label, template in (('コマンド', command), ('期待する結果', expect)):
             if isinstance(template, str) and re.search(r'要確認|要確定|TODO|TBD', template):
                 errors.append((where, '%s に、決まっていない値の目印（要確認、TODO など）が残っている' % label,

@@ -38,7 +38,7 @@ RUNBOOK: Dict[str, Any] = {
     ],
     "大項目": [
         {"名前": "事前の確認",
-         "手順": [step("確認", "cd {{対象ディレクトリ}}", "エラーが出ない")],
+         "手順": [step("確認", "cd {{対象ディレクトリ}}", "（プロンプトだけが表示される）")],
          "切り戻し": "なし"},
         {"名前": "上限の変更",
          "手順": [
@@ -52,10 +52,10 @@ RUNBOOK: Dict[str, Any] = {
          ]},
         {"名前": "古い記録の削除",
          "手順": [step("変更", "rm /var/log/app/old.log", "", "古い記録を消す", "古い記録のファイルが無くなる"),
-                  step("確認", "ls /var/log/app", "old.log が無い")],
+                  step("確認", "ls /var/log/app | grep -c old.log", "0")],
          "切り戻し": {"種類": "戻せない", "控えから戻す手順": [
              step("変更", "cp /backup/old.log /var/log/app/", "", "控えから記録を戻す", "記録のファイルが戻る"),
-             step("確認", "ls /var/log/app", "old.log がある")]}},
+             step("確認", "ls /var/log/app | grep -c old.log", "1")]}},
     ],
 }
 
@@ -226,6 +226,13 @@ class CheckTest(OpsRunbookCase):
 
     def test_placeholder_for_an_undecided_value_stops(self):
         self.assert_stops(lambda r: r["大項目"][1]["手順"][1].update({"期待する結果": "【要確認】の件数"}), "手順 2-2", "決まっていない値の目印")
+
+    def test_expected_result_must_be_the_output_itself(self):
+        for prose in ("max の行が表示される", "上限が {{上限}} であること", "エラーが出ない", "数量が 36 減っている。"):
+            self.assert_stops(lambda r, p=prose: r["大項目"][1]["手順"][1].update({"期待する結果": p}), "手順 2-2", "説明の文になっている")
+        for output in ("max={{上限}}", "1", "OK", "（プロンプトだけが表示される）", "C-104,P-010,4", "active (running)"):
+            code, out = self.check(lambda r, o=output: r["大項目"][1]["手順"][1].update({"期待する結果": o}))
+            self.assertEqual(code, 0, output + "\n" + out)
         self.assert_stops(lambda r: r["大項目"][1]["手順"][0].update({"コマンド": "cp TODO /tmp/x"}), "手順 2-1", "決まっていない値の目印")
 
     def test_empty_purpose_or_effect_stops(self):
