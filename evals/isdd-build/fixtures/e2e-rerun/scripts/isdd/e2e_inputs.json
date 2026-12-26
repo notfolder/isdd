@@ -1,0 +1,11 @@
+{
+  "inputs": [
+    {
+      "path": "e2e/name_helper.py",
+      "tests": [
+        "e2e/test_hello_name.py"
+      ],
+      "reason": "名前つきのあいさつの確かめだけが使う"
+    }
+  ]
+}

@@ -87,6 +87,22 @@ class DependencyCheckerTest(TempDirMixin, unittest.TestCase):
         self.assertNotIn("view.py:2", out)
         self.assertNotIn("view.py:3", out)
 
+    def test_empty_allow_forbids_every_other_project_directory(self):
+        write(self.tmp, "src/__init__.py", "")
+        write(self.tmp, "src/service.py", "X = 1\n")
+        write(self.tmp, "external/crm/src/client.py", "import json\nfrom .helper import h\nfrom src.service import X\n")
+        write(self.tmp, "external/crm/src/helper.py", "h = 1\n")
+        self.rules([{"from": "external/crm/src", "allow": []}])
+        code, out = self.run_checker("src", "external/crm/src")
+        self.assertEqual(code, 1, out)
+        self.assertIn("client.py:3 → src/service.py は external/crm/src から依存してよい先（external/crm/src）にありません", out)
+        self.assertNotIn("client.py:1", out)
+        self.assertNotIn("client.py:2", out)
+        # キーが無い規則は、deny だけを確かめる
+        self.rules([{"from": "external/crm/src", "deny": ["requests"]}])
+        code, out = self.run_checker("src", "external/crm/src")
+        self.assertEqual(code, 0, out)
+
     def test_typescript_relative_import_is_resolved(self):
         self.rules([{"from": "src/ui", "deny": ["src/db"]}])
         write(self.tmp, "src/db/index.ts", "export const q = 1;\n")

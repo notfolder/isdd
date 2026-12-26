@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<testsuites><testsuite name="unittest" tests="1" failures="0" errors="0" skipped="0" time="0.014" timestamp="2026-12-26T15:05:14.344030">
+<testcase classname="e2e.test_hello_name.HelloNameTest" name="test_greet" time="0.014"/>
+</testsuite></testsuites>

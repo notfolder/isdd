@@ -25,7 +25,8 @@ Dependency Checker Script
            C# の System.Net.Http など。先頭の一致で判定する。型の名前: HttpClient、URLSession、Faraday など。
            import に出てこない使い方を、コードの中の名前の出現で拾う）
   - allow: 依存してよいプロジェクト内のディレクトリ。これを書くと、from 自身と allow 以外のプロジェクト内への
-           依存はすべて違反になる。外部モジュールは allow の対象外（deny でだけ制限する）
+           依存はすべて違反になる。空（[]）なら、from 自身のほかのプロジェクト内には依存できない。
+           キーが無ければ確かめない。外部モジュールは allow の対象外（deny でだけ制限する）
   - reason: 違反の表示に添える理由（省略可）
   規則が空（"rules": []）なら何も確かめず、合格として終わる。
 
@@ -802,7 +803,8 @@ def check(root: Path, rules: List[dict], source_dirs: List[Path]) -> Result:
             reason = rule.get('reason') or ''
             tag = f"（規則: {reason}）" if reason else ''
             denies = [str(d) for d in rule.get('deny', []) or []]
-            allows = [str(a) for a in rule.get('allow', []) or []]
+            # キーが無い（None）なら確かめない。空の配列は「from 自身だけに依存してよい」
+            allows = None if rule.get('allow') is None else [str(a) for a in rule['allow']]
             reported: Set[str] = set()
             for dep in deps:
                 shown = dep.raw if not dep.is_project or len(dep.targets) > 1 else dep.targets[0]
@@ -810,11 +812,11 @@ def check(root: Path, rules: List[dict], source_dirs: List[Path]) -> Result:
                 for target in dep.targets:
                     if _under(target, src_dir) or any(_under(target, e) for e in denies):
                         continue
-                    if allows and not any(_under(target, a) for a in allows):
+                    if allows is not None and not any(_under(target, a) for a in allows):
                         continue
                     via = reexported_files(root, resolver, target, reexport_cache)
                     bad = [v for v in via if any(_under(v, e) for e in denies)
-                           or (allows and not _under(v, src_dir) and not any(_under(v, a) for a in allows))]
+                           or (allows is not None and not _under(v, src_dir) and not any(_under(v, a) for a in allows))]
                     if bad:
                         result.ambiguous.append(f"{rel}:{dep.lineno} → {target} は、{src_dir} から依存してはいけない先のファイルを再公開しています"
                                                 f"（{', '.join(bad[:3])}）。そこから何を使っているかは判定できません。再公開された先のものを使っているなら、規則に沿って直してください{tag}")
@@ -832,11 +834,11 @@ def check(root: Path, rules: List[dict], source_dirs: List[Path]) -> Result:
                         reported.add(entry)
                         result.violations.append(f"{rel}:{dep.lineno} → {shown} は {src_dir} から依存してはいけない先です{tag}")
                         break
-                if allows and dep.is_project:
+                if allows is not None and dep.is_project:
                     ok = [t for t in dep.targets if _under(t, src_dir) or any(_under(t, a) for a in allows)]
                     if len(ok) == len(dep.targets):
                         continue
-                    allowed = f"{src_dir}, {', '.join(_norm(a) for a in allows)}"
+                    allowed = ', '.join([src_dir] + [_norm(a) for a in allows])
                     if ok:
                         result.ambiguous.append(f"{rel}:{dep.lineno} → {dep.raw} は、依存してよい先（{allowed}）とそれ以外の"
                                                 f"両方にあります（{', '.join(dep.targets)}）。名前空間か型名を層ごとに分けてください{tag}")
@@ -901,6 +903,30 @@ def rule_set(rev: str, path: str, design: bool) -> Set[str]:
     if isinstance(rules, str):
         return {rules}
     return {json.dumps(r, ensure_ascii=False, sort_keys=True) for r in rules}
+
+
+def without_design_none(rules: Set[str], before: Set[str], design_rows: Set[str]) -> Set[str]:
+    """設計書の表の「依存してよい先」が「無し」の規則に "allow": [] を足しただけの書き換えを、足す前の形に戻した集合。
+
+    書き写しの漏れを設計書に合わせて補う変更で、規則は厳しくなるだけなので、書き換えとして止めない。
+    before にもとの規則が無いときと、設計書に「無し」と書いていないときは、そのまま返す（書き換えとして止まる）。
+    """
+    none_from = set()
+    for row in design_rows:
+        cells = json.loads(row)
+        if len(cells) > 1 and cells[1].strip('` ') in ('無し', 'なし'):
+            none_from.add(_norm(cells[0].strip('` ')))
+    result = set()
+    for row in rules:
+        try:
+            data = json.loads(row)
+        except ValueError:
+            data = None
+        if row not in before and isinstance(data, dict) and data.get('allow') == [] and _norm(str(data.get('from', ''))) in none_from:
+            plain = json.dumps({k: v for k, v in data.items() if k != 'allow'}, ensure_ascii=False, sort_keys=True)
+            row = plain if plain in before else row
+        result.add(row)
+    return result
 
 
 def _rule_from(row: str) -> str:
@@ -1000,6 +1026,8 @@ def guard(rules_path: str, design_path: Optional[str], active_change: str) -> in
                     conflicts.add(place)
             want = (want | (theirs - base)) - (base - theirs)
         staged = rule_set('', path, design)
+        if design_path and not design:
+            staged = without_design_none(staged, want, rule_set('', design_path, True))
         if staged == head and not merging:
             continue
         if conflicts or staged != want:

@@ -19,6 +19,7 @@ isdd-setup が scripts/isdd/ に複製し、pre-commit・pre-merge-commit・pre-
 """
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -29,10 +30,12 @@ from typing import Dict, List, Optional, Tuple
 sys.dont_write_bytecode = True  # プロジェクトの scripts/isdd/ に __pycache__ を作らない（コミットに混ざるため）
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dependency_checker  # noqa: E402
+import e2e_state  # noqa: E402
 import isdd_targets  # noqa: E402
 
 RULES = 'scripts/isdd/dependencies.json'
 CHECK = 'scripts/isdd/check.sh'
+TRACE_MAP = 'docs/trace_map.md'
 CHANGE_DESIGN = 'change_detail_design.md'
 # ソースのほかに、検査が中身を読むファイルの拡張子（文書、依存の解決に使うプロジェクトの設定）
 READ_EXTS = {'.md', '.json', '.toml', '.mod', '.csproj', '.vbproj', '.fsproj', '.props', '.targets', '.sln', '.xml', '.gradle',
@@ -55,7 +58,7 @@ def names(out: Optional[str]) -> List[str]:
 def is_read(path: str, dirs: List[str]) -> bool:
     """検査が中身を読むファイルか"""
     suffix = Path(path).suffix.lower()
-    if suffix in READ_EXTS or suffix in isdd_targets.SOURCE_EXTS:
+    if suffix in READ_EXTS or suffix in isdd_targets.SOURCE_EXTS or e2e_state.is_build_file(path):
         return True
     return any(d == '.' or path == d or path.startswith(d + '/') for d in dirs)
 
@@ -69,9 +72,22 @@ def read_dirs(root: Path) -> List[str]:
     return [os.path.normpath(d).replace(os.sep, '/') for d in found]
 
 
-def run_check(root: Path) -> int:
+def lower_dirs(root: Path, dirs: List[str]) -> List[str]:
+    """対応表の DS-TS の行が指す、ソースと E2E のディレクトリの外のテスト（単体・結合）の、一番上のフォルダ。中の画像や
+    データも、受け入れ判定が中身を比べる"""
+    try:
+        text = (root / TRACE_MAP).read_text(encoding='utf-8')
+    except (OSError, UnicodeDecodeError):
+        return []
+    files = re.findall(r'^\s*\|\s*`?DS-TS-[^|]*\|\s*`?([^`|:]+)', text, re.M)
+    return sorted({f.strip().split('/', 1)[0] for f in files if not any(d == '.' or f.startswith(d + '/') for d in dirs)})
+
+
+def run_check(root: Path, listed: Optional[Path] = None) -> int:
     # フックの環境変数（GIT_DIR、GIT_INDEX_FILE など）は、検査に渡さない
     env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
+    if listed:
+        env[e2e_state.FILE_LIST_ENV] = str(listed)
     sys.stdout.flush()
     return subprocess.run(['bash', CHECK], cwd=str(root), env=env).returncode
 
@@ -86,11 +102,12 @@ def check_index(env: Optional[Dict[str, str]] = None) -> Optional[int]:
         listed = names(git('ls-files', '-z', env=env))
         if CHECK not in listed:
             return None
-        first = [n for n in listed if n.startswith('scripts/isdd/')]
+        first = [n for n in listed if n.startswith('scripts/isdd/') or n == TRACE_MAP]
         entries = '\0'.join(first).encode('utf-8', 'surrogateescape') + b'\0'
         done = git('checkout-index', '-z', '--stdin', '--prefix=' + tmp + '/', env=env, data=entries)
         dirs = read_dirs(root)
-        read = [n for n in listed if is_read(n, dirs) and n not in set(first)]
+        lower = lower_dirs(root, dirs)
+        read = [n for n in listed if is_read(n, dirs + lower) and n not in set(first)]
         if read and done is not None:
             entries = '\0'.join(read).encode('utf-8', 'surrogateescape') + b'\0'
             done = git('checkout-index', '-z', '--stdin', '--prefix=' + tmp + '/', env=env, data=entries)
@@ -113,11 +130,15 @@ def check_index(env: Optional[Dict[str, str]] = None) -> Optional[int]:
         results = Path(dirs[-2] if len(dirs) > 1 else 'e2e') / 'results'
         if (here / results).is_dir() and not (root / results).exists():
             shutil.copytree(str(here / results), str(root / results))
-        return run_check(root)
+        # 一時フォルダは git のリポジトリではないので、受け入れ判定が中身を比べるファイルの一覧を渡す
+        file_list = Path(tmp).resolve() / '.isdd-file-list'
+        file_list.write_bytes('\0'.join(listed).encode('utf-8', 'surrogateescape'))
+        return run_check(root, file_list)
 
 
 def commit() -> int:
     dirs = read_dirs(Path.cwd())
+    dirs += lower_dirs(Path.cwd(), dirs)
     changed = names(git('diff', '--name-only', '--relative', '-z')) + names(git('ls-files', '-o', '--exclude-standard', '-z'))
     if any(is_read(n, dirs) for n in changed):
         print('isdd: 作業フォルダに、コミットに入らない変更があるので、コミットに入る中身を取り出して検査します。')
@@ -144,7 +165,9 @@ def rules_at(rev: str, design: str) -> Tuple[set, set]:
 def rules_registered(base: str, tip: str, default: Optional[str], design: str, active_change: str) -> bool:
     """分かれた点からの依存の規則の変更に、登録があるか（変わっていなければ真）"""
     before, after = rules_at(base, design), rules_at(tip, design)
-    if all(not b or b == a for b, a in zip(before, after)):
+    # 設計書の「無し」に合わせて "allow": [] を足しただけなら、変わっていないとみなす
+    compared = (dependency_checker.without_design_none(after[0], before[0], after[1]), after[1])
+    if all(not b or b == a for b, a in zip(before, compared)):
         return True
     if default and rules_at(default, design) == after:
         return True

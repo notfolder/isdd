@@ -1,0 +1,10 @@
+{
+  "command": "python3 scripts/isdd/unittest_junit.py -s e2e -t . --xml-dir {xml_dir} --files {files}",
+  "lower_commands": [
+    "python3 scripts/isdd/unittest_junit.py -s tests -t . -o {xml}"
+  ],
+  "release_command": "",
+  "release_tests": [],
+  "isolated": null,
+  "tests": []
+}

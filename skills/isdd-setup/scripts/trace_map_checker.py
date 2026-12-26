@@ -92,6 +92,7 @@ from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 sys.dont_write_bytecode = True  # プロジェクトの scripts/isdd/ に __pycache__ を作らない（コミットに混ざるため）
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import e2e_state  # noqa: E402
 import source_scanner  # noqa: E402
 
 DS_PATTERN = re.compile(r'\bDS(?:-[A-Z0-9][A-Z0-9_]*)+')
@@ -220,13 +221,17 @@ def _extract(rel: str, lang: str, content: str, out: CodeSymbols) -> None:
 
 
 def collect_code(root: Path, source_dirs: List[Path], test_dirs: Optional[List[Path]] = None,
-                 excludes: Sequence[str] = ()) -> CodeSymbols:
+                 excludes: Sequence[str] = (), lower_files: Sequence[str] = ()) -> CodeSymbols:
     out = CodeSymbols()
     tests = CodeSymbols()
     for path, rel, lang, content in _walk_sources(root, source_dirs, excludes):
         _extract(rel, lang, content, tests if _is_test_file(path) else out)
     for _, rel, lang, content in _walk_sources(root, test_dirs or [], excludes):
         _extract(rel, lang, content, tests)
+    # 単体テスト・結合テストの DS-TS が指す、ソースと E2E のディレクトリの外のファイル
+    for _, rel, lang, content in _walk_sources(root, [Path(p) for p in lower_files], ()):
+        if rel not in out.files and rel not in tests.files:
+            _extract(rel, lang, content, tests)
     out.test_files = tests.files
     out.test_symbols = dict(tests.symbols)
     out.test_symbols.update({q: 'function' for q in tests.known})   # テストは非公開の書き方でも DS-TS の行で指せる
@@ -243,6 +248,8 @@ class DesignIds:
         self.code_realized: Set[str] = set()
         # 8-2「E2E テストのシナリオ」の節にある DS-TS
         self.e2e_scenarios: Set[str] = set()
+        # 8-2 の「確かめる段階」（DS-TS → 単体 / 結合 / E2E）。列が無ければ空
+        self.stages: Dict[str, str] = {}
         # 読み取り時の警告（変更設計書の書き方の問題）
         self.parse_warnings: List[str] = []
 
@@ -250,6 +257,7 @@ class DesignIds:
         self.ids |= other.ids
         self.code_realized |= other.code_realized
         self.e2e_scenarios |= other.e2e_scenarios
+        self.stages.update(other.stages)
 
     def remove(self, ids: Set[str]) -> None:
         self.ids -= ids
@@ -275,6 +283,7 @@ def scan_design_lines(lines: List[str]) -> DesignIds:
             out.e2e_scenarios.update(i for i in ids if i.startswith('DS-TS-'))
         if line.lstrip().startswith('|') and any(i.startswith('DS-MD-') for i in ids):
             out.code_realized.update(i for i in ids if not i.startswith(('DS-MD-', 'DS-TS-')))
+    out.stages = e2e_state.read_stages(lines)
     return out
 
 
@@ -419,7 +428,8 @@ class TraceMapChecker:
         self.rows = [(ds_id, qualified) for ds_id, qualified, _ in rows]
         self.errors.extend(format_errors)
         try:
-            code = collect_code(self.root, self.source_dirs, self.test_dirs, self.excludes)
+            lower = sorted({q.split('::', 1)[0] for ds_id, q, _ in rows if design.stages.get(ds_id) in e2e_state.LOWER_STAGES})
+            code = collect_code(self.root, self.source_dirs, self.test_dirs, self.excludes, lower)
         except source_scanner.TreeSitterError as e:
             print(f"✗ [tree-sitter] {e}")
             sys.exit(1)
@@ -449,7 +459,7 @@ class TraceMapChecker:
                 if file_part in code.test_files:
                     self.errors.append(f"対応表 {lineno} 行目: テストに存在しない修飾名です（改名・削除の見落とし）: {qualified}")
                 else:
-                    self.errors.append(f"対応表 {lineno} 行目: DS-TS の行はテストファイル（または e2e 配下のテスト関数）を指してください: {qualified}")
+                    self.errors.append(f"対応表 {lineno} 行目: DS-TS の行はテストファイル（または e2e 配下のテスト関数。設計書 8-2 の「確かめる段階」が単体・結合なら、そのテストのファイル）を指してください: {qualified}")
                 continue
             if file_part in code.test_files:
                 self.errors.append(f"対応表 {lineno} 行目: テストファイルは DS-TS の行にだけ書けます: {qualified}")
@@ -523,7 +533,7 @@ class TraceMapChecker:
         if tests_present:
             for ds_id in sorted(design.e2e_scenarios):
                 if ds_id not in mapped_ids:
-                    self.warnings.append(f"詳細設計書 8-2 の E2E シナリオが対応表に未登録（テストが無い可能性）: {ds_id}")
+                    self.warnings.append(f"詳細設計書 8-2 のシナリオが対応表に未登録（テストが無い可能性）: {ds_id}")
 
         self.summary = {
             'deleted_ids': len(deleted_ids),
@@ -600,8 +610,8 @@ FIX_HINTS = (
      "合う DS-ID が設計書に無ければ、設計に無い要素（作りすぎ）です。設計書を自分で書き足さず、isdd-spec で設計を見直してください。"),
     (("設計要素が対応表に未登録", "「実現する設計 ID」"),
      "設計書にある設計要素の実装が対応表に見つかりません。実装して対応表に行を足すか、まだ実装していないことを報告してください。"),
-    (("E2E シナリオが対応表に未登録",),
-     "設計書 8-2 の E2E シナリオのテスト関数を作り、DS-TS の行で対応表に結んでください。"),
+    (("シナリオが対応表に未登録",),
+     "設計書 8-2 のシナリオのテスト関数を、「確かめる段階」のとおりに作り、DS-TS の行で対応表に結んでください。"),
     (("削除する設計 ID が残っています",),
      "進行中の変更で [削除] にした設計 ID です。その設計要素のコードと対応表の行を消してください。"),
     (("対応表が見つかりません",),
@@ -651,6 +661,8 @@ def main() -> None:
         a = argv[i]
         if a == '--strict':
             strict = True
+        elif a == '--release':
+            pass  # 受け入れ判定だけが使う（check.sh は同じ引数を全部の検査に渡す）
         elif a == '--active-change' or a.startswith('--active-change='):
             pointer = Path(value_of('--active-change'))
         elif a == '--tests' or a.startswith('--tests='):
