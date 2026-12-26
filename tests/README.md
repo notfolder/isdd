@@ -332,4 +332,5 @@ uv run -q --python 3.12 --with tree-sitter==0.27.0 --with tree-sitter-lua==0.5.0
 | 「確かめる段階」の列の無い設計書では、判定が変わらない | acceptance_checker | `test_design_without_the_column_is_judged_as_before` |
 | 段階とテストの置き場所が合わなければ止める。単体・結合の行は、ソースと E2E の外のテストも指せる（trace-map-rules.md） | acceptance_checker、trace_map_checker | `test_stage_and_place_must_agree`、`TraceMapTest` |
 | `RQ-TS` ごとに E2E の `DS-TS` が 1 つ以上ある。段階の値は 3 つのどれかで、単体・結合は「毎回」。変更設計書は正本に重ねて見る（design-chapters.md 8-2） | rq_ds_link_checker、acceptance_checker | `LinkCheckerTest`、`test_scenario_without_e2e_fails` |
+| 対応表の単体テストの行が設計書 8-2 の表に無いとき、足りない行の名前と直し方を出す | trace_map_checker | `test_missing_stage_row_is_named` |
 | コミットの検査の一時フォルダでも、単体・結合テストのデータのファイルを中身で比べる | git_check | `test_check_reads_the_data_of_unit_tests` |

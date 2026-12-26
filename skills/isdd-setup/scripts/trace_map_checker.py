@@ -458,6 +458,10 @@ class TraceMapChecker:
                     continue
                 if file_part in code.test_files:
                     self.errors.append(f"対応表 {lineno} 行目: テストに存在しない修飾名です（改名・削除の見落とし）: {qualified}")
+                elif ds_id in design_ids and ds_id not in design.stages and (self.root / file_part).is_file():
+                    self.errors.append(f"対応表 {lineno} 行目: DS-TS の行はテスト用ディレクトリのテストを指しますが、{file_part} はその外にあり、"
+                                       f"設計書 8-2 の表に {ds_id} の「確かめる段階」がありません。単体・結合テストなら、8-2 の表に {ds_id} の行を足して"
+                                       f"「確かめる段階」に 単体 か 結合 と書いてください（テストのファイルは移さない。設計が済んだあとの実装の途中なら、自分で足さずに isdd-spec で設計を見直す）")
                 else:
                     self.errors.append(f"対応表 {lineno} 行目: DS-TS の行はテストファイル（または e2e 配下のテスト関数。設計書 8-2 の「確かめる段階」が単体・結合なら、そのテストのファイル）を指してください: {qualified}")
                 continue

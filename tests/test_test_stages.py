@@ -261,6 +261,15 @@ class TraceMapTest(StageProject):
         self.stage("E2E")
         self.assertEqual(self.trace()[0], 1)
 
+    def test_missing_stage_row_is_named(self):
+        row = "| `DS-TS-A-RULES` | a の組み合わせ | {stage} | 毎回 |\n"
+        self.assertIn(row, STAGED)
+        write(self.tmp, "docs/detail_design.md", STAGED.replace(row, ""))   # 8-2 の行だけが抜け、対応の章には残る
+        code, out = self.trace()
+        self.assertEqual(code, 1, out)
+        self.assertIn("設計書 8-2 の表に DS-TS-A-RULES の「確かめる段階」がありません", out)
+        self.assertIn("テストのファイルは移さない", out)
+
 
 del Project, StageProject
 
