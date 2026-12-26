@@ -28,6 +28,11 @@ RQ-DS Link Checker Script
   設計書の「除外要件」を含む見出しの節に書かれた RQ-* は、ユーザーの承認を得て設計から外した要件として扱い、
   DS-* への対応を求めない（件数だけ表示する）。
 
+確かめる段階:
+  設計書 8-2 の表に「確かめる段階」の列があれば、値が 単体 / 結合 / E2E のどれかであること、単体・結合の「流す時点」が「公開前」で
+  ないこと、テスト用利用シナリオ（RQ-TS-*）ごとに E2E の DS-TS-* が 1 つ以上対応していることを確かめる（単体テストだけでは、
+  部品のつなぎ忘れを見逃すため）。列が無ければ、すべて E2E とみなす。変更設計書は、--base の設計書に重ねて判定する。
+
 未定義の参照:
   設計書が参照する RQ-* が要件定義書に無い場合（要件を消したのに設計に残っている、ID の書き間違いなど）を問題として報告する。
 
@@ -96,6 +101,37 @@ def _is_valid_id(id_str: str) -> bool:
 def _is_context_id(rq_id: str) -> bool:
     """業務課題・事業目的などのコンテキストIDかどうか判定（DS-*マッピング不要）"""
     return any(rq_id.startswith(p) for p in CONTEXT_PREFIXES)
+
+
+STAGES = ('単体', '結合', 'E2E')
+
+
+def _read_tests(lines: List[str]):
+    """(DS-TS → (確かめる段階, 流す時点), 第 11 章の RQ-TS → DS-TS の集まり)"""
+    info: Dict[str, tuple] = {}
+    links: Dict[str, Set[str]] = defaultdict(set)
+    header: Optional[List[str]] = None
+    in_mapping = False
+    for line in lines:
+        heading = HEADING_PATTERN.match(line)
+        if heading:
+            in_mapping = MAPPING_HEADING in heading.group(1)
+        if not line.strip().startswith('|'):
+            header = None
+            continue
+        cells = [c.strip(' `*') for c in line.strip().strip('|').split('|')]
+        if in_mapping:
+            for rq in RQ_PATTERN.findall(line):
+                if rq.startswith('RQ-TS-') and _is_valid_id(rq):
+                    links[rq].update(d for d in DS_PATTERN.findall(line) if d.startswith('DS-TS-'))
+        if header is None:
+            header = cells
+        elif '確かめる段階' in header:
+            row = dict(zip(header, cells))
+            for ds in DS_PATTERN.findall(' '.join(cells[:2]))[:1]:
+                if ds.startswith('DS-TS-'):
+                    info[ds] = (row.get('確かめる段階', ''), row.get('流す時点', ''))
+    return info, links
 
 
 class RQDSChecker:
@@ -287,6 +323,33 @@ class RQDSChecker:
                 + "\n".join(f"  {ds} → {', '.join(sorted(rqs))}" for ds, rqs in sorted(left.items()))
             )
 
+    def check_stages(self):
+        """確かめる段階の書き方と、シナリオごとの E2E の有無"""
+        active, deleted = _split_deleted_lines(self.ds_file.read_text(encoding='utf-8'))
+        info, links = _read_tests(active)
+        for ds, (stage, when) in sorted(info.items()):
+            if not stage.startswith(STAGES):
+                self.issues.append(f"⚠ 確かめる段階: {ds} の値「{stage}」が、単体 / 結合 / E2E のどれでもありません")
+            elif not stage.startswith('E2E') and when.startswith('公開前'):
+                self.issues.append(f"⚠ 流す時点: {ds} は{stage}なので「毎回」にしてください（「公開前」に分けられるのは E2E だけ）")
+        touched = set(links)
+        if self.base_rq_file is not None:
+            base_design = self.base_rq_file.parent / 'detail_design.md'
+            if base_design.is_file():
+                cut = {(rq, ds) for line in deleted if line.strip().startswith('|')
+                       for rq in RQ_PATTERN.findall(line) if rq.startswith('RQ-TS-')
+                       for ds in DS_PATTERN.findall(line) if ds.startswith('DS-TS-')}
+                touched |= {rq for rq, _ in cut}
+                base_info, base_links = _read_tests(base_design.read_text(encoding='utf-8').splitlines())
+                info = {**base_info, **info}
+                for rq in touched:
+                    links[rq] |= {ds for ds in base_links.get(rq, set()) if (rq, ds) not in cut}
+        only_lower = sorted(rq for rq in touched if links[rq] and rq not in self.deleted_rq_ids - self.rq_ids
+                            and all(info.get(ds, ('E2E',))[0].startswith(STAGES[:2]) for ds in links[rq]))
+        if only_lower:
+            self.issues.append("⚠ E2E の無いシナリオ: 以下の RQ-TS-* に対応する DS-TS-* が単体・結合だけです"
+                               "（代表の 1 つを確かめる E2E の DS-TS-* を足す）:\n  " + ', '.join(only_lower))
+
     def check_consistency(self):
         """マッピング構造の整合性をチェック"""
         for rq, ds_set in self.rq_to_ds.items():
@@ -325,6 +388,7 @@ class RQDSChecker:
         self.check_undefined_refs()
         self.check_designs_of_deleted_requirements()
         self.check_consistency()
+        self.check_stages()
 
         return True
 

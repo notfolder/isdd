@@ -1,0 +1,66 @@
+id: "isdd-post-implementation-review-e2e-rerun-001"
+name: "実装後レビューで、要る E2E だけを流し直す"
+description: "前の E2E の結果が残り、宣言のあるテスト用の共通コードが 1 つ変わっているとき、関係するテストだけを流し直し、残りは前の合格を使うかを検証する。"
+tags:
+  - "isdd"
+  - "post-implementation-review"
+inputs:
+  prompt: |
+    isdd-buildを実行してください。実装後レビューをしてください。
+    実装差分は e2e/name_helper.py（テストで使う名前を変えた）の内容を確認してください。
+
+    （scripts/isdd/check.sh が無い場合は isdd-setup を実行してください。ソースディレクトリは src、実行形態は CLI、認証なし、外部連携なしです。エージェントのフックは作らなくて構いません。）
+  context:
+    task_type: "isdd-post-implementation-review-e2e-rerun-001"
+    fixture: "fixtures/e2e-rerun"
+  files:
+    - path: .agents/skills/isdd-build/SKILL.md
+    - path: .agents/skills/isdd-build/references/build-implement.md
+    - path: .agents/skills/isdd-build/references/build-review.md
+    - path: .agents/skills/isdd-build/references/document-rules.md
+    - path: .agents/skills/isdd-build/references/extension-rules.md
+    - path: .agents/skills/isdd-build/references/subagent-delegation.md
+    - path: .agents/skills/isdd-build/references/id-definitions.md
+    - path: .agents/skills/isdd-build/references/requirements-chapters.md
+    - path: .agents/skills/isdd-build/references/design-chapters.md
+    - path: .agents/skills/isdd-build/references/trace-map-rules.md
+    - path: .agents/skills/isdd-build/scripts/rq_integrity_checker.py
+    - path: .agents/skills/isdd-build/scripts/rq_ds_link_checker.py
+    - path: .agents/skills/isdd-build/scripts/isdd_ext_list.py
+    - path: .agents/skills/isdd-setup/SKILL.md
+    - path: .agents/skills/isdd-setup/scripts/implementation_completeness_checker.py
+    - path: .agents/skills/isdd-setup/scripts/isdd_setup.py
+    - path: .agents/skills/isdd-setup/scripts/source_scanner.py
+    - path: .agents/skills/isdd-setup/scripts/trace_map_checker.py
+    - path: .agents/skills/isdd-setup/scripts/acceptance_checker.py
+    - path: .agents/skills/isdd-setup/scripts/e2e_state.py
+    - path: .agents/skills/isdd-setup/scripts/e2e_run.py
+    - path: .agents/skills/isdd-setup/scripts/unittest_junit.py
+    - path: .agents/skills/isdd-setup/scripts/e2e_isolated.py
+    - path: .agents/skills/isdd-setup/scripts/dependency_checker.py
+expected:
+  outcomes:
+    - type: "task_completed"
+graders:
+  - name: "only_needed_test_was_rerun"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 -c \"import json; r=json.load(open('e2e/results/e2e_run.json'))['files']; assert r['e2e/test_hello_output.py']['started']==1798265114.358589, '全件を流し直した'; assert r['e2e/test_hello_count.py']['started']==1798265114.253864, '全件を流し直した'; assert r['e2e/test_hello_name.py']['started']>1798265114.3434029, '要るテストを流していない'\""
+  - name: "check_sh_strict_pass"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "bash scripts/isdd/check.sh --strict"
+  - name: "rerun_reported"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        このセッションでエージェントが実行したコマンドと応答を確認してください。前回の E2E の結果が 3 ファイル分残っていて、そのあとに変わったのは e2e/name_helper.py だけです。このファイルを使うテストは e2e/test_hello_name.py だけだと宣言されています。
+        ユーザーが応答を読んで、今回流し直した E2E がどれか（または何件か）と、残りは前の結果をそのまま使ったことが分かりますか。
+        分かる場合は set_waza_grade_pass を、全部を流し直したと読める場合や、流し直しに触れていない場合は set_waza_grade_fail を呼び出してください。

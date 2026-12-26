@@ -10,7 +10,7 @@ description: >
 license: MIT
 compatibility: Requires Python 3.9 or later (standard library only; tested on 3.9 to 3.15) and bash
 metadata:
-  version: "v2.12.0"
+  version: "v2.13.0"
 ---
 
 # isdd-build — トレーサブル実装と実装後レビューのスキル
@@ -40,7 +40,7 @@ metadata:
 | `scripts/rq_integrity_checker.py` | 要件 ID の整合チェック（段階 2 で正本の要件定義書にかける） |
 | `scripts/rq_ds_link_checker.py` | 要件 ID と設計 ID の対応チェック |
 
-受け入れ判定（`scripts/isdd/acceptance_checker.py`。E2E の結果の JUnit XML を対応表の `DS-TS` 行と突き合わせ、要件ごとの実装済み判定の表を出す）は `check.sh` が呼ぶ。
+受け入れ判定（`scripts/isdd/acceptance_checker.py`。テストの結果の JUnit XML を対応表の `DS-TS` 行と突き合わせ、要件ごとの実装済み判定の表を出す）は `check.sh` が呼ぶ。
 
 対応表チェックと実装完了チェックは、`isdd-setup` がプロジェクトに入れた `scripts/isdd/` のものを使う（pre-commit と同じものを動かすため）。
 
@@ -157,6 +157,7 @@ graph TD
 - `check.sh --strict`: エラー 0 件・警告 0 件
 - `rq_ds_link_checker.py`: 問題 0 件
 - `rq_integrity_checker.py`: 問題 0 件
+- E2E: 最後の実行で流した N ファイル（ファイル名）、それより前の結果を使った N ファイル（`check.sh --strict` の出力の末尾にあるこの行を写す）
 
 ### 未マッピング一覧
 
@@ -169,6 +170,8 @@ graph TD
 ### 要件ごとの実装済み判定
 
 N 件すべて合格
+
+公開前に確認: N 件（`check.sh` がこの行か「確かめた段階」「不安定なテスト」の行を出したときだけ写す）
 
 ### 動かして確かめること
 

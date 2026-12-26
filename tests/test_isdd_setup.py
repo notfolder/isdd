@@ -436,6 +436,32 @@ metadata:
         proc = git("commit", "-q", "-m", "format only")
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
+    # 設計書の「依存してよい先」が「無し」の規則に allow: [] を足すだけの変更は通り、外す変更と、設計書に無い追加は止まる
+    def test_pre_commit_allows_empty_allow_only_when_design_says_none(self):
+        git = self.guard_repo()
+        with_allow = '{"rules": [{"from": "src", "allow": [], "deny": ["requests"]}]}'
+        write(self.tmp, "scripts/isdd/dependencies.json", with_allow)
+        git("add", "-A")
+        proc = git("commit", "-q", "-m", "not in design")      # 設計書の列は空欄
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        write(self.tmp, "docs/detail_design.md", self.DESIGN_WITH_RULES.replace("| src | |", "| `src` | 無し |"))
+        write(self.tmp, "scripts/isdd/dependencies.json", self.RULES)
+        git("add", "-A")
+        proc = git("commit", "-q", "--no-verify", "-m", "design says none")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        write(self.tmp, "scripts/isdd/dependencies.json", with_allow.replace('"requests"', ''))
+        git("add", "-A")
+        proc = git("commit", "-q", "-m", "drop deny too")      # ほかの書き換えが混じれば止まる
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        write(self.tmp, "scripts/isdd/dependencies.json", with_allow)
+        git("add", "-A")
+        proc = git("commit", "-q", "-m", "follow design")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        write(self.tmp, "scripts/isdd/dependencies.json", self.RULES)
+        git("add", "-A")
+        proc = git("commit", "-q", "-m", "loosen")
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+
     def test_pre_commit_stops_when_design_rule_table_is_rewritten(self):
         git = self.guard_repo()
         write(self.tmp, "docs/detail_design.md", self.DESIGN_WITH_RULES.replace("| src | | requests | 連携ライブラリを通す |\n", ""))
@@ -498,6 +524,22 @@ metadata:
         self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
         self.assertIn("受け入れ判定に失敗", proc.stdout)
 
+    # E2E の流し方の設定と宣言は、無いときだけ雛形を作る
+    def test_e2e_templates_are_created_once(self):
+        code, out = self.setup("--external")
+        self.assertEqual(code, 0, out)
+        folder = self.tmp / "scripts" / "isdd"
+        config = json.loads((folder / "e2e_run.json").read_text(encoding="utf-8"))
+        self.assertEqual((config["command"], config["isolated"]["env"]), ("", ["E2E_MODE=mock"]))
+        self.assertEqual(json.loads((folder / "e2e_inputs.json").read_text(encoding="utf-8"))["inputs"], [])
+        for name in ("e2e_run.json", "e2e_inputs.json"):
+            (folder / name).write_text("{}", encoding="utf-8")
+        self.setup("--external")
+        for name in ("e2e_run.json", "e2e_inputs.json"):
+            self.assertEqual((folder / name).read_text(encoding="utf-8"), "{}")
+        proc = subprocess.run([sys.executable, "scripts/isdd/e2e_run.py", "--help"], cwd=self.tmp, capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+
     # 外部連携があるときだけ、認証情報の無い複製で E2E を回すスクリプトを置く。外部連携が無くなれば消す
     def test_isolated_runner_only_with_external(self):
         runner = self.tmp / "scripts" / "isdd" / "e2e_isolated.py"
@@ -507,7 +549,7 @@ metadata:
         code, out = self.setup("--external")
         self.assertEqual(code, 0, out)
         self.assertTrue(runner.exists())
-        self.assertIn("e2e_isolated.py", out.split("次にすること:")[1])
+        self.assertIn("isolated", out.split("次にすること:")[1])
         code, out = self.setup()
         self.assertFalse(runner.exists())
 

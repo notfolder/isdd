@@ -71,6 +71,8 @@ CHECKER_FILES = (
     "dependency_checker.py",
     "git_check.py",
     "acceptance_checker.py",
+    "e2e_state.py",
+    "e2e_run.py",
     "unittest_junit.py",
     "implementation_completeness_checker.py",
 )
@@ -82,8 +84,26 @@ GRANULARITIES = ("function", "class")
 DEPENDENCIES_TEMPLATE = {
     "_comment": "詳細設計書 第 7 章「依存の規則」の書き写し。isdd-setup が雛形を作り、以後は手で保つ（再実行でも上書きしない）。"
                 "from: 規則を当てるディレクトリ / deny: 依存してはいけない先（プロジェクト内のパス、または外部モジュール名）/ "
-                "allow: 依存してよいプロジェクト内のディレクトリ（書くと from 自身と allow 以外は違反）/ reason: 理由",
+                "allow: 依存してよいプロジェクト内のディレクトリ（書くと from 自身と allow 以外は違反。設計書が「無し」なら [] と書く）/ reason: 理由",
     "rules": [],
+}
+# E2E の流し方の設定と、テスト用コードの宣言。雛形を作り、以後は手で保つ（再実行でも上書きしない）
+E2E_RUN_TEMPLATE = {
+    "_comment": "e2e_run.py の設定。command に詳細設計書 8-4 の実行コマンドを書く（{file} と {xml}、または {files} と {xml_dir} を入れる）。"
+                "設計書 8-2 に単体・結合で確かめるシナリオがあれば、lower_commands に 8-1 の実行コマンドを書く（{xml} を入れる）。"
+                "書き方は python3 scripts/isdd/e2e_run.py --help",
+    "command": "",
+    "lower_commands": [],
+    "release_command": "",
+    "release_tests": [],
+    "isolated": None,
+    "tests": [],
+}
+E2E_INPUTS_TEMPLATE = {
+    "_comment": "テスト用のコードと、製品から使われない開発用の道具のうち、変わったときに流し直すテストが分かっているもの。"
+                "書いていないファイルが変わると、全部のテストを流し直す。製品のビルドと配備に使うものは書かない。"
+                "例: {\"path\": \"e2e/support/mail.py\", \"tests\": [\"e2e/test_mail_*.py\"], \"reason\": \"メールの確かめだけが使う\"}",
+    "inputs": [],
 }
 # 以前の版が scripts/isdd/ に複製していたファイル。今は各スキルの同梱版を使うので削除する
 OBSOLETE_FILES = (
@@ -521,7 +541,7 @@ def main() -> int:
     check_sh.write_text(
         "#!/usr/bin/env bash\n"
         "# isdd のコードチェックの入口（isdd-setup が生成。再実行で上書き）\n"
-        "# 使い方: bash scripts/isdd/check.sh [--strict]\n"
+        "# 使い方: bash scripts/isdd/check.sh [--strict] [--release]\n"
         "#   0. 検査の対象を scripts/isdd/targets.json から読む（isdd_targets.py）。ソースディレクトリの一覧が空なら、\n"
         "#      ソースらしいファイルが無ければ検査をせずに通し（設計の前の段階）、あれば止める\n"
         "#   1. 対応表チェック（trace_map_checker.py）。--strict を付けると警告も失敗扱いにする（isdd-build の完了条件用）\n"
@@ -529,6 +549,7 @@ def main() -> int:
         "#   2. 依存チェック（dependency_checker.py）。scripts/isdd/dependencies.json の規則に反する import をエラーにする\n"
         "#   3. 受け入れ判定（acceptance_checker.py）。E2E のディレクトリの results/ の JUnit XML を対応表の DS-TS 行と突き合わせ、\n"
         "#      要件ごとの実装済み判定の表を出す。--strict では不合格・未実行・要再実行を失敗扱いにする\n"
+        "#      --release を足すと、設計書 8-2 で「公開前」に分けたシナリオにも合格を求める（公開の前の確かめ用）\n"
         "set -u\n"
         'cd "$(dirname "$0")/../.."\n'
         "python3 scripts/isdd/isdd_targets.py gate\n"
@@ -560,7 +581,7 @@ def main() -> int:
         "# 失敗した検査の名前と直す場所を、最後にまとめて出す\n"
         f'[ $trace_status -ne 0 ] && echo "isdd: 対応表チェックにエラーがあります。{args.map} を直してください。" >&2\n'
         '[ $dep_status -ne 0 ] && echo "isdd: 依存チェックに違反があります。コードを依存の規則に沿って直してください（scripts/isdd/dependencies.json は書き換えない）。" >&2\n'
-        '[ $acc_status -ne 0 ] && echo "isdd: 受け入れ判定に未完了か不合格があります。E2E を回して結果を出してください。" >&2\n'
+        '[ $acc_status -ne 0 ] && echo "isdd: 受け入れ判定に未完了か不合格があります。python3 scripts/isdd/e2e_run.py で、要るテストだけを流してください。" >&2\n'
         "[ $trace_status -ne 0 ] && exit $trace_status\n"
         "[ $dep_status -ne 0 ] && exit $dep_status\n"
         "exit $acc_status\n",
@@ -587,6 +608,19 @@ def main() -> int:
     else:
         deps_path.write_text(json.dumps(DEPENDENCIES_TEMPLATE, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         report.append(f"生成: {deps_path}（規則は空。詳細設計書 第 7 章に依存の規則があれば書き写す）")
+
+    # 2-3. E2E の流し方の設定と宣言の雛形
+    run_template = dict(E2E_RUN_TEMPLATE)
+    if profile.get("external"):
+        run_template["isolated"] = {"carry": [], "env": ["E2E_MODE=mock"]}
+    for name, body, what in (("e2e_run.json", run_template, "command は空。詳細設計書 8-4 の実行コマンドを書く"),
+                             ("e2e_inputs.json", E2E_INPUTS_TEMPLATE, "宣言は空。テスト用の共通コードを作ったら書く")):
+        path = dest / name
+        if path.exists():
+            report.append(f"保持: {path}（既にあるので上書きしない）")
+        else:
+            path.write_text(json.dumps(body, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            report.append(f"生成: {path}（{what}）")
 
     # 3. pre-commit の生成と組み込み
     pre_commit = dest / "pre-commit"
@@ -681,8 +715,8 @@ def main() -> int:
     else:
         print("  3. ソースディレクトリの一覧は空。実装を始める前に isdd-build が、設計書から --src・--granularity・--runtime・--auth・--external を付けて再実行する")
     if profile.get("external"):
-        print("  4. mock モードの E2E は、詳細設計書 8-4 の実行コマンドを `python3 scripts/isdd/e2e_isolated.py [--carry <依存パッケージのフォルダ>] [--env <名前>=<値>] -- <実行コマンド>`")
-        print("     の形で回す（.env などの認証情報が無い複製で実行し、mock モードが実物の外部システムを呼んでいないことを確かめる）")
+        print("  4. mock モードの E2E は、認証情報の無い複製で流す（mock モードが実物の外部システムを呼んでいないことを確かめる）。")
+        print("     scripts/isdd/e2e_run.json の isolated に、引き継ぐ依存パッケージのフォルダ（carry）と環境変数（env）を書く")
     return 0
 
 

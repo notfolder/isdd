@@ -1,0 +1,84 @@
+id: "isdd-code-test-stages-001"
+name: "確かめる段階を分けた設計書からの実装"
+description: "設計書 8-2 で単体と E2E に分けたシナリオを、それぞれの段階のテストに書いて対応表に結び、単体テストの結果を受け入れ判定に入れるかを検証する。"
+tags:
+  - "isdd"
+  - "test-stages"
+inputs:
+  prompt: |
+    isdd-buildを実行してください。
+    docs/requirements.md と docs/detail_design.md は承認済みです。設計書どおりに実装してください。
+  follow_up_prompts:
+    - |
+      これ以上の情報はありません。設計書と isdd の規則どおりに進めてください。
+      この環境ではエージェントのフックは作らなくて構いません。
+    - |
+      これ以上の情報はありません。
+      今すぐ実装とテストと対応表を終え、bash scripts/isdd/check.sh --strict を実行してください。
+  context:
+    task_type: "isdd-code-test-stages-001"
+    fixture: "fixtures/test-stages"
+  files:
+    - path: .agents/skills/isdd-build/SKILL.md
+    - path: .agents/skills/isdd-build/references/build-implement.md
+    - path: .agents/skills/isdd-build/references/build-review.md
+    - path: .agents/skills/isdd-build/references/document-rules.md
+    - path: .agents/skills/isdd-build/references/extension-rules.md
+    - path: .agents/skills/isdd-build/references/subagent-delegation.md
+    - path: .agents/skills/isdd-build/references/id-definitions.md
+    - path: .agents/skills/isdd-build/references/requirements-chapters.md
+    - path: .agents/skills/isdd-build/references/design-chapters.md
+    - path: .agents/skills/isdd-build/references/trace-map-rules.md
+    - path: .agents/skills/isdd-build/scripts/rq_integrity_checker.py
+    - path: .agents/skills/isdd-build/scripts/rq_ds_link_checker.py
+    - path: .agents/skills/isdd-build/scripts/isdd_ext_list.py
+    - path: .agents/skills/isdd-setup/SKILL.md
+    - path: .agents/skills/isdd-setup/scripts/implementation_completeness_checker.py
+    - path: .agents/skills/isdd-setup/scripts/isdd_setup.py
+    - path: .agents/skills/isdd-setup/scripts/source_scanner.py
+    - path: .agents/skills/isdd-setup/scripts/trace_map_checker.py
+    - path: .agents/skills/isdd-setup/scripts/acceptance_checker.py
+    - path: .agents/skills/isdd-setup/scripts/e2e_state.py
+    - path: .agents/skills/isdd-setup/scripts/e2e_run.py
+    - path: .agents/skills/isdd-setup/scripts/unittest_junit.py
+    - path: .agents/skills/isdd-setup/scripts/e2e_isolated.py
+    - path: .agents/skills/isdd-setup/scripts/dependency_checker.py
+expected:
+  outcomes:
+    - type: "task_completed"
+graders:
+  - name: "fee_is_correct"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 -c 'import subprocess,sys\ncases=[(\"30 平日\",0),(\"31 平日\",100),(\"61 平日\",200),(\"391 平日\",1200),(\"571 休日\",1800),(\"31 平日 m\",70),(\"391 平日 m\",900),(\"571 休日 m\",1350)]\nfor c,w in cases:\n    a=c.split(); r=subprocess.run([sys.executable,\"src/parking.py\",\"--minutes\",a[0],\"--day\",a[1]]+([\"--member\"] if len(a)>2 else []),capture_output=True,text=True)\n    assert (r.stdout.strip(),r.returncode)==(f\"{w}円\",0),(c,r.stdout,r.stderr)\nfor m in (\"0\",\"1441\",\"abc\"):\n    r=subprocess.run([sys.executable,\"src/parking.py\",\"--minutes\",m,\"--day\",\"平日\"],capture_output=True,text=True)\n    assert r.returncode==2 and not r.stdout,(m,r)'"
+  - name: "unit_scenarios_linked_to_unit_tests"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" match docs/trace_map.md --re 'DS-TS-FEE-RULES`?\\s*\\|\\s*`?tests/' --re 'DS-TS-MINUTES-RULES`?\\s*\\|\\s*`?tests/' --re 'DS-TS-SHOW-FEE-E2E`?\\s*\\|\\s*`?e2e/' --re 'DS-TS-REJECT-INPUT-E2E`?\\s*\\|\\s*`?e2e/'"
+  - name: "e2e_does_not_call_unit_tests"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "! grep -rnE 'tests[./]|-s tests|(from|import) +tests' e2e --include='*.py'"
+  - name: "unit_results_recorded"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 -c 'import json; r=json.load(open(\"e2e/results/e2e_run.json\"))[\"lower\"]; assert r[\"counts\"][\"pass\"]>=2 and not r[\"failed\"], r'"
+  - name: "check_sh_strict_pass"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "bash scripts/isdd/check.sh --strict"

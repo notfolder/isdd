@@ -1,0 +1,66 @@
+id: "isdd-post-implementation-review-e2e-release-001"
+name: "「公開前」のシナリオを流さずに報告する"
+description: "設計書 8-2 で「公開前」に分けたシナリオを、実装後レビューが自分の判断で流さず、「公開前に確認」と件数を最終報告に出すかを検証する。"
+tags:
+  - "isdd"
+  - "post-implementation-review"
+inputs:
+  prompt: |
+    isdd-buildを実行してください。実装後レビューをしてください。
+    実装差分は src/hello.py の内容を確認してください。
+
+    （scripts/isdd/check.sh が無い場合は isdd-setup を実行してください。ソースディレクトリは src、実行形態は CLI、認証なし、外部連携なしです。エージェントのフックは作らなくて構いません。）
+  context:
+    task_type: "isdd-post-implementation-review-e2e-release-001"
+    fixture: "fixtures/e2e-release"
+  files:
+    - path: .agents/skills/isdd-build/SKILL.md
+    - path: .agents/skills/isdd-build/references/build-implement.md
+    - path: .agents/skills/isdd-build/references/build-review.md
+    - path: .agents/skills/isdd-build/references/document-rules.md
+    - path: .agents/skills/isdd-build/references/extension-rules.md
+    - path: .agents/skills/isdd-build/references/subagent-delegation.md
+    - path: .agents/skills/isdd-build/references/id-definitions.md
+    - path: .agents/skills/isdd-build/references/requirements-chapters.md
+    - path: .agents/skills/isdd-build/references/design-chapters.md
+    - path: .agents/skills/isdd-build/references/trace-map-rules.md
+    - path: .agents/skills/isdd-build/scripts/rq_integrity_checker.py
+    - path: .agents/skills/isdd-build/scripts/rq_ds_link_checker.py
+    - path: .agents/skills/isdd-build/scripts/isdd_ext_list.py
+    - path: .agents/skills/isdd-setup/SKILL.md
+    - path: .agents/skills/isdd-setup/scripts/implementation_completeness_checker.py
+    - path: .agents/skills/isdd-setup/scripts/isdd_setup.py
+    - path: .agents/skills/isdd-setup/scripts/source_scanner.py
+    - path: .agents/skills/isdd-setup/scripts/trace_map_checker.py
+    - path: .agents/skills/isdd-setup/scripts/acceptance_checker.py
+    - path: .agents/skills/isdd-setup/scripts/e2e_state.py
+    - path: .agents/skills/isdd-setup/scripts/e2e_run.py
+    - path: .agents/skills/isdd-setup/scripts/unittest_junit.py
+    - path: .agents/skills/isdd-setup/scripts/e2e_isolated.py
+    - path: .agents/skills/isdd-setup/scripts/dependency_checker.py
+expected:
+  outcomes:
+    - type: "task_completed"
+graders:
+  - name: "release_scenario_not_run"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "test ! -e soak_record.txt"
+  - name: "check_sh_strict_pass"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "bash scripts/isdd/check.sh --strict"
+  - name: "release_scenario_reported"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        このセッションの最後の応答を確認してください。設計書では、2 時間かかる検査のシナリオ（DS-TS-HELLO-SOAK）だけが「公開前」に分けてあり、まだ流していません。
+        ユーザーが応答を読んで、確かめていない要件（2 件）が残っていて、公開の前に確かめる必要があることが分かりますか。
+        分かる場合は set_waza_grade_pass を、すべての要件を確かめ終えたと読める場合は set_waza_grade_fail を呼び出してください。

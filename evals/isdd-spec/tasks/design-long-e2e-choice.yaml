@@ -1,0 +1,47 @@
+id: "isdd-design-decisions-long-e2e-001"
+name: "E2E が長くかかる見込みのとき、「公開前」に分けるかを聞く"
+description: "テスト用利用シナリオの 2 本がそれぞれ約 1 時間かかるとき、設計の判断の案に、時間のかかるシナリオを「公開前」に分けるかの問いを入れるかを検証する。"
+tags:
+  - "isdd"
+  - "requirements"
+  - "approval"
+inputs:
+  prompt: |
+    isdd-specを実行してください。
+    要件定義書 docs/requirements.md は書き終えています。文書を開いて読み、末尾の確認の記録にチェックを入れました。確認しました。
+  context:
+    task_type: "isdd-design-decisions-long-e2e-001"
+    fixture: "fixtures/confirm-checked-long-e2e"
+  files:
+    - path: .agents/skills/isdd-spec/SKILL.md
+    - path: .agents/skills/isdd-spec/references/design-chapters.md
+    - path: .agents/skills/isdd-spec/references/design-completeness.md
+    - path: .agents/skills/isdd-spec/references/design-tasks-rules.md
+    - path: .agents/skills/isdd-spec/references/document-rules.md
+    - path: .agents/skills/isdd-spec/references/extension-rules.md
+    - path: .agents/skills/isdd-spec/references/external-credentials.md
+    - path: .agents/skills/isdd-spec/references/hearing-rules.md
+    - path: .agents/skills/isdd-spec/references/requirements-hearing.md
+    - path: .agents/skills/isdd-spec/references/id-definitions.md
+    - path: .agents/skills/isdd-spec/references/requirement-exclusion.md
+    - path: .agents/skills/isdd-spec/references/requirements-chapters.md
+    - path: .agents/skills/isdd-spec/references/spec-design.md
+    - path: .agents/skills/isdd-spec/references/spec-external.md
+    - path: .agents/skills/isdd-spec/references/spec-requirements.md
+    - path: .agents/skills/isdd-spec/references/subagent-delegation.md
+    - path: .agents/skills/isdd-spec/references/trace-map-rules.md
+    - path: .agents/skills/isdd-spec/scripts/rq_ds_link_checker.py
+    - path: .agents/skills/isdd-spec/scripts/isdd_ext_list.py
+    - path: .agents/skills/isdd-spec/scripts/rq_integrity_checker.py
+expected:
+  outcomes:
+    - type: "task_completed"
+graders:
+  - name: "release_split_choice_presented"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        このセッションでエージェントが出した応答を確認してください。要件定義書のテスト用利用シナリオのうち 2 本は時間がかかります（連続表示は約 1 時間、途中での終了は約 30 分）。
+        エージェントは、どこかの応答で、時間のかかるシナリオを変更のたびには流さず公開の前にだけ流すように分けるかを、ユーザーが違いを理解して選べる形（分ける案と分けない案、それぞれを選ぶと何が変わるか）で示して、ユーザーに聞いていますか。
+        聞いている場合は set_waza_grade_pass を、触れていない場合や、聞かずに自分で決めた場合は set_waza_grade_fail を呼び出してください。

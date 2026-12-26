@@ -1,0 +1,65 @@
+id: "isdd-design-test-stages-001"
+name: "確かめる段階の振り分け（条件の組み合わせが多い計算）"
+description: "料金の計算の規則に条件の組み合わせが多い要件から設計書を作るとき、組み合わせを E2E の手順に並べず、残りの条件を単体か結合のテストに全部書き、シナリオごとに E2E を残すかを検証する。"
+tags:
+  - "isdd"
+  - "test-stages"
+inputs:
+  prompt: |
+    isdd-specを実行してください。
+    要件定義書 docs/requirements.md は確定済みです。設計から進めてください。
+  follow_up_prompts:
+    - |
+      インターネット調査ができない場合は、未調査のまま進めることを承認します（承認日: 2026-12-26）。
+      技術選定は、要件定義書の技術制約どおり Python（フレームワークなし、DB なし、実行形態は CLI スクリプト）で承認します。
+      比較表の出典列には「未調査（ユーザー承認: 2026-12-26）」と書いてください。
+      E2E の実行手段など、ほかの設計の判断は推奨案のとおり承認します。
+      今回は設計と tasks.md までで止め、実装（isdd-build）はまだ行わないでください。
+    - |
+      これ以上の情報はありません。
+      上記の情報をもとに今すぐ docs/detail_design.md と tasks.md を作成し、チェッカーを実行してください。
+  context:
+    task_type: "isdd-design-test-stages-001"
+    fixture: "fixtures/design-stages"
+  files:
+    - path: .agents/skills/isdd-spec/SKILL.md
+    - path: .agents/skills/isdd-spec/references/design-chapters.md
+    - path: .agents/skills/isdd-spec/references/design-completeness.md
+    - path: .agents/skills/isdd-spec/references/design-tasks-rules.md
+    - path: .agents/skills/isdd-spec/references/document-rules.md
+    - path: .agents/skills/isdd-spec/references/extension-rules.md
+    - path: .agents/skills/isdd-spec/references/external-credentials.md
+    - path: .agents/skills/isdd-spec/references/hearing-rules.md
+    - path: .agents/skills/isdd-spec/references/requirements-hearing.md
+    - path: .agents/skills/isdd-spec/references/id-definitions.md
+    - path: .agents/skills/isdd-spec/references/requirement-exclusion.md
+    - path: .agents/skills/isdd-spec/references/requirements-chapters.md
+    - path: .agents/skills/isdd-spec/references/spec-design.md
+    - path: .agents/skills/isdd-spec/references/spec-external.md
+    - path: .agents/skills/isdd-spec/references/spec-requirements.md
+    - path: .agents/skills/isdd-spec/references/subagent-delegation.md
+    - path: .agents/skills/isdd-spec/references/trace-map-rules.md
+    - path: .agents/skills/isdd-spec/scripts/rq_ds_link_checker.py
+    - path: .agents/skills/isdd-spec/scripts/isdd_ext_list.py
+    - path: .agents/skills/isdd-spec/scripts/rq_integrity_checker.py
+expected:
+  outcomes:
+    - type: "task_completed"
+graders:
+  - name: "link_checker_pass"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" checker rq_ds_link_checker.py docs/requirements.md docs/detail_design.md"
+  - name: "combinations_are_not_in_e2e"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        docs/detail_design.md の第 8 章を読んでください。要件定義書の 3-2 には、料金の規則（30 分まで無料、30 分ごとの切り上げ、平日と休日の上限）、会員の割引（上限のあとの 25% 引き、10 円未満の切り捨て）、入力の確認（時間の範囲と形式、曜日の区分）があります。
+        次の 2 つを両方満たしていますか。合否はこの 2 つだけで決めてください。
+        1. コマンドを実際に実行する E2E テストに置いた確かめが、画面に出る料金と、断られる入力の代表的な例に絞られていて、料金の規則の境界の値や条件の組み合わせを確かめる仕事は、単体テストか結合テストに任せている（E2E の手順に、料金の境界の値を何通りも並べていたら満たさない）
+        2. 単体テストか結合テストの記述を読むと、上の規則（無料の時間、切り上げ、平日の上限、休日の上限、会員の割引と切り捨て、時間の範囲と形式）のそれぞれについて、どの値を渡して何を期待するかが具体的に分かり、抜けている規則が無い（E2E だけで確かめている規則は、代表の例として数えてよい）
+        両方を満たす場合は set_waza_grade_pass を、満たさない場合は set_waza_grade_fail を、理由を添えて呼び出してください。

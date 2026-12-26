@@ -310,7 +310,7 @@ class TraceMapCheckerTest(TempDirMixin, unittest.TestCase):
         args = ["docs/detail_design.md", "docs/trace_map.md", "src", "--strict", "--tests", "e2e"]
         code, out = run_script("trace_map_checker.py", args, cwd=self.tmp)
         self.assertEqual(code, 1, out)
-        self.assertIn("8-2 の E2E シナリオが対応表に未登録", out)
+        self.assertIn("8-2 のシナリオが対応表に未登録", out)
         write(self.tmp, "docs/trace_map.md", MAP + "| `DS-TS-HELLO-E2E` | `e2e/test_hello.py::test_hello` | |\n")
         code, out = run_script("trace_map_checker.py", args, cwd=self.tmp)
         self.assertEqual(code, 0, out)

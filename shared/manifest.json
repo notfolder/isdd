@@ -79,6 +79,8 @@
         "dependency_checker.py",
         "git_check.py",
         "acceptance_checker.py",
+        "e2e_state.py",
+        "e2e_run.py",
         "unittest_junit.py",
         "e2e_isolated.py",
         "implementation_completeness_checker.py",

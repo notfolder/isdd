@@ -31,8 +31,10 @@ E2E Isolated Runner（mock モードの E2E を、認証情報の無い複製で
   ホームフォルダとキーチェーンにある認証情報（~/.aws、~/.netrc、gh のログインなど）は残る。
   --carry したフォルダの中の認証情報も残る。
 
+止められたとき（INT・TERM）は、実行したコマンドに伝えて後片付けを待ち、そこまでの結果を元のフォルダへ戻してから複製を消す。
+
 終了コード:
-  実行したコマンドの終了コード。git のリポジトリでない・コマンドが無いなど、実行できないときは 2。
+  実行したコマンドの終了コード。止められたときは 130（INT）か 143（TERM）。git のリポジトリでない・コマンドが無いなど、実行できないときは 2。
 """
 
 import json
@@ -44,6 +46,10 @@ import tempfile
 import time
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
+
+sys.dont_write_bytecode = True  # プロジェクトの scripts/isdd/ に __pycache__ を作らない（コミットに混ざるため）
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import e2e_state  # noqa: E402
 
 # 複製で実行した記録。受け入れ判定（acceptance_checker.py）が、外部連携のあるプロジェクトでこの記録を確かめる
 RUN_RECORD = 'isolated_run.json'
@@ -93,8 +99,10 @@ def build_env(extra: List[str]) -> Tuple[Dict[str, str], List[str]]:
     return env, missing
 
 
-def collect_results(copy_root: Path, root: Path, results_dir: str) -> List[str]:
-    """複製の中にできた結果のファイルを、元のフォルダの同じ場所へ戻す"""
+def collect_results(copy_root: Path, root: Path, results_dir: str, seen: Optional[Dict[str, Tuple[int, int]]] = None,
+                    look_only: bool = False) -> List[str]:
+    """複製の中にできた結果のファイルを、元のフォルダの同じ場所へ戻す。seen を渡すと、前に戻したときから変わったものだけを戻す。
+    look_only は、戻さずに、いまあるものを seen に覚える"""
     src_dir = copy_root / results_dir
     moved: List[str] = []
     if not src_dir.is_dir():
@@ -103,11 +111,48 @@ def collect_results(copy_root: Path, root: Path, results_dir: str) -> List[str]:
         if not src.is_file():
             continue
         rel = src.relative_to(copy_root)
+        try:
+            state = src.stat()
+        except OSError:   # 流している間にテストが消した
+            continue
+        mark = (state.st_mtime_ns, state.st_size)
+        if seen is not None:
+            if seen.get(rel.as_posix()) == mark:
+                continue
+            seen[rel.as_posix()] = mark
+        if look_only:
+            continue
         dst = root / rel
         dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(str(src), str(dst))
+        try:
+            shutil.copy2(str(src), str(dst))
+        except FileNotFoundError:
+            continue
         moved.append(rel.as_posix())
     return moved
+
+
+def make_copy(root: Path, copy_root: Path, carry: List[str]) -> Tuple[Optional[List[str]], List[str], List[str]]:
+    """git に入るファイルを複製し、carry をリンクにする。(複製したファイル, 引き継いだフォルダ, 無かったフォルダ)。git が無ければ先頭が None"""
+    files = tracked_and_unignored_files(root)
+    if files is None:
+        return None, [], []
+    carried = [c for c in carry if (root / c).exists()]
+    # 引き継ぐフォルダの中のファイルは複製しない（リンクで参照する）
+    files = [f for f in files if not any(f == c or f.startswith(c + '/') for c in carried)]
+    copy_tree(root, copy_root, files)
+    for c in carried:
+        link = copy_root / c
+        link.parent.mkdir(parents=True, exist_ok=True)
+        os.symlink(str(root / c), str(link))
+    return files, carried, [c for c in carry if c not in carried]
+
+
+def write_run_record(root: Path, results_dir: str, command, exit_code: int, env: Dict[str, str]) -> None:
+    record = root / results_dir / RUN_RECORD
+    record.parent.mkdir(parents=True, exist_ok=True)
+    record.write_text(json.dumps({'at': time.time(), 'command': command, 'exit_code': exit_code,
+                                  'env': sorted(env)}, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 
 
 def main() -> int:
@@ -145,24 +190,14 @@ def main() -> int:
 
     root = Path.cwd().resolve()
     print("E2E Isolated Runner（認証情報の無い複製で実行）\n" + "=" * 50)
-    files = tracked_and_unignored_files(root)
-    if files is None:
-        print("✗ git のリポジトリではないので、複製するファイルを決められません（git init してから実行する）")
-        return 2
-    carried = [c for c in carry if (root / c).exists()]
-    skipped_carry = [c for c in carry if c not in carried]
-    # 引き継ぐフォルダの中のファイルは複製しない（リンクで参照する）
-    files = [f for f in files if not any(f == c or f.startswith(c + '/') for c in carried)]
-
     copy_root = Path(tempfile.mkdtemp(prefix='isdd-e2e-'))
     try:
-        count = copy_tree(root, copy_root, files)
-        for c in carried:
-            link = copy_root / c
-            link.parent.mkdir(parents=True, exist_ok=True)
-            os.symlink(str(root / c), str(link))
+        files, carried, skipped_carry = make_copy(root, copy_root, carry)
+        if files is None:
+            print("✗ git のリポジトリではないので、複製するファイルを決められません（git init してから実行する）")
+            return 2
         env, missing_env = build_env(extra_env)
-        print(f"複製: {count} ファイル → {copy_root}")
+        print(f"複製: {len(files)} ファイル → {copy_root}")
         print(f"引き継いだフォルダ: {', '.join(carried) if carried else '無し'}")
         if skipped_carry:
             print(f"⚠ 引き継ぐフォルダが無い: {', '.join(skipped_carry)}")
@@ -171,26 +206,26 @@ def main() -> int:
         print(f"渡した環境変数: {', '.join(sorted(env))}")
         print(f"実行: {' '.join(command)}\n" + "-" * 50, flush=True)
         try:
-            proc = subprocess.run(command, cwd=str(copy_root), env=env)
+            code, stopped = e2e_state.run_child(command, str(copy_root), env)
         except OSError as e:
             print(f"✗ コマンドを実行できません: {e}")
             return 2
         moved = collect_results(copy_root, root, results_dir)
-        record = root / results_dir / RUN_RECORD
-        record.parent.mkdir(parents=True, exist_ok=True)
-        record.write_text(json.dumps({'at': time.time(), 'command': command, 'exit_code': proc.returncode,
-                                      'env': sorted(env)}, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+        write_run_record(root, results_dir, command, code, env)
         print("-" * 50)
         if moved:
             print(f"結果を戻した: {', '.join(moved)}")
         else:
             print(f"⚠ 結果のファイルが {results_dir}/ にできていない（実行コマンドの出力先を確かめる）")
-        if proc.returncode == 0:
+        if stopped:
+            print("✗ 途中で止められた（結果は、止まる前に書かれた分だけ）")
+            return 128 + stopped
+        if code == 0:
             print("✓ 認証情報の無い複製で、コマンドは成功しました")
         else:
-            print(f"✗ コマンドが終了コード {proc.returncode} で終わりました。作業中のフォルダでは通るのにここで失敗するテストは、"
+            print(f"✗ コマンドが終了コード {code} で終わりました。作業中のフォルダでは通るのにここで失敗するテストは、"
                   ".env などの認証情報か、git に入っていないファイルに頼っています（mock モードが実物を呼んでいないかを確かめる）")
-        return proc.returncode
+        return code
     finally:
         if keep:
             print(f"複製を残した: {copy_root}")

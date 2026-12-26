@@ -9,7 +9,7 @@ description: >
 license: MIT
 compatibility: Requires Python 3.9 or later (standard library only; tested on 3.9 to 3.15), bash and ssh. Database investigation additionally requires SQLAlchemy and a database driver
 metadata:
-  version: "v2.12.0"
+  version: "v2.13.0"
 ---
 
 # isdd-operations — 運用スキル

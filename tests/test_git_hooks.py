@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -373,6 +374,24 @@ class PushTest(HookRepo):
         self.write_rules("nothing")
         self.save("rewrite", "--no-verify")
 
+    # 設計書の「依存してよい先」が「無し」の規則に allow: [] を足すだけの変更は、登録が無くても通る。外す変更は止まる
+    def test_following_design_none_is_not_a_rewrite(self):
+        write(self.root, DESIGN, "| DS-ID |\n|---|\n| `DS-MD-HELLO` |\n\n## 7. コード設計\n\n"
+              "| 依存元 | 依存してよい先 | 依存してはいけない先 | 理由 |\n|---|---|---|---|\n| `src` | 無し | requests | |\n")
+        self.save("design", "--no-verify")
+        self.publish()
+        self.ok("checkout", "-q", "-b", "follow")
+        write(self.root, RULES, '{"rules": [{"from": "src", "allow": [], "deny": ["requests"]}]}')
+        self.save("follow design")
+        self.pushed()
+        self.ok("push", "-q", "--no-verify", "origin", "HEAD:main")
+        self.ok("fetch", "-q", "origin")
+        self.pushed()
+        self.ok("checkout", "-q", "-b", "loosen")
+        write(self.root, RULES, '{"rules": [{"from": "src", "deny": ["requests"]}]}')
+        self.save("loosen", "--no-verify")
+        self.stopped(self.push(), "変更の登録なしに書き換えられています")
+
     # 要件 9: 登録の無い書き換えは止まる
     def test_unregistered_rewrites_stop(self):
         self.feature()
@@ -510,6 +529,20 @@ class TwoProjectsPushTest(PushTest):
         cls.run_git("add", "-A")
         cls.run_git("commit", "-q", "--no-verify", "-m", "two")
         cls.run_git("branch", "-f", "feature")
+
+
+class LowerTestDataTest(unittest.TestCase):
+    def test_check_reads_the_data_of_unit_tests(self):
+        """対応表が指す単体テストのフォルダは、画像などのデータも一時フォルダへ取り出す"""
+        code = ("import sys; sys.path.insert(0, %r); import git_check; from pathlib import Path; "
+                "dirs = ['src', 'e2e', 'scripts/isdd']; lower = git_check.lower_dirs(Path('.'), dirs); "
+                "print(lower, git_check.is_read('tests/data/a.png', dirs), git_check.is_read('tests/data/a.png', dirs + lower))"
+                % str(REPO / "shared" / "scripts"))
+        with tempfile.TemporaryDirectory() as tmp:
+            write(Path(tmp), "docs/trace_map.md", "| DS-ID | 修飾名 | 備考 |\n|---|---|---|\n| `DS-TS-A` | `e2e/test_a.py::test_a` | |\n"
+                  "| `DS-TS-B` | `tests/test_b.py::test_b` | |\n| `DS-FN-C` | `lib/c.py::c` | |\n")
+            out = subprocess.run([sys.executable, "-c", code], cwd=tmp, capture_output=True, text=True)
+        self.assertEqual(out.stdout.strip(), "['tests'] False True", out.stderr)
 
 
 if __name__ == "__main__":

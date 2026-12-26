@@ -10,7 +10,7 @@ description: >
 license: MIT
 compatibility: Requires Python 3.9 or later (standard library only; tested on 3.9 to 3.15) and bash
 metadata:
-  version: "v2.12.0"
+  version: "v2.13.0"
 ---
 
 # isdd-setup — 対応表チェック導入スキル
@@ -30,7 +30,7 @@ isdd は特定のエージェントに依存しない。`AGENTS.md`・`CLAUDE.md
 | `scripts/trace_map_checker.py`、`scripts/source_scanner.py` | 対応表チェッカーと、ソースを読む共通の処理（プロジェクトの `scripts/isdd/` に複製する） |
 | `scripts/dependency_checker.py` | 依存チェッカー（同上。設計書第 7 章の依存の規則で import を確かめる） |
 | `scripts/git_check.py` | git のフックが呼ぶ検査（同上。コミットに入る中身と、push するブランチの中身を調べる） |
-| `scripts/acceptance_checker.py` | 受け入れ判定のチェッカー（同上。E2E の結果を読む） |
+| `scripts/acceptance_checker.py` | 受け入れ判定のチェッカー（同上。テストの結果を読む） |
 | `scripts/implementation_completeness_checker.py` | 実装完了チェッカー（同上） |
 | `scripts/isdd_settings.py`、`scripts/isdd_ext_list.py` | 設定値を決める（作業の決まりを使うかと、コミットメッセージに入れる issue の書き方 `commit.ref` を、`isdd_setup.py` が読む） |
 
@@ -48,6 +48,9 @@ isdd は特定のエージェントに依存しない。`AGENTS.md`・`CLAUDE.md
 | `scripts/isdd/pre-merge-commit`・`pre-push` と、同じ場所の同じ名前のフック | 衝突の無いマージのときに `pre-commit` と同じ検査をする。push のときに、登録の無い依存の規則の書き換えと、push するブランチの先頭の `check.sh` のエラーを見つけて止める。置き方は `pre-commit` と同じ |
 | `scripts/isdd/commit-msg` と、同じ場所の `commit-msg` | 作業の決まり（`isdd-ext-*` の workflow）を使うときだけ作る。コミットメッセージに issue の番号（設定値 `commit.ref` の形）が無いコミットを拒否する。マージと取り消しのコミットは通す |
 | `scripts/isdd/e2e_isolated.py` | 外部連携があるときだけ複製する。git に入るファイルだけを一時フォルダへ複製し、`.env` の無い状態で `mock` モードの E2E を実行して、実物の外部システムを呼ぶテストを失敗させる |
+| `scripts/isdd/e2e_run.py`、`e2e_state.py` | E2E を流す入口。要るテストファイルだけを流し、1 ファイル終わるたびに結果とファイルの中身の記録を残す。受け入れ判定がその記録を読む |
+| `scripts/isdd/e2e_run.json` | E2E の流し方の設定。スクリプトは `command` が空の雛形を無いときだけ作り、`isdd-build` が設計書 8-4 の実行コマンドと、`lower_commands`（要件の確かめに使う単体・結合テストの、8-1 の実行コマンド）を書く。再実行でも上書きしない |
+| `scripts/isdd/e2e_inputs.json` | テスト用の共通コードごとの、使うテストの宣言。スクリプトは空の雛形を無いときだけ作り、`isdd-build` が書く。再実行でも上書きしない |
 | `scripts/isdd/completeness.json` | 実装完了チェックの設定。実行形態・認証の有無・外部連携の有無を記録し、docker compose や「初期ユーザー」を要求するかを決める。`--runtime`・`--auth`・`--external` を渡したときだけ書く |
 | エージェントのフック設定 | 応答終了時に `bash scripts/isdd/check.sh` を実行し、エラーの結果をエージェント自身に渡す。作れる環境で、ユーザーが作ると答えたときだけ作る |
 
@@ -78,7 +81,7 @@ isdd は特定のエージェントに依存しない。`AGENTS.md`・`CLAUDE.md
    以前の版が `AGENTS.md`・`CLAUDE.md` に追記した規則（`<!-- isdd-setup:begin -->` から `<!-- isdd-setup:end -->` まで）があれば、スクリプトがその部分だけを消す。消したあとに以前の版が作った見出しだけが残るファイルは、ファイルごと消す。指示ファイルの残りの部分は利用者のものなので、手で直さない。
 
    出力の「省略」「削除」「注意」「保持」「登録」の行は、そのまま報告に写す（`.git` が無い、既存のフックがあるので git の設定に登録した、`core.hooksPath` の場所に書き込めない、実行形態が未指定、`dependencies.json` が既にある、など）。
-3. 詳細設計書の値を渡したときは、第 7 章の依存の規則を `scripts/isdd/dependencies.json` に書き写す。表の 1 行を `{"from": 依存元, "allow": [依存してよい先], "deny": [依存してはいけない先], "reason": 理由}` の 1 要素にする（`allow` か `deny` の片方だけでよい）。規則が無ければ、雛形の `"rules": []` のままにする。既にファイルがあれば、第 7 章と合っているか見て、違えば第 7 章に合わせる。書き方は `dependency_checker.py` の先頭に書いてある。
+3. 詳細設計書の値を渡したときは、第 7 章の依存の規則を `scripts/isdd/dependencies.json` に書き写す。表の 1 行を `{"from": 依存元, "allow": [依存してよい先], "deny": [依存してはいけない先], "reason": 理由}` の 1 要素にする（`allow` か `deny` の片方だけでよい）。「依存してよい先」が「無し」なら `"allow": []` と書き、空欄なら `allow` を書かない。規則が無ければ、雛形の `"rules": []` のままにする。既にファイルがあれば、第 7 章と合っているか見て、違えば第 7 章に合わせる。書き方は `dependency_checker.py` の先頭に書いてある。
 4. チェッカーが動くことを確かめる。
 
    ```bash
