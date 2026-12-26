@@ -1,11 +1,12 @@
 """acceptance_checker.py の単体テスト（trace-map-rules.md「受け入れ判定」、design-chapters.md 8-4 の規則から書く）"""
 
 import os
+import sys
 import time
 import unittest
 from pathlib import Path
 
-from helpers import TempDirMixin, run_script, write
+from helpers import SCRIPTS, TempDirMixin, run_script, write
 
 REQ = """
 ## 3. 機能要件
@@ -421,6 +422,21 @@ class AcceptanceCheckerTest(TempDirMixin, unittest.TestCase):
         self.assertRegex(out, r"\| `RQ-OP-RESTORE-DRILL` \|.*\| 未確認（手動） \|")
         self.assertIn("確認済み（手動） 1 / 未確認（手動） 1 / 検証方法なし 1", out)
         self.assertIn("実装済み 5 / 不合格 0 / 未検証 0（全 8）", out)
+
+    # 画面のボタンの文字「[削除]」「[追加]」は区分ではない。区分と読むと、その行のシナリオと要件が検査から外れる
+    def test_button_labels_are_not_change_marks(self):
+        sys.path.insert(0, str(SCRIPTS))
+        try:
+            import acceptance_checker as checker
+        finally:
+            sys.path.pop(0)
+        button = "| `RQ-TS-VERIFY-CANCEL` | 取消 | 注文あり | 一覧で [削除] を押す | 消える | `RQ-FT-CANCEL-ORDER` | `RQ-BK-X` |"
+        for name, row, deleted in (("requirements.md", button, False),
+                                   ("change_requirements.md", button.replace("| 取消 |", "| [追加] 取消 |"), False),
+                                   ("change_requirements.md", button.replace("| 取消 |", "| [削除] | 取消 |"), True)):
+            path = write(self.tmp, name, row + "\n")
+            self.assertEqual(row not in checker._active_lines(path), deleted, row)
+            self.assertEqual("RQ-FT-CANCEL-ORDER" in checker._deleted_ids(path, checker.RQ_PATTERN), deleted, row)
 
     # 進行中の変更: 変更要件定義書・変更設計書の [追加] の行を重ね、[削除] の行は読まない
     def test_active_change_overlay(self):

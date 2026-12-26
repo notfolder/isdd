@@ -122,7 +122,8 @@ class Repo:
             self.put(rel, text)
         self.put("scripts/isdd/targets.json", '{"src": ["src"], "granularity": "function", "e2e_dir": "e2e"}\n')
         shutil.copy(str(SCRIPTS / "source_scanner.py"), str(root / "scripts" / "isdd" / "source_scanner.py"))
-        self.git("init", "-q", "-b", "main")
+        if not (root.parent / ".git").exists():  # あれば、リポジトリのサブフォルダのプロジェクト
+            self.git("init", "-q", "-b", "main")
         self.commit("base")
 
     def git(self, *args: str) -> str:
@@ -233,6 +234,25 @@ class ParallelChangeCheckerTest(TempDirMixin, unittest.TestCase):
         self.assertEqual(code, 0, out)
 
     # ---- 止めるもの
+
+    # プロジェクトがリポジトリのサブフォルダでも、最上位と同じものを見つける
+    def test_project_in_a_subfolder_gets_the_same_result(self):
+        doc = change_doc("変更要件定義書", DELETE_ROW + " [追加] |\n")
+        same = lambda r: r.append(SRC, "\n\n" + DELETE_DEF)  # noqa: E731
+        outs = []
+        for name in ("top", "repo/app"):
+            root = self.tmp / name
+            root.mkdir(parents=True)
+            if name != "top":
+                subprocess.run(["git", "init", "-q", "-b", "main"], cwd=str(root.parent), check=True)
+            repo = self.build(self.earlier_adds_delete, self.nothing, doc, root=root)
+            same(repo)
+            repo.commit("same function again")
+            code, out = self.check(repo)
+            self.assertEqual(code, 1, out)
+            outs.append([l for l in out.split("\n") if "分岐した点" not in l])
+        self.assertIn("delete_task", "\n".join(outs[0]))
+        self.assertEqual(outs[0], outs[1])
 
     def test_added_id_that_the_earlier_change_already_added_stops(self):
         repo = self.build(self.earlier_adds_delete, self.nothing, change_doc("変更要件定義書", DELETE_ROW + " [追加] |\n"))

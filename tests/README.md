@@ -283,3 +283,27 @@ uv run -q --python 3.12 --with tree-sitter==0.27.0 --with tree-sitter-lua==0.5.0
 | マニュアルが引用する応答の見出し・決まった返事の文・ファイル名（`QUOTED` の表）は、出どころの文書に今もある | docs/manual.md と出どころの文書 | `test_quoted_phrases_still_exist_in_their_sources` |
 | マニュアルのリンク先と、リポジトリの中のパスは実在する | docs/manual.md | `test_links_and_paths_exist` |
 | 図は mermaid の `flowchart` か `sequenceDiagram` で書き、箱の中の改行に `\n` を使わない | docs/manual.md | `test_diagrams_are_mermaid_of_known_kinds` |
+
+## 要件の範囲、点検の差分、行範囲の索引、運用の点検の基準（2026-12-25）
+
+| 規則 | スクリプト | テスト |
+|---|---|---|
+| 点検の 1 本目と差分の確かめに、要件に書くものと書かないもの（spec-requirements.md「設計へ回す事項」の表と同じ中身）があり、作り方を指摘させない | rq_integrity_checker | `test_review_prompts_keep_how_to_build_out_of_requirements` |
+| 点検の 1 本目と差分の確かめで、高の指摘は案の表で聞かせ、正しい側が 1 つに決まる食い違いは聞かずに直させ、未承認の行の是非は 4 本目に任せる | rq_integrity_checker | `test_review_prompts_keep_how_to_build_out_of_requirements` |
+| 直したあとは、点検を始める前の写しから変わった所と、それに関わる行だけを確かめる | rq_integrity_checker | `test_review_diff_lists_changes_and_related_lines` |
+| 利用者が読む `review_prompts.md`（貼る 1 行と、報告の読み方）と、エージェントが読む `review_instructions.md`（貼った文が指す指示の節）を分け、互いの文を混ぜない。指示のコマンドを実行すると、差分の一覧が依頼文と同じフォルダにできる | rq_integrity_checker | `test_review_prompts_are_written_to_a_file_while_unchecked`、`test_review_prompts_file_location` |
+| 点検の 2〜4 本目の質問は、推奨付きの案の表で聞かせる。2 と 3 は、要件を増やさない案を推奨させ、案に無いことを言葉で書けることも添えさせる | rq_integrity_checker | `test_review_questions_are_asked_with_options` |
+| 点検で利用者が答えたとおりの行は承認済みにして 4 本目で聞き直さず、エージェントが補った行は未承認のままにする。重さは聞かずに直し、「中」と「低」の行も決めた内容を書かせる（requirements-chapters.md の 1-2） | rq_integrity_checker | `test_review_questions_are_asked_with_options` |
+| 非機能要件の測り方が空なら警告する。列の無い以前の版の文書は警告しない（requirements-chapters.md の 5 章） | rq_integrity_checker | `test_non_functional_requirement_without_measure_is_a_warning` |
+| 変更要件定義書は、ファイル名 `change_requirements.md` か、要件 ID の行の [追加]・[削除] の区分で見分ける。画面イメージと操作の文にある「[削除]」のボタンは区分と読まない | rq_integrity_checker | `test_button_labels_do_not_make_a_change_document`、`test_change_file_name_makes_a_change_document` |
+| 受け入れ判定は、変更文書を、ファイル名か ID の行の [追加]・[削除] の区分で見分ける。正本のシナリオの文と、変更文書の [追加] の行の文にある「[削除]」のボタンで、シナリオと要件を検査から外さない | acceptance_checker | `test_button_labels_are_not_change_marks` |
+| 点検の 1 本目で、設計へ回す事項の表（`design_carryover.md`）の、回答か要件定義書と食い違う行を指摘させる。書き起こした要件定義書には入れない | rq_integrity_checker | `test_review_prompts_keep_how_to_build_out_of_requirements` |
+| 要件の文の曖昧な語を警告する。終了コードは変えない | rq_integrity_checker | `test_vague_words_are_a_warning` |
+| [削除] する要件に対応する既存の設計は、変更設計書に書く（spec-design.md の 6） | rq_ds_link_checker | `test_design_of_deleted_requirement_must_be_in_change_design` |
+| 見出しと ID から行の範囲を出し、ファイルに保存しない。進行中の変更の文書も読む | doc_index | `tests/test_doc_index.py` |
+| ほかのブランチを取り込むコミットは、両側の正式な規則の変更を合わせた結果なら通り、どちらにも無い書き換え・相手の変更の取り消し・同じ規則の違う変更は止まる。同じコミットで変更設計書を足せば通る（trace-map-rules.md「依存の規則」） | dependency_checker（`--guard`） | `tests/test_git_hooks.py` の `RuleGuardTest` |
+| コミット前の検査はコミットに入る中身を調べ、衝突の無いマージでも動く。isdd を入れる前のブランチは通し、検査のファイルだけを消したコミットは止める。検査はプロジェクトにファイルを残さない | isdd_setup、git_check、isdd_targets | `tests/test_git_hooks.py` の `ContentTest`（サブフォルダのプロジェクトは `ContentInSubfolderTest`） |
+| issue 番号は、マージと取り消しには求めず、「Merge」で始まるだけの文には求める。`commit -v` の差分は読まない | isdd_setup（commit-msg） | `tests/test_git_hooks.py` の `CommitMessageTest` |
+| push の前に、登録の無い規則の書き換えと、ブランチの先頭の `check.sh` のエラーを止める。正式な変更は、どの取り込み方でも通る。複数のプロジェクトの全部を調べる | git_check、isdd_setup（pre-push） | `tests/test_git_hooks.py` の `PushTest`、`TwoProjectsPushTest` |
+| 並行する変更との突き合わせは、サブフォルダのプロジェクトでも同じ結果になる | parallel_change_checker | `test_project_in_a_subfolder_gets_the_same_result` |
+| 「分かったこと」の行ごとに基準を書く。無ければ「基準が無い」と書く（ops-periodic.md の 1） | ops_report | `test_found_facts_need_the_basis` |

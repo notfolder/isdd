@@ -100,24 +100,58 @@ def _cell(cells: List[str], cols: Dict[str, int], key: str) -> str:
     return cells[i].strip() if i is not None and i < len(cells) else ''
 
 
+def _mark(line: str) -> Optional[str]:
+    """行の区分（[追加] か [削除]）。行の頭と終わり、表では先頭の 2 つと最後のセルの頭と終わりだけを読む"""
+    text = line.strip()
+    if text.startswith('|'):
+        cells = [c for c in (cell.strip(' `*') for cell in _split_cells(text)) if c]
+        places = cells[:2] + cells[-1:]
+    else:
+        places = [text.lstrip('#-* ').strip(' `*')]
+    for mark in ('[追加]', '[削除]'):
+        if any(place.startswith(mark) or place.endswith(mark) for place in places):
+            return mark
+    return None
+
+
+def _is_change_document(path: Path, lines: List[str]) -> bool:
+    """変更要件定義書・変更設計書か（ファイル名か、ID の行の区分で見分ける）。
+
+    正本のシナリオの文にある「[削除]」のボタンを区分と読むと、その行のシナリオと要件を検査から外すため。
+    """
+    if path.name in ('change_requirements.md', 'change_detail_design.md'):
+        return True
+    in_fence = False
+    for line in lines:
+        if line.lstrip().startswith(('```', '~~~')):
+            in_fence = not in_fence
+        elif not in_fence and (_ids(RQ_PATTERN, line) or _ids(DS_PATTERN, line)) and _mark(line):
+            return True
+    return False
+
+
+def _is_deleted(line: str) -> bool:
+    """変更文書の、消す行か。[追加] の行の文にある「[削除]」はボタンの文字とみなす"""
+    return '[削除]' in line and _mark(line) != '[追加]'
+
+
 def _active_lines(path: Path) -> List[str]:
-    """文書の行。[削除] を含む行は読まない（変更文書）。正本には区分が無いので全行"""
+    """文書の行。[削除] の行は読まない（変更文書）。正本には区分が無いので全行"""
     lines = path.read_text(encoding='utf-8').splitlines()
-    is_change = any('[追加]' in l or '[削除]' in l for l in lines)
-    if not is_change:
+    if not _is_change_document(path, lines):
         return lines
-    return [l for l in lines if '[削除]' not in l]
+    return [l for l in lines if not _is_deleted(l)]
 
 
 def _deleted_ids(path: Path, pattern) -> Set[str]:
     """変更文書で削除する ID（[削除] の行にだけ現れ、[追加] の行には現れない ID）。区分の無い正本では空"""
     lines = path.read_text(encoding='utf-8').splitlines()
-    if not any('[追加]' in l or '[削除]' in l for l in lines):
+    if not _is_change_document(path, lines):
         return set()
     deleted: Set[str] = set()
     added: Set[str] = set()
     for l in lines:
-        if '[削除]' in l:
+        if _is_deleted(l):
             deleted.update(_ids(pattern, l))
         if '[追加]' in l:
             added.update(_ids(pattern, l))

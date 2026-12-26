@@ -84,7 +84,7 @@ design-completeness.md の項目をすべて確認し、不足があれば直す
 ```bash
 # 新規
 python3 .agents/skills/isdd-spec/scripts/rq_ds_link_checker.py docs/requirements.md docs/detail_design.md
-# 変更（--base に正本の要件定義書を渡すと、変更設計書が既存の要件を参照していても未定義参照にならない）
+# 変更（--base に正本の要件定義書を渡すと、変更設計書が既存の要件を参照していても未定義参照にならず、削除する要件を指したまま書き忘れた既存の設計も見つかる）
 python3 .agents/skills/isdd-spec/scripts/rq_integrity_checker.py .history/[YYYYMMDD]-[タスク名]/change_requirements.md
 python3 .agents/skills/isdd-spec/scripts/rq_ds_link_checker.py .history/[YYYYMMDD]-[タスク名]/change_requirements.md .history/[YYYYMMDD]-[タスク名]/change_detail_design.md --base docs/requirements.md
 ```

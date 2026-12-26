@@ -9,7 +9,7 @@ description: >
 license: MIT
 compatibility: Requires Python 3.9 or later (standard library only; tested on 3.9 to 3.15), bash and ssh. Database investigation additionally requires SQLAlchemy and a database driver
 metadata:
-  version: "v2.11.0"
+  version: "v2.12.0"
 ---
 
 # isdd-operations — 運用スキル
@@ -31,6 +31,7 @@ metadata:
 | `references/extension-rules.md` | 追加スキル（`isdd-ext-*`）と設定値を使うとき |
 | `scripts/isdd_ext_list.py` | 追加スキル（`isdd-ext-*`）を探して一覧にする |
 | `scripts/isdd_settings.py` | 設定値を決めて、値と出どころを出す |
+| `scripts/doc_index.py` | 要件定義書・設計書・対応表の、読む行の範囲を出す |
 | `scripts/ops_collect.py` | 登録済みのサーバーを ssh で読むだけで調べ、記録をファイルに書く |
 | `scripts/ops_db.py` | 登録済みの DB に、承認済みの読むだけの SQL を上限付きで実行する |
 | `scripts/ops_runbook.py` | 手順のデータ（`runbook.json`）から手順書（Excel）を作る |
@@ -104,7 +105,11 @@ python3 .agents/skills/isdd-operations/scripts/isdd_settings.py
 | 変更 | リリース、設定変更、マイグレーション、スケールの変更、依存の更新の、前と後の確かめと、戻すかの判断 | `references/ops-change.md` |
 | 依頼 | 本番のデータの手直し、アカウントと権限の依頼、設定を変えてほしいという依頼、手作業を自動にしたいという相談 | `references/ops-request.md` |
 
-どの手順でも、調べる対象は 7 つある: 動いているか、速さと量、データ、安全、費用、依存と外部連携、運用そのもの（監視・通知・手順書）。依頼がどの対象かを決め、要件定義書と設計書の当たる章を読む。
+どの手順でも、調べる対象は 7 つある: 動いているか、速さと量、データ、安全、費用、依存と外部連携、運用そのもの（監視・通知・手順書）。依頼がどの対象かを決め、次を実行して見出しと行の範囲を出し、要件定義書と設計書の当たる章の行だけを読む。
+
+```bash
+python3 .agents/skills/isdd-operations/scripts/doc_index.py
+```
 
 | 対象 | 期待される状態が書いてある所 |
 |---|---|
@@ -167,8 +172,8 @@ python3 .agents/skills/isdd-operations/scripts/ops_db.py status <connections|loc
 調べた現象を、次の順でコードの場所まで結ぶ。結べなかった段は「見つからない」と書き、推測で埋めない。
 
 1. 期待される動きを定めた要件 ID（`RQ-*`）を、上の表の章から探す。
-2. 設計書の「11. 要件と設計の対応表」で、その要件に対応する設計 ID（`DS-*`）を引く。
-3. `docs/trace_map.md` で、その設計 ID の修飾名（ファイルと関数・クラス）を引く。
+2. `python3 .agents/skills/isdd-operations/scripts/doc_index.py --ids <要件 ID>` で、設計書の「11. 要件と設計の対応表」の行の範囲を出し、その要件に対応する設計 ID（`DS-*`）を引く。
+3. 同じコマンドに設計 ID を渡して `docs/trace_map.md` の行の範囲を出し、修飾名（ファイルと関数・クラス）を引く。
 4. そのコードを読み、記録（ログの行、エラーの文）と合う所を示す。
 
 ## 渡し先

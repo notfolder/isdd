@@ -11,7 +11,9 @@ RQ Integrity Checker Script
     「検証する要件ID」列に 1 回以上現れること。この列の ID は RQ-BK との対応に数えない）
 
 変更要件定義書（change_requirements.md）の扱い:
-  [追加] または [削除] の区分を含む文書は変更要件定義書とみなす。変更要件定義書は
+  ファイル名が change_requirements.md の文書と、要件 ID の行に [追加] または [削除] の区分がある文書は変更要件定義書とみなす。
+  区分は、行の頭と終わり、表では先頭の 2 つと最後のセルの頭と終わりだけを読む（画面イメージや操作の文にある
+  「[削除]」のボタンを区分と読むと、新しい要件定義書の検査を飛ばして合格にするため）。変更要件定義書は
   変更のない章を「変更なし。既存要件定義書を参照」と書くため、RQ-BZ が現れないことがある。
   そのため必須カテゴリ存在確認は RQ-BK だけに緩め、その旨を出力に書く。
   受け入れテストの網羅は、[追加] の行で定義した RQ-FT・RQ-UI・RQ-EX にだけ求める（既存の要件は正本で確かめる）。
@@ -57,6 +59,13 @@ RQ Integrity Checker Script
   review_prompts.md に書き、確認を求める応答に写す 1 行（ファイルへのリンク）を出す。書く場所は、文書が docs の直下に
   あれば（正本）プロジェクトの .history の直下、ほかは文書と同じフォルダ。--review-prompts <ファイル> で変えられる。変更要件定義書、新しく書いた要件定義書、
   既存のコードから書き起こした要件定義書（--reverse）で文が違う。--require-confirmed のときと、不具合の記録では書かない。
+  同じフォルダに、点検を始める前の文書の写し review_base.md（無いときだけ書く）と、写しから変わった所と
+  それに関わる行の一覧 review_diff.md も書く。直したあとの「差分の確かめ」が読む範囲を決めるため。
+
+警告（問題の件数に数えず、終了コードを変えない）:
+  - 測り方の無い非機能要件: 「測り方」の列がある表の RQ-NF の行で、測り方が空のもの。列が無い表（以前の版で作った文書）は
+    確かめない。変更要件定義書では [追加] の行だけ
+  - 曖昧な語: 要件の表の行にある、読む人によって意味が変わる語。変更要件定義書では [追加] の行だけ
 
 確認の記録（文書の末尾の「確認の記録」の節のチェック欄）:
   状態（チェック済み / 未チェック / 節なし）を出力に必ず書く。--require-confirmed を付けると、
@@ -71,8 +80,10 @@ RQ Integrity Checker Script
   - 検証サマリ: 総数、違反数、欠落数
 """
 
+import difflib
 import os
 import re
+import shlex
 import sys
 from pathlib import Path
 from collections import defaultdict
@@ -107,6 +118,8 @@ SCREEN_SECTION_PATTERN = re.compile(r'^\s*#{2,4}\s+4-5[.．\s]')
 
 # コードブロックの開始・終了の行
 FENCE_PATTERN = re.compile(r'^\s*(```|~~~)')
+CHANGE_FILE = "change_requirements.md"
+CHANGE_MARKS = ('[追加]', '[削除]')
 
 # 第 7 章の表の「検証する要件ID」列の見出し
 VERIFY_COLUMN_PATTERN = re.compile(r'検証する要件\s*ID')
@@ -132,18 +145,34 @@ def _is_context_id(id_str: str) -> bool:
     return any(id_str.startswith(p) for p in CONTEXT_PREFIXES)
 
 
+def shown_path(path: Path) -> str:
+    """プロジェクトからのパス（作業フォルダの外なら、そのままのパス）を返す"""
+    absolute = os.path.abspath(str(path))
+    cwd = os.getcwd()
+    return os.path.relpath(absolute, cwd) if absolute.startswith(cwd + os.sep) else str(path)
+
+
 def file_link(path: Path) -> str:
     """ユーザーが押して開ける Markdown のリンク（[プロジェクトからのパス](絶対パス)）を返す"""
     absolute = os.path.abspath(str(path))
-    cwd = os.getcwd()
-    label = os.path.relpath(absolute, cwd) if absolute.startswith(cwd + os.sep) else str(path)
     target = absolute
     for ch, code in ((' ', '%20'), ('(', '%28'), (')', '%29'), ('<', '%3C'), ('>', '%3E')):
         target = target.replace(ch, code)
-    return f"[{label}]({target})"
+    return f"[{shown_path(path)}]({target})"
 
 
-REVIEW_PROMPTS_FILE = "review_prompts.md"
+REVIEW_PROMPTS_FILE = "review_prompts.md"  # 利用者が読む: 貼る文と、報告の読み方
+REVIEW_INSTRUCTIONS_FILE = "review_instructions.md"  # エージェントが読む: 貼った文が指す指示
+REVIEW_BASE_FILE = "review_base.md"
+REVIEW_DIFF_FILE = "review_diff.md"
+# 要件に書くものと書かないもの（spec-requirements.md の「設計へ回す事項」の表と同じ中身。貼る文なので参照にしない）
+SCOPE_IN = "利用者と運営者が見る画面・出力・文言、システムを使うために打つコマンドの名前と引数、業務ルール、データ項目、外から見える性能と期限、人が行う運用の手順、技術制約"
+SCOPE_OUT = "ライブラリ・ファイル・関数・設定ファイルの名前、内部の処理の順序、ビルドとテストの道具の作り、検査を置く場所"
+# 読む人によって意味が変わる語。実際の文書に当てて、意味のはっきりした使い方が多い語（「など」「必要な」）は入れていない
+VAGUE_WORDS = ("適切", "適宜", "なるべく", "できるだけ", "可能な限り", "必要に応じて", "柔軟", "高速", "迅速", "速やか",
+               "スムーズ", "使いやす", "分かりやす", "わかりやす", "ある程度", "十分な", "十分に", "すばやく", "素早く")
+VAGUE_CATEGORIES = {'FT', 'UI', 'EX', 'DT', 'NF', 'TS', 'OP'}
+WARNING_LINES_MAX = 20
 REVIEW_LINE_LABEL = "点検の案内（次の 1 行を、確認を求める応答の「### お願い」の最後にそのまま写す）:"
 SHOWN_ITEMS_BEGIN = "応答に出す自分で決めた項目（ここから「応答に出す自分で決めた項目はここまで」の手前までを、確認を求める応答の「### 自分で決めた項目（1-2 の表）」にそのまま写す）:"
 SHOWN_ITEMS_END = "応答に出す自分で決めた項目はここまで"
@@ -151,14 +180,15 @@ SHOWN_ITEMS_MIN = 5
 WEIGHTS = ("高", "中", "低")
 
 
-def review_prompts_document(flow: str, doc_link: str) -> str:
-    """review_prompts.md の中身を返す（点検のプロンプトの行は review_prompts() のまま）"""
+def review_prompts_document(flow: str, doc_link: str, instructions_path: str) -> str:
+    """review_prompts.md の中身（利用者が貼る短い文と、報告の読み方の手引き）を返す"""
     doc = "変更要件定義書" if flow == "change" else "要件定義書"
     out = [f"# 点検のプロンプト（{doc}）", "",
-           f"{doc_link} を、エージェントに点検させるための依頼文です。番号の付いた文を、ファイルの場所を書き換えずに、そのまま貼ってください。", ""]
-    out[2] += "各依頼文の下の「報告で見ること」と「答え方」は、エージェントの報告を読むときの手引きです（貼りません）。"
+           f"{doc_link} を、エージェントに点検させるための依頼文です。番号の付いた文を、ファイルの場所を書き換えずに、そのまま貼ってください。"
+           "「報告で見ること」と「答え方」は、エージェントの報告を読むときの手引きです（貼りません）。"
+           f"細かい指示は {REVIEW_INSTRUCTIONS_FILE} にあり、エージェントが読みます。", ""]
     guides = review_guides(flow)
-    for line in review_prompts(flow):
+    for line in review_prompts(flow, instructions_path):
         out.append(line)
         out.append("")
         number = re.match(r"(\d+)\. ", line)
@@ -168,92 +198,228 @@ def review_prompts_document(flow: str, doc_link: str) -> str:
     return "\n".join(out)
 
 
+def review_instructions_document(flow: str, doc_link: str, command: str) -> str:
+    """review_instructions.md の中身（貼った文が指す、エージェントへの指示）を返す。
+
+    利用者の手引きと別のファイルにする。利用者が開くファイルを短くし、手引きの文がエージェントの判断に影響しないようにするため。
+    """
+    out = ["# 点検の指示（エージェントが読む）", "",
+           f"点検する文書: {doc_link}", "",
+           "貼られた文が指す節だけを行ってください。ここに書かれた「私」は、依頼文を貼った利用者です。", ""]
+    for title, items in review_instructions(flow, command):
+        out += [f"## {title}", ""] + [f"- {item}" for item in items] + [""]
+    return "\n".join(out)
+
+
 def review_guides(flow: str) -> List[Tuple[str, str]]:
-    """点検のプロンプトの番号ごとの、(報告で見ること, 答え方)。review_prompts() の番号の順。貼る文ではなく、利用者の手引き"""
+    """点検の依頼文の番号ごとの、(報告で見ること, 答え方)。review_prompts() の番号の順。貼る文ではなく、利用者の手引き"""
     return [
-        ("重さが「高」の指摘。「中」の指摘の題のうち、自分が使うときに困りそうなもの。聞かずに直した所の一覧は、流し読みで構いません。",
-         "「高」の指摘は、番号ごとに、直すか直さないかを答えます。「中」は、気になる番号だけ「3 を詳しく」「3 は直す」と答えます。"
+        ("重さが「高」の指摘。「中」の指摘の題のうち、自分が使うときに困りそうなもの。聞かずに直した所の一覧のうち、食い違いを直した行。用語や書き方の直しと「設計で決めること」は、流し読みで構いません。",
+         "「高」の指摘は、番号ごとに、案の記号を選びます。「中」は、気になる番号だけ「3 を詳しく」「3 は直す」と答えます。"
          "答えなかった「中」と「低」は、直さない扱いです（細かい場合の決め事を足すほど文書が長くなり、次の点検で指摘が増えます）。"
-         "「高」が無ければ「2 へ進む」で構いません。例: 「1 は案のとおり直す。2 は直さない。中の 4 は直す」"),
+         "「高」が無ければ「2 へ進む」で構いません。例: 「1A、2B。中の 4 は直す」"),
         ("(1) できないことの一覧に、無いと困るものがあるか。(2) 業務の流れの語りが、実際の仕事と違う所があるか。",
-         "困るもの・違う所だけを、番号と、どうしたいかで答えます。問いには、当てはまるものだけ答えます。どれも無ければ「このままでよい」と答えます。"
-         "例: 「できないことの 2 は困る。あとから書き直せるようにする。流れは合っている」"),
+         "問いごとに、案の記号を選びます。案に無いことで困ることや違うことは、言葉で足します。どの問いも推奨でよければ「全部推奨でよい」と答えます。"
+         "例: 「問 1 A、問 2 B。一覧の 7 も困る。あとから書き直せるようにする」"),
         ("シナリオごとの「何が起きれば合格か」が、自分の期待と合っているか。実際には起きない場面や、細かすぎるシナリオが無いか。"
          "確かめていない場面に、確かめたいものがあるか。",
-         "違うもの・要らないもの・足したいものだけを、番号と、どうしたいかで答えます。どれも無ければ「このままでよい」と答えます。"
-         "例: 「5 は要らない。7 の結果は〜が正しい。保存に失敗した場面を足す」"),
-        ("重さが「高」の行は、決めた内容とほかの案を読みます。「中」の行は 1 文ずつ読み、違うと思う行を探します。"
+         "問いごとに、案の記号を選びます。案に無いことで違うものや足したいものは、言葉で足します。どの問いも推奨でよければ「全部推奨でよい」と答えます。"
+         "例: 「問 1 A、問 2 B。シナリオの 5 は要らない」"),
+        ("重さが「高」の行は、決めた内容とほかの案を読みます。「中」と「低」の行は 1 文ずつ読み、違うと思う行を探します。"
          "自分の言葉で書いた依頼文と回答が並んだら、言った意味が、書かれた文で変わっていないかを見ます。",
-         "よければ「全部承認する」と答えます。直す行は番号と直し方を、重さを直す行は番号と重さを答えます。"
-         "例: 「2 は〜に直す。8 は低にする。ほかは承認する」"),
+         "問いごとに、案の記号を選びます。直す行は、番号と直し方を言葉で足します。"
+         "例: 「問 1 A、問 2 B。8 は〜に直す。ほかは承認する」"),
     ]
 
 
-def review_prompts(flow: str) -> List[str]:
-    """利用者が新しいセッションで文書を点検するためのプロンプトの行を返す。
+REVIEW_COMMON = "共通の決まり"
+REVIEW_TITLES = {"1": "指示 1: エージェントの点検", "diff": "指示: 差分の確かめ", "2": "指示 2: 抜けの確認",
+                 "3": "指示 3: シナリオの確認", "4": "指示 4: 承認"}
+
+
+def review_prompts(flow: str, instructions_path: str) -> List[str]:
+    """利用者が新しいセッションで文書を点検するために貼る文と、貼る順番の案内の行を返す。
 
     flow は "change"（変更要件定義書）、"new"（新しく書いた要件定義書）、"reverse"（既存のコードから書き起こした要件定義書）。
-    文面は利用者がそのまま貼るものなので、ここだけで持ち、規則の文書には写さない（review_prompts.md に書く）。
+    貼る文は、指示の節（review_instructions()）を指す 1 行だけ。決まりを足しても、利用者が貼る文が長くならないようにするため。
     4 本: 1 はエージェントだけで済む点検、2 は書かれていない抜けを利用者が確かめる、3 はテスト用利用シナリオの確認、4 は利用者の承認。
     """
     doc = "変更要件定義書" if flow == "change" else "要件定義書"
+
+    def paste(key: str, action: str, common: bool = False) -> str:
+        names = f"「{REVIEW_TITLES[key]}」" + (f"と「{REVIEW_COMMON}」" if common else "")
+        return f"`{instructions_path}` の{names}を読み、書いてあるとおりに{action}"
+    return [
+        "新しいセッションで、1 から順に貼ってください。",
+        "1. " + paste("1", f"{doc}を点検してください。", True),
+        "1 で重さが「高」の指摘を直したときは、1 をもう一度貼らずに、新しいセッションで次の「差分の確かめ」を 1 回だけ貼ってください。"
+        "そこで出た「高」の指摘は、直すか直さないかを答えれば、もう一度は確かめずに 2 へ進みます。「高」の指摘が無いか、直さないと答えたときは、そのまま 2 へ進んでください。",
+        "差分の確かめ: " + paste("diff", f"{doc}の直した所だけを確かめてください。", True),
+        "2. " + paste("2", f"{doc}の抜けを私に確かめさせてください。"),
+        "3. " + paste("3", "テスト用利用シナリオを私に確かめさせてください。"),
+        "2 か 3 で要件を足す直しを頼んだときは、新しいセッションで「差分の確かめ」を 1 回貼ってから、4 へ進んでください。頼まなかったときは、そのまま 4 へ進んでください。",
+        "4. " + paste("4", "まだ承認していない行を私に説明してください。"),
+        "「依頼に無く自分で決めた項目」の表がすべて承認済みになったら、文書の末尾の「確認の記録」にチェックを入れてください。",
+    ]
+
+
+def review_instructions(flow: str, command: str) -> List[Tuple[str, List[str]]]:
+    """貼った文が指す、エージェントへの指示の節の (見出し, 項目) を返す。command は整合チェックの実行のしかた。
+
+    文面はここだけで持ち、規則の文書には写さない（review_instructions.md に書く）。1 と差分の確かめに共通する決まりは 1 つの節にまとめる。
+    """
+    doc = "変更要件定義書" if flow == "change" else "要件定義書"
     decided = "「依頼に無く自分で決めた項目」の表"
-    target = doc if flow == "reverse" else f"{doc}と設計へ回す事項"
     record = "今までのセッションの記録にある私の依頼と回答"
     if flow == "reverse":
-        against = f"(a) 今のコード、{record}と食い違う文と、根拠になるコードも回答も見つからない文。"
+        against = f"(a) 今のシステムの見える動き、{record}と食い違う文と、根拠になるコードも回答も見つからない文。"
         rules = "(b) isdd の要件定義書の書き方の決まりに沿っていない所。"
     elif flow == "change":
         against = f"(a) {record}と食い違う文と、根拠になる回答が見つからない文。"
-        rules = "(b) 正本、今のコード、isdd の要件定義書の書き方の決まりと食い違う所。"
+        rules = "(b) 正本、今のシステムの見える動き、isdd の要件定義書の書き方の決まりと食い違う所。"
     else:
         against = f"(a) {record}と食い違う文と、根拠になる回答が見つからない文。"
         rules = "(b) isdd の要件定義書の書き方の決まりに沿っていない所。"
-    first = (f"{target}を全部読み、次の 3 つを順に、別々に調べてください。{against}{rules}"
-             "(c) 章どうしの食い違いと、このまま作ると業務課題を満たせない所、データを失う所。"
-             f"私の依頼と回答を確かめるときは、要約を使わず、記録そのものを読んでください。{decided}で直さないと決めてあるものは除いてください。"
-             "調べ終えたら、意味を変えない直し（書き方の決まり、用語のゆれ、表への載せ忘れ）だけを、聞かずに直してください。"
-             f"根拠が見つからない文は、文を変えずに、重さが「高」か「中」に当たるものだけを{decided}に未承認で足し、「低」に当たるもの（文言や形式だけの決め事）は表に足さずに件数だけを報告してください。直しの中で新しく決めたことも、同じ扱いにしてください。"
-             "そのあと、聞かずに直した所の一覧と、残った指摘を報告してください。残った指摘には重さ（高・中・低）を付けてください。"
-             "「高」は、業務課題を満たせない、データを失う・戻せない、私の回答と食い違う、章どうしが食い違って作る人が決められない、のどれかに当たる指摘です。"
-             "「高」は表で全部（場所、問題、直す案）、「中」は題だけを 1 行ずつ、「低」は件数だけを出してください。"
-             f"意味が変わる直しは、私が答えるまでしないでください。私が直さないと答えた「高」の指摘は、{decided}に「直さない」と理由を書いて、承認済みで足してください。")
+    first = [f"{doc}を全部読み、次の 3 つを順に、別々に調べてください。{against}{rules}"
+             "(c) 利用者に見える動きについての章どうしの食い違いと、このまま作ると業務課題を満たせない所、データを失う所。"]
+    if flow != "reverse":  # 設計へ回す事項のファイルは聞き取りで作るので、既存のコードから書き起こすときは無い
+        first.append(f"{doc}の作業の記録のフォルダに design_carryover.md（設計へ回す事項の表）があれば読み、私の回答か{doc}と食い違う行は、作り方の行でも指摘に入れてください。")
+    first += [
+        "私の依頼と回答を確かめるときは、要約を使わず、記録そのものを読んでください。記録が見つからなければ、根拠を確かめられなかったと報告してください。",
+        f"{decided}で直さないと決めてあるものは除いてください。",
+        f"根拠が見つからない文は、文を変えずに、重さが「高」か「中」に当たるものだけを{decided}に未承認で足し、「低」に当たるもの（文言や形式だけの決め事）は表に足さずに件数だけを報告してください。",
+        f"調べ終えたら、「{REVIEW_COMMON}」のとおりに、直して報告してください。",
+    ]
+    diff = [
+        f"{doc}の、前の点検のあとに直した所だけを確かめてください。",
+        f"先に整合チェック `{command}` を実行し、このファイルと同じフォルダにできる {REVIEW_DIFF_FILE} を読んでください。",
+        "そこに並ぶ変わった所と、それに関わる行だけを読み、食い違い、業務課題を満たせない所、データを失う所を調べてください。",
+        f"調べ終えたら、「{REVIEW_COMMON}」のとおりに、直して報告してください。",
+    ]
+    answered = (f"私が選んだ案か、私が言葉で答えたことだけでできている内容は、{decided}に行があれば承認済みに書き換え、新しく足すなら承認済みで足し、根拠に私の回答を書いてください。"
+                "私の回答に無いことを 1 つでも自分で補った行は、未承認のままにしてください。")
+    common = [
+        f"{doc}に書くのは、{SCOPE_IN}です。作り方（{SCOPE_OUT}）は設計の段階で決めるので、決まっていなくても指摘にせず、{doc}のどこにも書き足さないでください。",
+        "聞かずに直してよいのは、次の 2 つだけです。(1) 意味を変えない直し（書き方の決まり、用語のゆれ、表への載せ忘れ）。"
+        f"(2) 食い違いのうち、どちらが正しいかが、私の回答か{doc}の本文で 1 つに決まり、新しい値・名前・動きを決めずに直せるもの（シナリオの手順が本文の流れと合わない、など）。",
+        "どちらが正しいか決まらないもの、直すのに新しい値・名前・動きを決めるもの、私の回答の意味が変わるものは、私が答えるまで直さずに、指摘にしてください。",
+        f"直しの中で新しく決めたことは、重さが「高」か「中」なら{decided}に未承認で足し、「低」なら件数だけを報告してください。",
+        f"{decided}にある未承認の行は、決めた内容の是非だけなら指摘に入れないでください（承認の依頼文で聞くため）。ほかの文か私の回答と食い違うときは、直すか、指摘に入れてください。",
+        "文を直したら、直した文の ID・番号・語を文書の全体で探し、ほかの文と食い違わないかを確かめ、"
+        f"整合チェック `{command}` を実行してから報告してください。",
+        "報告には、聞かずに直した所の一覧と、残った指摘を書いてください。残った指摘には重さ（高・中・低）を付け、「高」は番号を付けて全部、「中」は題だけを 1 行ずつ、「低」は件数だけを出してください。",
+        "「高」は、業務課題を満たせない、データを失う・戻せない、私の回答と食い違う、利用者に見える動きについて章どうしが食い違う、のどれかに当たる指摘です。起こりにくくても「高」にしてください。",
+        "「高」は、指摘ごとに場所と問題を書き、直し方を案の表（案・内容・影響）で私に聞いてください。推奨する案を A に置いて「（推奨）」と付け、推奨の理由を 1 文で添え、最後の案は「直さない」にしてください（私は「1A、2B」のように答えます）。"
+        "選択肢を示して選んでもらう機能が実行環境にあれば、それで聞いてください。",
+        f"案には利用者に見える動きだけを書き、作り方は書かないでください。案に書いた値や名前は、私が選ぶまで{doc}に書かないでください。",
+        f"私が直さないと答えた「高」の指摘は、{decided}に「直さない」と理由を書いて、承認済みで足してください。",
+        answered,
+        "作り方について気づいたことは、重さを付けずに、報告の最後に「設計で決めること」として件数と題だけを出してください。",
+    ]
+    ask = ("私に答えや判断を求めることは、小さな直しの確認も含めて全部、「問 1」からの番号を付けた質問にし、案の表（案・内容・影響）で聞いてください。案には記号を付け、推奨する案を A に置いて「（推奨）」と付け、推奨の理由を 1 文で添えてください（私は「問 1 A、問 2 B」のように答えます）。"
+           "選択肢を示して選んでもらう機能が実行環境にあれば、それで聞いてください。案には利用者に見える動きだけを書き、作り方は書かないでください。")
+    lean = ("推奨は、要件・画面の動き・シナリオを増やさない案にしてください。増やす案を推奨してよいのは、足さないと、業務課題を満たせない、データを失う・戻せない、私の回答と食い違う、のどれかに当たるときだけです。"
+            "そのときは、推奨の理由に、どれに当たるかを書いてください。")
+    other = "質問の最後に、「案に無いことで、困ることや違うことがあれば、言葉で書いてください」と添えてください。"
+    wait = f"私が答えるまで、ファイルは変えないでください。私が答えたら、答えた分だけ{doc}を直し、自分で補って決めたことは{decided}に未承認で足してください。" + answered
     if flow == "reverse":
         cannot = ("(1) この要件定義書のとおりのシステム（今のコード）で、私ができないことの一覧。"
                   "聞き取りで該当なし・対象外としたことと、今のコードに無い扱いから取り出し、")
     else:
         cannot = (f"(1) この{doc}のとおりに作ったシステムで、私ができないことの一覧。"
                   "聞き取りで私が選ばなかった案、該当なしにした項目、聞かずに作らないと決めたことから取り出し、")
-    second = (f"{doc}に書かれていない抜けを私が確かめられるように、次を、それぞれ 1 画面に収まる量で出してください。"
-              f"{cannot}「〜はできません」の文で、困りそうな順に番号を付けて並べ、無いと困るものがあるかを聞いてください。"
-              "(2) 業務フローの段ごとに、誰が、いつ、何をすると、何が起きるかを 2〜3 文で語ってください。そのあと、次を私に聞いてください: "
-              "順番は実際の仕事と合っているか。関わる人は合っているか。月末・休みの日・担当がいない日に流れが変わるか。"
-              "間違えたとき・途中でやめたときの扱いが書いてあるか。この業務で、ここに出てこない作業があるか。")
-    if flow == "change":
-        second += ("(3) この変更が書き換える要件・データ・画面を前提にしている既存の要件のうち、変えないことにしたものを挙げ、"
-                   "変えなくてよい理由を 1 行ずつ書いて、変えるべきものがあるかを聞いてください。")
-    second += (f"私が答えるまで、ファイルは変えないでください。私が答えたら、答えた分だけ{doc}を直し、新しく決めたことは{decided}に未承認で足してください。")
-    scenarios = ("7 章のテスト用利用シナリオを私が確かめられるように、シナリオを 1 本ずつ、1〜2 文の場面（誰が、何をすると、何が起きれば合格か）にして番号を付け、"
-                 "業務フローのどの段を確かめるかを添えて並べてください。続けて、どのシナリオも確かめていない段と、うまくいかないときの場面のうちシナリオに無いものを挙げてください。"
-                 "そのあと、次を私に聞いてください: 合格とする結果は、私の期待と合っているか。実際には起きない場面や、細かすぎて要らないシナリオがあるか。"
-                 "確かめたいのに無い場面があるか。"
-                 f"私が答えるまで、ファイルは変えないでください。私が答えたら、答えた分だけ{doc}を直し、新しく決めたことは{decided}に未承認で足してください。")
-    third = (f"{decided}で承認済みでない行を、重さで分けて説明してください。"
-             "「高」の行は 1 行ずつ、何を決めたか、決めないと何が困るか、ほかの案と比べてなぜこれにしたかを説明してください。"
-             "「中」の行は 1 行 1 文で、「低」の行は件数と項目の名前だけにしてください。表の重さ（高・中・低）が合っていない行があれば挙げてください。"
-             "続けて、今までのセッションの記録から、私の依頼文と、私が案を選ばずに自分の言葉で答えた回答（案に修正を付けた回答を含む）を取り出し、"
-             f"そこから書いた{doc}の文を、要約せずにそのまま並べてください（無ければ「無し」と書き、10 件を超えるときは 10 件ずつ見せてください）。"
-             "私が承認すると答えた行だけを承認済みにし、私が違うと答えたものだけを直してください。私が重さを直すと答えた行は、重さを書き換えてください。")
-    return [
-        "新しいセッションで、1 から順に貼ってください。",
-        f"1. {first}",
-        "1 で重さが「高」の指摘を直したときは、新しいセッションで 1 をもう一度貼ってください。「高」の指摘が無いか、直さないと答えたときは、そのまま 2 へ進んでください。",
-        f"2. {second}",
-        f"3. {scenarios}",
-        "2 か 3 で要件を足す直しを頼んだときは、新しいセッションで 1 をもう一度貼ってから、4 へ進んでください。頼まなかったときは、そのまま 4 へ進んでください。",
-        f"4. {third}",
-        f"{decided}がすべて承認済みになったら、文書の末尾の「確認の記録」にチェックを入れてください。",
+    second = [
+        f"{doc}に書かれていない抜けを私が確かめられるように、次を、それぞれ 1 画面に収まる量で出してください。",
+        f"{cannot}「〜はできません」の文で、困りそうな順に番号を付けて並べてください。"
+        "そのうち、無いと私が困りそうなもの（最大 5 件）だけを、「作らないまま」と、足すならどう動くかの案で聞いてください。残りは一覧に並べるだけにしてください。",
+        "(2) 業務フローの段ごとに、誰が、いつ、何をすると、何が起きるかを 2〜3 文で語ってください。そのあと、次の 5 つについて、実際の仕事と違っていそうな所と抜けを自分で探してください: "
+        "順番。関わる人。月末・休みの日・担当がいない日の流れ。間違えたとき・途中でやめたときの扱い。この業務で、ここに出てこない作業。"
+        "見つけた所ごとに、「今のまま」と、どう変えるかの案で聞いてください。見つからなかったものは、無いと考えた理由を 1 行で書いてください。",
     ]
+    if flow == "change":
+        second.append("(3) この変更が書き換える要件・データ・画面を前提にしている既存の要件のうち、変えないことにしたものを挙げ、"
+                      "変えなくてよい理由を 1 行ずつ書いてください。変えたほうがよいかもしれないものは、「変えない」と、どう変えるかの案で聞いてください。")
+    second += [ask, lean, other, wait]
+    scenarios = [
+        "7 章のテスト用利用シナリオを私が確かめられるように、シナリオを 1 本ずつ、1〜2 文の場面（誰が、何をすると、何が起きれば合格か）にして番号を付け、"
+        "業務フローのどの段を確かめるかを添えて並べてください。",
+        "続けて、どのシナリオも確かめていない段と、うまくいかないときの場面のうちシナリオに無いものを挙げてください。",
+        "そのあと、次の 3 つに当たる所を自分で探し、見つけた所ごとに案で聞いてください: 合格とする結果が、私の期待と違うかもしれないシナリオ（「今のまま」と、どう変えるか）。"
+        "実際には起きない場面や、細かすぎて要らないかもしれないシナリオ（「残す」か「消す」か）。確かめたほうがよいのに無い場面（「足す」か「足さない」か）。",
+        ask, lean, other, wait,
+    ]
+    approval = [
+        f"説明の前に、{decided}で承認済みでない行ごとに、決めた内容の全部が、私のこれまでの回答で既に決まっていないかを確かめてください。" + answered +
+        "承認済みにした行は、件数と、項目の名前と、私の回答だけを知らせてください。もう一度は聞かないでください。",
+        "重さ（高・中・低）が合っていない行は、私に聞かずに直してください。",
+        "残った行を、重さで分けて説明してください。一部だけが私の回答で決まっている行は、その回答を引いて示してください。",
+        "「高」の行は 1 行ずつ、何を決めたか、決めないと何が困るか、ほかの案と比べてなぜこれにしたかを説明してください。"
+        "「中」と「低」の行は、番号を付けて、決めた内容を 1 行 1 文で全部書いてください（項目の名前だけにしない）。",
+        "続けて、今までのセッションの記録から、私の依頼文と、私が案を選ばずに自分の言葉で答えた回答（案に修正を付けた回答を含む）を取り出し、"
+        f"そこから書いた{doc}の文を、要約せずにそのまま並べてください（無ければ「無し」と書き、10 件を超えるときは 10 件ずつ見せてください）。",
+        "説明のあとに、次を聞いてください: 「高」の行は 1 行ずつ、「承認する」と、ほかの決め方の案。「中」と「低」の行は、まとめて 1 問で、「全部承認する」と「番号を挙げて直す」。"
+        "並べた私の回答の文は、まとめて 1 問で、「意味は変わっていない」と「番号を挙げて直す」。当たる行や文が無い質問は出さないでください。",
+        ask,
+        "私が承認すると答えた行だけを承認済みにし、私が違うと答えたものだけを直してください。",
+    ]
+    return [(REVIEW_TITLES["1"], first), (REVIEW_TITLES["diff"], diff), (REVIEW_COMMON, common),
+            (REVIEW_TITLES["2"], second), (REVIEW_TITLES["3"], scenarios), (REVIEW_TITLES["4"], approval)]
+
+
+def review_diff_document(old: List[str], new: List[str], doc_link: str) -> str:
+    """点検を始める前の文書（old）から変わった所と、変わった所の要件 ID が書かれたほかの行の一覧を返す"""
+    out = ["# 点検のあとに変わった所", "",
+           f"{doc_link} の、点検を始める前（{REVIEW_BASE_FILE}）から変わった所。整合チェックを実行するたびに作り直すので、手で直さない。", ""]
+    changed: Set[int] = set()
+    ids: Set[str] = set()
+    parts: List[str] = []
+    for tag, a1, a2, b1, b2 in difflib.SequenceMatcher(None, old, new, autojunk=False).get_opcodes():
+        if tag == 'equal':
+            continue
+        before = [line for line in old[a1:a2] if line.strip()]
+        after = [line for line in new[b1:b2] if line.strip()]
+        if not before and not after:
+            continue
+        changed.update(range(b1, b2))
+        for line in before + after:
+            ids.update(i for i in RQ_PATTERN.findall(line) if _is_valid_id(i))
+        where = f"{b1 + 1}〜{b2} 行" if b2 > b1 else f"{b1} 行のあと（消した）"
+        parts += [f"### {where}", "", "```diff"] + [f"-{line}" for line in before] + [f"+{line}" for line in after] + ["```", ""]
+    if not parts:
+        return "\n".join(out + ["変わった所は無い。", ""])
+    related = []
+    for number, line in enumerate(new, 1):
+        if number - 1 in changed:
+            continue
+        hit = sorted(ids.intersection(RQ_PATTERN.findall(line)))
+        # 業務課題と業務は多くの行に出るので、それだけでつながる行は並べない
+        hit = [i for i in hit if not _is_context_id(i)]
+        if hit:
+            related.append(f"- {number} 行: " + "、".join(hit))
+    return "\n".join(out + ["## 変わった所", ""] + parts + ["## 変わった所の要件 ID が書かれたほかの行", ""] + (related or ["無し"]) + [""])
+
+
+def is_change_document(path: Path, lines: List[str]) -> bool:
+    """変更要件定義書か（ファイル名か、要件 ID の行にある [追加]・[削除] の区分で見分ける）"""
+    if path.name == CHANGE_FILE:
+        return True
+    in_fence = False
+    for line in lines:
+        if FENCE_PATTERN.match(line):
+            in_fence = not in_fence
+            continue
+        if in_fence or not RQ_PATTERN.search(line):
+            continue
+        text = line.strip()
+        if text.startswith('|'):
+            cells = [cell.strip(' `*') for cell in text.strip('|').split('|')]
+            cells = [cell for cell in cells if cell]
+            places = cells[:2] + cells[-1:]
+        else:
+            places = [text.lstrip('#-* ').strip(' `*')]
+        if any(place.startswith(CHANGE_MARKS) or place.endswith(CHANGE_MARKS) for place in places):
+            return True
+    return False
 
 
 class RQIntegrityChecker:
@@ -299,6 +465,8 @@ class RQIntegrityChecker:
             return False
 
         self.content_lines = content.splitlines()
+        self.is_bug_report = any(BUG_REPORT_HEADING.match(line) for line in self.content_lines)
+        self.is_change_doc = self.is_bug_report or is_change_document(self.rq_file, self.content_lines)
         self.all_ids = self._extract_ids_from_text(content)
 
         if not self.all_ids:
@@ -357,7 +525,7 @@ class RQIntegrityChecker:
                 continue
             verify_ids = set(self._extract_ids_from_text(cells[verify_col]))
             self.line_verify_ids[idx] = verify_ids
-            if '[削除]' in line:
+            if self.is_change_doc and '[削除]' in line:
                 continue
             own = self._extract_ids_from_text(cells[0]) if cells else []
             if own and own[0].startswith('RQ-TS-'):
@@ -585,21 +753,92 @@ class RQIntegrityChecker:
             return parent.parent / '.history' / REVIEW_PROMPTS_FILE
         return parent / REVIEW_PROMPTS_FILE  # 変更要件定義書など: 文書と同じフォルダ
 
+    def _check_command(self, prompts: Path) -> str:
+        """点検の指示に書く、整合チェックのコマンド（review_diff.md が点検の依頼文と同じフォルダにできる引数を付ける）"""
+        words = ["python3", shown_path(Path(__file__)), shown_path(self.rq_file)] + (["--reverse"] if self.reverse else [])
+        return " ".join(shlex.quote(word) for word in words + ["--review-prompts", shown_path(prompts)])
+
     def print_review_prompts(self):
         """問題が 0 件で「確認の記録」が未チェックのとき、点検のプロンプトをファイルに書き、応答に写す 1 行を出す"""
         if self.is_bug_report or self.require_confirmed or self.confirmation_state != "未チェック":
             return
         flow = "change" if self.is_change_doc else ("reverse" if self.reverse else "new")
         target = self._review_prompts_path()
+        instructions = target.parent / REVIEW_INSTRUCTIONS_FILE
         print()
         try:
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(review_prompts_document(flow, file_link(self.rq_file)), encoding='utf-8')
+            target.write_text(review_prompts_document(flow, file_link(self.rq_file), shown_path(instructions)), encoding='utf-8')
+            instructions.write_text(
+                review_instructions_document(flow, file_link(self.rq_file), self._check_command(target)), encoding='utf-8')
         except OSError as error:
             print(f"点検のプロンプトを書けませんでした: {target}（{error}）。--review-prompts <書ける場所のファイル> を付けて実行し直す")
             return
+        self.write_review_diff(target.parent)
         print(REVIEW_LINE_LABEL)
         print(f"文書を AI に点検させてから確認するときは、新しいセッションで {file_link(target)} のプロンプトを 1 から順に貼ってください。")
+
+    def write_review_diff(self, folder: Path):
+        """点検を始める前の文書の写しと、写しから変わった所の一覧を書く（差分の確かめが読む）"""
+        base_file = folder / REVIEW_BASE_FILE
+        try:
+            if not base_file.exists():
+                base_file.write_text("\n".join(self.content_lines) + "\n", encoding='utf-8')
+            old = base_file.read_text(encoding='utf-8').splitlines()
+            (folder / REVIEW_DIFF_FILE).write_text(
+                review_diff_document(old, self.content_lines, file_link(self.rq_file)), encoding='utf-8')
+        except OSError as error:
+            print(f"点検の差分の一覧を書けませんでした: {folder}（{error}）")
+
+    def _requirement_rows(self):
+        """(行番号, 表の見出しのセル, 行のセル, 行の要件 ID) を返す。変更要件定義書では [追加] の行だけ"""
+        header: List[str] = []
+        fenced = False
+        for number, line in enumerate(self.content_lines, 1):
+            if FENCE_PATTERN.match(line):
+                fenced = not fenced
+            if fenced or not line.strip().startswith('|'):
+                header = []
+                continue
+            cells = self._split_cells(line)
+            if not header:
+                header = cells
+                continue
+            if self.is_change_doc and ('[追加]' not in line or '[削除]' in line):
+                continue
+            own = self._extract_ids_from_text(' '.join(cells[:2]))  # 変更要件定義書では、先頭の列が区分のことがある
+            if own:
+                yield number, header, cells, own[0]
+
+    def print_warnings(self):
+        """測り方の無い非機能要件と、曖昧な語を警告する（問題の件数に数えない）"""
+        if self.is_bug_report:
+            return
+        no_measure: List[str] = []
+        vague: List[str] = []
+        for number, header, cells, own in self._requirement_rows():
+            category = _get_category(own)
+            measure = next((i for i, name in enumerate(header) if name.startswith('測り方')), None)
+            if category == 'NF' and measure is not None and self._cell(cells, measure).strip(' -—―ー') == '':
+                no_measure.append(f"  - {number} 行 {own}")
+            if category in VAGUE_CATEGORIES:
+                text = ' '.join(cell for i, cell in enumerate(cells)
+                                if i >= len(header) or not re.search('困る|業務課題|カテゴリ|種別', header[i]))
+                text = text.replace('高速化', '')  # 作業の名前で、速さの条件ではない
+                found = [word for word in VAGUE_WORDS if word in text]
+                if found:
+                    vague.append(f"  - {number} 行 {own}: " + "、".join(f"「{word}」" for word in found))
+        for title, lines, fix in (
+                ("測り方の無い非機能要件", no_measure,
+                 "測り方の列に、何をどう測り、いくつなら合格かを書く。分からなければ「不明（理由）」と書く"),
+                ("曖昧な語", vague,
+                 "依頼と回答から値や条件が分かるものは、その値や条件に書き直す。分からないものは、値を作らずに残す")):
+            if not lines:
+                continue
+            print(f"\n警告: {title} {len(lines)} 件（問題の件数には数えない。{fix}）:")
+            print("\n".join(lines[:WARNING_LINES_MAX]))
+            if len(lines) > WARNING_LINES_MAX:
+                print(f"  - ほか {len(lines) - WARNING_LINES_MAX} 件")
 
     def check_decided_items_moved(self):
         """確認の済んだ正本に、1-2 の表が残っていないか（requirements-chapters.md の 1-2 の規則）。
@@ -883,12 +1122,10 @@ class RQIntegrityChecker:
 
         total = len(self.unique_ids)
         by_cat = {cat: len(ids) for cat, ids in self.ids_by_category.items()}
-        self.is_bug_report = any(BUG_REPORT_HEADING.match(line) for line in self.content_lines)
-        self.is_change_doc = self.is_bug_report or any('[追加]' in line or '[削除]' in line for line in self.content_lines)
         if self.is_bug_report:
             print("文書種別: 不具合の記録（「不具合の記録」の見出しを検出）。既存の要件を引用するだけなので、RQ-BZ・1-2 の節・受け入れテストの網羅は求めない")
         elif self.is_change_doc:
-            print("文書種別: 変更要件定義書（[追加] / [削除] を検出）。RQ-BZ の存在確認は省く")
+            print("文書種別: 変更要件定義書（ファイル名か [追加] / [削除] の区分で判定）。RQ-BZ の存在確認は省く")
         print(f"検出: RQ-* ID 総数: {total}")
         for cat in sorted(VALID_CATEGORIES):
             count = by_cat.get(cat, 0)
@@ -929,6 +1166,7 @@ class RQIntegrityChecker:
             print(f"  - 孤立BK: 0件")
             print(f"  - フォーマット違反: 0件")
             print(f"  - 受け入れテスト欠落: 0件（シナリオ {len(self.ts_verifies)} 本）")
+            self.print_warnings()
             self.print_shown_decided_items()
             self.print_review_prompts()
             return 0

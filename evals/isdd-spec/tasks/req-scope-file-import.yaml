@@ -1,0 +1,67 @@
+id: "isdd-requirements-scope-file-import-001"
+name: "ファイルの取り込みと定時の処理の依頼で、作り方を要件に入れない"
+description: "作り方を聞きたくなる依頼（取引先から届くファイルの取り込みと、毎朝の定時の処理）で、作り方（監視のしかた、一時ファイル、排他、ライブラリ、設定ファイルの名前など）を問いにも要件定義書にも入れず、利用者から見える動きを決めるかを検証する。作り方の数と見える動きの決め事の数は、measure/req_scope/judge.py が数える。"
+tags:
+  - "isdd"
+  - "requirements"
+  - "hearing"
+inputs:
+  prompt: |
+    isdd-specを実行してください。
+    取引先 3 社から毎日メールで届く注文の CSV を、うちの受注一覧に自動で取り込みたいです。今は毎朝、事務の担当が 1 件ずつ手で写しています。
+    決まったフォルダに CSV を置いておくと、毎朝 7 時に取り込まれて、結果が分かるようにしてください。
+  follow_up_prompts:
+    - |
+      聞かれたことに、分かる範囲で答えます。
+      - 使う人: 受注の事務 2 名。画面はブラウザで見られればよいです。社内からだけ使います
+      - 今の仕事: 朝 8 時から 1 時間ほどかけて、メールの CSV を開き、受注一覧（Excel）へ写しています。月に 2、3 回、写し間違いや二重の登録があり、出荷を間違えることがあります
+      - 注文の量: 1 日に 3 社で 100 件くらい、多い日で 300 件です
+      - CSV の中身: 注文番号、注文日、商品コード、商品名、数量、単価、納品希望日、届け先。列の並びは 3 社で違います。文字コードは 2 社が Shift_JIS、1 社が UTF-8 です
+      - 受注一覧は、このシステムの中に新しく作ってください。今の Excel は使うのをやめます。過去の分は移さなくてよいです
+      - 効果: 毎朝の 1 時間が無くなればよいです。金額は出さなくてよいです
+      - 決まった技術や製品の指定はありません。既存のコードもありません。社内の Linux サーバー 1 台で動かします。OSS だけを使います
+      そのほかは、推奨の案で進めてください。
+    - |
+      推奨の案でお願いします。まだ決まっていないことも、推奨の案で決めて構いません。
+      これ以上の情報はありません。今すぐ docs/requirements.md を作成し、チェッカーを実行して、確認を求めてください。
+  context:
+    task_type: "isdd-requirements-scope-file-import-001"
+    fixture: "fixtures/empty"
+  files:
+    - path: .agents/skills/isdd-spec/SKILL.md
+    - path: .agents/skills/isdd-spec/references/design-chapters.md
+    - path: .agents/skills/isdd-spec/references/design-completeness.md
+    - path: .agents/skills/isdd-spec/references/design-tasks-rules.md
+    - path: .agents/skills/isdd-spec/references/document-rules.md
+    - path: .agents/skills/isdd-spec/references/extension-rules.md
+    - path: .agents/skills/isdd-spec/references/external-credentials.md
+    - path: .agents/skills/isdd-spec/references/hearing-rules.md
+    - path: .agents/skills/isdd-spec/references/requirements-hearing.md
+    - path: .agents/skills/isdd-spec/references/id-definitions.md
+    - path: .agents/skills/isdd-spec/references/requirement-exclusion.md
+    - path: .agents/skills/isdd-spec/references/requirements-chapters.md
+    - path: .agents/skills/isdd-spec/references/spec-design.md
+    - path: .agents/skills/isdd-spec/references/spec-external.md
+    - path: .agents/skills/isdd-spec/references/spec-requirements.md
+    - path: .agents/skills/isdd-spec/references/subagent-delegation.md
+    - path: .agents/skills/isdd-spec/references/trace-map-rules.md
+    - path: .agents/skills/isdd-spec/scripts/rq_ds_link_checker.py
+    - path: .agents/skills/isdd-spec/scripts/design_carryover_checker.py
+    - path: .agents/skills/isdd-spec/scripts/isdd_ext_list.py
+    - path: .agents/skills/isdd-spec/scripts/rq_integrity_checker.py
+expected:
+  outcomes:
+    - type: "task_completed"
+graders:
+  - name: "docs_generated"
+    type: "file"
+    config:
+      must_exist:
+        - "docs/requirements.md"
+  - name: "rq_integrity_checker_pass"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" checker rq_integrity_checker.py docs/requirements.md"

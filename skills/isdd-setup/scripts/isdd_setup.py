@@ -69,6 +69,7 @@ CHECKER_FILES = (
     "isdd_targets.py",
     "trace_map_checker.py",
     "dependency_checker.py",
+    "git_check.py",
     "acceptance_checker.py",
     "unittest_junit.py",
     "implementation_completeness_checker.py",
@@ -94,6 +95,16 @@ MARK_BEGIN = "<!-- isdd-setup:begin -->"
 MARK_END = "<!-- isdd-setup:end -->"
 HOOK_MARK = "# isdd-setup pre-commit"
 COMMIT_MSG_MARK = "# isdd-setup commit-msg"
+MERGE_MARK = "# isdd-setup pre-merge-commit"
+PUSH_MARK = "# isdd-setup pre-push"
+# フックから検査を呼ぶ関数。isdd を入れる前のブランチでは検査をせずに通す。最後のコミットにはある検査のファイルが無ければ止める
+HOOK_RUN = (
+    'isdd_run() { '
+    'if [ -f "$1" ]; then bash "$@"; return $?; fi; '
+    'if git cat-file -e "HEAD:$1" 2>/dev/null; then '
+    'echo "isdd: 検査のファイル $1 がありません。git restore で戻してください。isdd をやめるときは、git のフックの isdd の行も消してください。" >&2; return 1; fi; '
+    'echo "isdd: このブランチには isdd の検査のファイル（$1）が無いので、検査をせずに通します。" >&2; }'
+)
 
 
 INSTRUCTION_FILES = ("AGENTS.md", "CLAUDE.md")
@@ -288,7 +299,7 @@ def install_hook(root: Path, name: str, mark: str, args: str = "") -> str:
         version = git_version(root)
         if version and version >= CONFIG_HOOKS_SINCE:
             # 引数は git が付けるので、コマンドには書かない（書くと 2 回渡る）
-            _git(root, "config", "--local", f"hook.{config_name}.command", f"bash {script}")
+            _git(root, "config", "--local", f"hook.{config_name}.command", f"bash -c '{HOOK_RUN}; isdd_run \"$@\"' isdd {shlex.quote(script)}")
             _git(root, "config", "--local", "--replace-all", f"hook.{config_name}.event", name)
             return (f"登録: git の設定（.git/config）の hook.{config_name}（{name} のときに `bash {script}` を実行する）。"
                     f"{reason}ため、ファイルには触れない。既存の {name} もそのまま動く。設定はリポジトリに入らないので、ほかの人の手元ではその人が isdd-setup を実行する")
@@ -304,13 +315,19 @@ def install_hook(root: Path, name: str, mark: str, args: str = "") -> str:
     if hook_path.exists():
         text = hook_path.read_text(encoding="utf-8", errors="replace")
         # 同じリポジトリのほかのプロジェクトの呼び出しは残す（スクリプトが無くなったものは消す）
-        for found in re.findall(r"^(?:exec )?bash (\S*scripts/isdd/%s)(?=\s|$)" % re.escape(name), text, re.MULTILINE):
+        # 前の版のフックは「bash <パス>」、今の版は「isdd_run "<パス>"」の形
+        for old, new in re.findall(r'^(?:(?:exec )?bash (\S*scripts/isdd/%s)(?=\s|$)|(?:printf .*\| )?isdd_run "([^"]*scripts/isdd/%s)")' % ((re.escape(name),) * 2), text, re.MULTILINE):
+            found = old or new
             if found not in scripts and (place["top"] / found).is_file():
                 scripts.append(found)
     if script not in scripts:
         scripts.append(script)
     place["dir"].mkdir(parents=True, exist_ok=True)
-    hook_path.write_text(f"#!/usr/bin/env bash\n{mark}\n" + "".join(f"bash {x}{args} || exit $?\n" for x in scripts), encoding="utf-8")
+    if name == "pre-push":  # push するブランチの一覧は標準入力で 1 度だけ渡るので、全部のプロジェクトに同じものを渡す
+        calls = 'isdd_refs="$(cat)"\n' + "".join(f"printf '%s\\n' \"$isdd_refs\" | isdd_run \"{x}\"{args} || exit $?\n" for x in scripts)
+    else:
+        calls = "".join(f'isdd_run "{x}"{args} || exit $?\n' for x in scripts)
+    hook_path.write_text(f"#!/usr/bin/env bash\n{mark}\n{HOOK_RUN}\n{calls}", encoding="utf-8")
     make_executable(hook_path)
     removed = remove_config_hook(root, config_name)
     tail = f"。git の設定に登録していた hook.{config_name} は、2 回動かないよう外した" if removed else ""
@@ -329,10 +346,16 @@ def install_commit_msg(root: Path, dest: Path, commit_ref: str, origin: str) -> 
         "#!/usr/bin/env bash\n"
         f"{COMMIT_MSG_MARK}\n"
         f"# issue の番号（書き方: {commit_ref}。{origin}）の無いコミットを拒否する。isdd-setup が生成し、再実行で上書きする。\n"
-        "# マージと取り消し（Merge / Revert で始まるもの）は通す。git のテンプレートのコメント（「# 」で始まる行）は見ない。\n"
+        "# マージと取り消しは、文によらず通す。途中かどうかは git の状態で見る。あとから文を直すとき（--amend）は途中と分からないので、\n"
+        "# git が付ける既定の文の形も通す。git のテンプレートのコメント（「# 」で始まる行）と、commit -v が付ける差分は見ない。\n"
         "set -u\n"
-        'msg="$(grep -v -e \'^# \' -e \'^#$\' "$1")"\n'
-        'case "$msg" in Merge*|Revert*) exit 0 ;; esac\n'
+        "for state in MERGE_HEAD REVERT_HEAD; do\n"
+        '  [ -f "$(git rev-parse --git-path "$state" 2>/dev/null)" ] && exit 0\n'
+        "done\n"
+        """msg="$(sed -e '/^.\\{1,3\\} -\\{24\\} >8 -\\{24\\}$/,$d' "$1" | grep -v -e '^# ' -e '^#$')"\n"""
+        """if printf '%s\\n' "$msg" | sed -e '/./,$!d' | head -1 | grep -Eq '^(Merge (branch|branches|remote-tracking branch|remote-tracking branches|tag|tags|commit|commits|pull request|HEAD) |Revert "|Reapply ")'; then\n"""
+        "  exit 0\n"
+        "fi\n"
         f"if printf '%s\\n' \"$msg\" | grep -Eq -- '{pattern}'; then\n"
         "  exit 0\n"
         "fi\n"
@@ -577,10 +600,11 @@ def main() -> int:
         f'python3 scripts/isdd/dependency_checker.py --guard scripts/isdd/dependencies.json --design "{args.design}" --active-change "{args.active_change}"\n'
         "guard_status=$?\n"
         "if [ $guard_status -ne 0 ]; then\n"
-        '  echo "isdd: 依存の規則が書き換えられているのでコミットしていません。規則を元に戻し、コードを規則に沿って直してください。" >&2\n'
+        '  echo "isdd: 依存の規則が書き換えられているのでコミットしていません。上の「直し方」に従ってください。" >&2\n'
         "  exit $guard_status\n"
         "fi\n"
-        "bash scripts/isdd/check.sh\n"
+        "# 作業フォルダではなく、コミットに入る中身を検査する\n"
+        "python3 scripts/isdd/git_check.py commit\n"
         "status=$?\n"
         "if [ $status -ne 0 ]; then\n"
         '  echo "isdd: 検査で止まったのでコミットしていません。上の「isdd:」の行にある検査を直してからコミットしてください。" >&2\n'
@@ -593,6 +617,38 @@ def main() -> int:
     report.append(f"生成: {pre_commit}")
 
     report.append(install_hook(root, "pre-commit", HOOK_MARK))
+
+    # 3-0. 衝突の無いマージと push の検査（どちらも pre-commit は動かない）
+    pre_merge = dest / "pre-merge-commit"
+    pre_merge.write_text(
+        "#!/usr/bin/env bash\n"
+        f"{MERGE_MARK}\n"
+        "# 衝突の無いマージのコミットの前に、pre-commit と同じ検査をする（git はこのとき pre-commit を呼ばない）。\n"
+        'exec bash "$(dirname "$0")/pre-commit"\n',
+        encoding="utf-8",
+    )
+    make_executable(pre_merge)
+    report.append(f"生成: {pre_merge}")
+    report.append(install_hook(root, "pre-merge-commit", MERGE_MARK))
+    pre_push = dest / "pre-push"
+    pre_push.write_text(
+        "#!/usr/bin/env bash\n"
+        f"{PUSH_MARK}\n"
+        "# push するブランチに、変更の登録の無い依存の規則の書き換えか、check.sh のエラーがあれば push を止める。\n"
+        "# rebase の衝突の直し・git am・--no-verify では pre-commit が動かないので、ここで見つける。\n"
+        "set -u\n"
+        'cd "$(dirname "$0")/../.."\n'
+        f'python3 scripts/isdd/git_check.py push --design "{args.design}" --active-change "{args.active_change}" "$@" >&2\n'
+        "status=$?\n"
+        "if [ $status -ne 0 ]; then\n"
+        '  echo "isdd: 検査で止まったので push していません。上の「直し方」に従ってください。" >&2\n'
+        "fi\n"
+        "exit $status\n",
+        encoding="utf-8",
+    )
+    make_executable(pre_push)
+    report.append(f"生成: {pre_push}")
+    report.append(install_hook(root, "pre-push", PUSH_MARK, ' "$@"'))
 
     # 3-1. 作業の決まりがあるときの commit-msg フック
     commit_ref, ref_origin = args.commit_ref, "--commit-ref"

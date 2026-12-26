@@ -894,30 +894,131 @@ def _design_rule_rows(text: Optional[str]) -> List[List[str]]:
     return rows
 
 
+def rule_set(rev: str, path: str, design: bool) -> Set[str]:
+    """その版の規則を、1 件ずつ比べられる文字列の集合にする（rev が空なら、コミットに入れる版）"""
+    text = _git_show(rev, path)
+    rules = _design_rule_rows(text) if design else _rules_of(text)
+    if isinstance(rules, str):
+        return {rules}
+    return {json.dumps(r, ensure_ascii=False, sort_keys=True) for r in rules}
+
+
+def _rule_from(row: str) -> str:
+    """規則 1 件の、規則を当てる場所（依存元）"""
+    try:
+        data = json.loads(row)
+    except ValueError:
+        return row
+    if isinstance(data, dict):
+        return str(data.get('from'))
+    return str(data[0]) if isinstance(data, list) and data else row
+
+
+def _git_line(*args: str) -> str:
+    import subprocess
+    try:
+        proc = subprocess.run(['git', *args], capture_output=True)
+    except OSError:
+        return ''
+    return proc.stdout.decode('utf-8', errors='replace').strip().split('\n')[0] if proc.returncode == 0 else ''
+
+
+def _git_file(name: str) -> str:
+    path = _git_line('rev-parse', '--git-path', name)
+    try:
+        return Path(path).read_text(encoding='utf-8', errors='replace') if path else ''
+    except OSError:
+        return ''
+
+
+def incoming_commits() -> Tuple[bool, List[Tuple[str, str]]]:
+    """コミットに取り込む途中の変更。（マージか, [（変更の前の版, 変更のあとの版）]）を返す。普段のコミットなら空"""
+    import os
+    # 衝突の無いマージの pre-merge-commit では MERGE_HEAD がまだ無く、git が環境変数 GITHEAD_<ハッシュ> で相手を渡す
+    heads = _git_file('MERGE_HEAD').split() or sorted(k[len('GITHEAD_'):] for k in os.environ if k.startswith('GITHEAD_'))
+    if heads:
+        return True, [(_git_line('merge-base', 'HEAD', h), h) for h in heads]
+    picked = _git_file('CHERRY_PICK_HEAD').strip()
+    if not picked and Path(_git_line('rev-parse', '--git-path', 'rebase-merge') or '-').is_dir():
+        picked = _git_file('REBASE_HEAD').strip()
+    if picked:
+        return False, [(_git_line('rev-parse', '--verify', '--quiet', picked + '^'), picked)]
+    reverted = _git_file('REVERT_HEAD').strip()
+    if reverted:
+        return False, [(reverted, _git_line('rev-parse', '--verify', '--quiet', reverted + '^'))]
+    # merge --squash は、取り込むコミットの一覧を文のひな形に書く。最初の 1 つが相手の先頭
+    squashed = re.search(r'^commit ([0-9a-f]{40,64})$', _git_file('SQUASH_MSG'), re.MULTILINE)
+    if squashed:
+        return False, [(_git_line('merge-base', 'HEAD', squashed.group(1)), squashed.group(1))]
+    return False, []
+
+
+def _change_design_added(incoming: List[Tuple[str, str]]) -> bool:
+    """このコミットで、変更設計書が .history/ の下に足されているか（取り込む相手が持っているものは数えない）"""
+    import subprocess
+    try:
+        proc = subprocess.run(['git', 'diff', '--cached', '--name-only', '--no-renames', '--diff-filter=A', '--relative', '-z', 'HEAD', '--', '.history'],
+                              capture_output=True)
+    except OSError:
+        return False
+    found = [n for n in proc.stdout.decode('utf-8', errors='replace').split('\0') if n.endswith('/change_detail_design.md')]
+    return any(all(_git_show(theirs, n) is None for _, theirs in incoming) for n in found)
+
+
 def guard(rules_path: str, design_path: Optional[str], active_change: str) -> int:
     """コミット前に呼ぶ。依存の規則が、進行中の変更の登録なしに書き換えられていたら 1 を返す。
 
     比べるのは、最後のコミットの版とコミットに入れる版。規則がまだ無い（ファイルが無い、規則が空）ところへ
     書く初回は通す。進行中の変更の登録（active_change）が作業中のフォルダか最後のコミットにあれば通す
-    （実装後レビューは、正本へ反映して登録を消すのと同じコミットで規則を変えるため）。
+    （実装後レビューは、正本へ反映して登録を消すのと同じコミットで規則を変えるため）。登録を一度もコミットせずに
+    変更の終わりにまとめてコミットするときは、同じコミットで足される変更設計書を登録の代わりに見る。
+
+    ほかのブランチの変更を取り込むコミット（マージ、衝突した cherry-pick など）では、分かれた点からの両側の変更を
+    規則 1 件ごとに合わせた結果と比べる。相手の正式な変更は通し、どちらの側にも無い書き換えと、マージで相手の変更を
+    取り消すことは止める。同じ規則を両側が違う内容に変えたときは、どちらにするかが設計の判断なので止める。
     """
     if Path(active_change).exists() or _git_show('HEAD', active_change) is not None:
         return 0
+    merging, incoming = incoming_commits()
     changed: List[str] = []
-    before = _rules_of(_git_show('HEAD', rules_path))
-    if before != []:
-        staged = _git_show('', rules_path)
-        if _rules_of(staged) != before:
-            changed.append(rules_path)
+    both: Set[str] = set()
+    targets = [(rules_path, False, rules_path)]
     if design_path:
-        before_rows = _design_rule_rows(_git_show('HEAD', design_path))
-        if before_rows and _design_rule_rows(_git_show('', design_path)) != before_rows:
-            changed.append(f"{design_path} の第 7 章の依存の規則の表")
-    if not changed:
+        targets.append((design_path, True, f"{design_path} の第 7 章の依存の規則の表"))
+    for path, design, label in targets:
+        head = rule_set('HEAD', path, design)
+        if not head:
+            continue
+        want = set(head)
+        conflicts: Set[str] = set()
+        for base_rev, theirs_rev in incoming:
+            base = rule_set(base_rev, path, design) if base_rev else set()
+            theirs = rule_set(theirs_rev, path, design) if theirs_rev else set()
+            for row in (base - head) & (base - theirs):
+                place = _rule_from(row)
+                if {r for r in head - base if _rule_from(r) == place} != {r for r in theirs - base if _rule_from(r) == place}:
+                    conflicts.add(place)
+            want = (want | (theirs - base)) - (base - theirs)
+        staged = rule_set('', path, design)
+        if staged == head and not merging:
+            continue
+        if conflicts or staged != want:
+            changed.append(label)
+            both |= conflicts
+    if not changed or _change_design_added(incoming):
         return 0
     print("✗ 依存の規則が書き換えられています: " + '、'.join(changed))
+    if both:
+        print("  取り込む相手と、このブランチが、同じ依存元の規則を違う内容に変えています: " + '、'.join(sorted(both)))
+        print("  直し方: どちらにするかは設計の判断なので、自分で選ばず依頼者へ報告する。設計の見直し（isdd-spec）で決め、"
+              + active_change + " に変更を登録してからコミットする。")
+        return 1
     print("  依存の規則は設計の一部で、変えるのは設計の見直し（isdd-spec。" + active_change + " に変更を登録してから変える）だけです。")
-    print("  直し方: 規則を元に戻し（git restore --staged --worktree で最後のコミットの版に戻す）、コードを規則に沿って直す。")
+    if incoming:
+        print("  ほかのブランチの変更を取り込む途中です。両側の正式な変更を合わせた結果と違います。")
+        print("  直し方: 規則を最後のコミットの版に戻さない。このブランチの規則に、相手が変えた規則だけを当て、ほかの規則は変えない。")
+    else:
+        print("  直し方: 規則を元に戻し（git restore --staged --worktree で最後のコミットの版に戻す）、コードを規則に沿って直す。")
     print("  依頼が規則と食い違って直せないときは、コミットせずに依頼者へ報告する。")
     return 1
 

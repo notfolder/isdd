@@ -79,7 +79,8 @@ def git(root: Path, *args: str) -> Tuple[int, str]:
 
 
 def show(root: Path, ref: str, path: str) -> str:
-    code, out = git(root, 'show', '%s:%s' % (ref, path))
+    """path はプロジェクトのルートからのパス（ルートがリポジトリのサブフォルダでも読めるように「./」を付ける）"""
+    code, out = git(root, 'show', '%s:./%s' % (ref, path))
     return out if code == 0 else ''
 
 
@@ -424,7 +425,7 @@ def check(root: Path, target_name: Optional[str], change_dir_arg: Optional[str],
     check_sources(root, result, base, target, old, new, d_des)
 
     theirs_nf: Set[str] = set()
-    code, names = git(root, 'diff', '--name-only', '--diff-filter=A', base, target, '--', '.history')
+    code, names = git(root, 'diff', '--relative', '--name-only', '--diff-filter=A', base, target, '--', '.history')
     for name in names.split('\n'):
         if name.endswith('/' + CHANGE_REQ):
             theirs_nf |= {i for i in ID.findall(show(root, target, name)) if i.startswith('RQ-NF-')}
@@ -444,8 +445,8 @@ def check_sources(root: Path, result: Result, base: str, target: str, old: Dict[
     if not dirs or scanner is None:
         result.notes.append('ソースの検査は飛ばした（scripts/isdd/ に source_scanner.py と targets.json のソースディレクトリの一覧が無い）')
         return
-    theirs = set(git(root, 'diff', '--name-only', base, target, '--', *dirs)[1].split('\n'))
-    ours = set(git(root, 'diff', '--name-only', target, 'HEAD', '--', *dirs)[1].split('\n'))
+    theirs = set(git(root, 'diff', '--relative', '--name-only', base, target, '--', *dirs)[1].split('\n'))
+    ours = set(git(root, 'diff', '--relative', '--name-only', target, 'HEAD', '--', *dirs)[1].split('\n'))
     for name in sorted((theirs & ours) - {''}):
         file = root / name
         if not file.exists():
@@ -506,7 +507,7 @@ def others(root: Path, target_name: Optional[str], change_dir_arg: Optional[str]
         base = git(root, 'merge-base', target, sha)[1].strip()
         if not base:
             continue
-        files = git(root, 'diff', '--name-only', base, sha, '--', '.history', REQ)[1].split('\n')
+        files = git(root, 'diff', '--relative', '--name-only', base, sha, '--', '.history', REQ)[1].split('\n')
         dirs = sorted({f.rsplit('/', 1)[0] for f in files if f.endswith('/' + CHANGE_REQ) or f.endswith('/' + CHANGE_DES)})
         dirs = [d for d in dirs if d.rstrip('/') != change_dir.rstrip('/')] if change_dir else dirs
         if not dirs:

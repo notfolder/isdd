@@ -11,7 +11,7 @@ description: >
 license: MIT
 compatibility: Requires Python 3.9 or later (standard library only; tested on 3.9 to 3.15) and bash
 metadata:
-  version: "v2.11.0"
+  version: "v2.12.0"
 ---
 
 # isdd-spec — インタビュー駆動 仕様スキル
@@ -45,6 +45,7 @@ metadata:
 | `references/final-report.md` | 最終報告の各見出しに書くこと、載せないもの、動かして確かめることの決め方（ひな形は「報告と引き渡し」） |
 | `references/extension-rules.md` | 追加スキル（`isdd-ext-*`。環境情報、連携先の知識、作業の決まり、組織の設定）と設定値を使うとき |
 | `scripts/rq_integrity_checker.py` | 要件 ID の整合チェック |
+| `scripts/doc_index.py` | 不具合の切り分けで、要件定義書・設計書・対応表の読む行の範囲を出す |
 | `scripts/rq_ds_link_checker.py` | 要件 ID と設計 ID の対応チェック |
 | `scripts/parallel_change_checker.py` | 別のブランチで進んでいるほかの変更の一覧と、この変更との重なり |
 | `scripts/isdd_ext_list.py` | 追加スキル（`isdd-ext-*`）を探して一覧にする |

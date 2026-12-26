@@ -24,6 +24,7 @@
       ],
       "scripts": [
         "rq_integrity_checker.py",
+        "doc_index.py",
         "rq_ds_link_checker.py",
         "design_carryover_checker.py",
         "parallel_change_checker.py",
@@ -76,6 +77,7 @@
         "source_scanner.py",
         "trace_map_checker.py",
         "dependency_checker.py",
+        "git_check.py",
         "acceptance_checker.py",
         "unittest_junit.py",
         "e2e_isolated.py",
@@ -118,6 +120,7 @@
       "scripts": [
         "isdd_ext_list.py",
         "isdd_settings.py",
+        "doc_index.py",
         "ops_collect.py",
         "ops_db.py",
         "ops_runbook.py",
