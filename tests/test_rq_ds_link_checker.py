@@ -112,6 +112,23 @@ class RqDsLinkCheckerTest(TempDirMixin, unittest.TestCase):
         code, out = run_script("rq_ds_link_checker.py", [str(r), str(d), "--base", str(base)])
         self.assertEqual(code, 0, out)
 
+    def test_design_of_deleted_requirement_must_be_in_change_design(self):
+        """[削除] する要件に対応する既存の設計 ID が変更設計書に無ければ問題にする（--base の隣の detail_design.md を読む）"""
+        base = write(self.tmp, "docs/requirements.md", REQ)
+        write(self.tmp, "docs/detail_design.md", DESIGN)
+        r = write(self.tmp, "req.md", "| RQ-ID | 内容 | 対応業務課題ID |\n|---|---|---|\n"
+                  "| `RQ-FT-PRINT-BYE` | [追加] 出力 | `RQ-BK-SHARED-CHECK-SCRIPT` |\n"
+                  "| `RQ-FT-PRINT-HELLO` | [削除] 出力。`RQ-TS-VERIFY-OUTPUT` は残す | `RQ-BK-SHARED-CHECK-SCRIPT` |\n")
+        design = ("## 11. 要件と設計の対応表\n\n| DS-ID | 対応要件ID |\n|---|---|\n| `DS-FN-PRINT-BYE` | `RQ-FT-PRINT-BYE` [追加] |\n")
+        d = write(self.tmp, "design.md", design)
+        code, out = run_script("rq_ds_link_checker.py", [str(r), str(d), "--base", str(base)])
+        self.assertEqual(code, 1, out)
+        self.assertIn("DS-FN-PRINT-HELLO-FT-PRINT-HELLO → RQ-FT-PRINT-HELLO", out)
+        self.assertNotIn("DS-TS-OUTPUT-E2E-TS-VERIFY-OUTPUT", out)  # 行の後ろに書いた、残す要件は対象にしない
+        d.write_text(design + "| `DS-FN-PRINT-HELLO-FT-PRINT-HELLO` | `RQ-FT-PRINT-HELLO` [削除] |\n", encoding="utf-8")
+        code, out = run_script("rq_ds_link_checker.py", [str(r), str(d), "--base", str(base)])
+        self.assertEqual(code, 0, out)
+
     def test_short_ids_mapped_only_in_mapping_chapter_pass(self):
         req = REQ.replace("RQ-TS-VERIFY-OUTPUT", "RQ-TS-VERIFY-OUTPUT")
         design = (

@@ -8,7 +8,7 @@
       report.md の形を確かめる。合っていれば、応答の最後にそのまま出す文を出力する。
       合っていなければ、直す所を出力して終了コード 1 で止まる。
 
-確かめるのは形だけ（見出しの順番、空の節、手順書のファイル、isdd-spec へ渡す依頼文の有無）。
+確かめるのは形だけ（見出しの順番、空の節、分かったことの基準の列、手順書のファイル、isdd-spec へ渡す依頼文の有無）。
 書いてある中身が正しいかは確かめない。Python 3.9 以上、標準ライブラリだけで動く。
 """
 
@@ -29,10 +29,10 @@ TEMPLATE = '''## 運用の報告
 （ここに書く: 依頼を 1 文で。きっかけ: 出来事 / 定期 / 変更 / 依頼。対象: 7 つのどれか）
 
 ### 分かったこと
-（ここに書く: 記録で確かめた事実だけを書く。確かめていない見立ては「仮説」に書く）
+（ここに書く: 記録で確かめた事実だけを書く。確かめていない見立ては「仮説」に書く。基準の列には、良し悪しを決める値と、それが書いてある要件 ID か設計書の節を書く。どちらにも無ければ「基準が無い」と書き、良し悪しを書かない）
 
-| 番号 | 分かったこと | 根拠にした記録（`evidence/` のファイルと行） |
-|---|---|---|
+| 番号 | 分かったこと | 基準（要件 ID か設計書の節） | 根拠にした記録（`evidence/` のファイルと行） |
+|---|---|---|---|
 
 ### 仮説
 （ここに書く: 記録を読んで確かめていない原因は、ここに確かめ方と一緒に書く。無ければ「無し」）
@@ -96,6 +96,22 @@ def split_sections(text: str) -> Tuple[List[str], List[Tuple[str, str]]]:
     return names, [(name, '\n'.join(body).strip()) for name, body in bodies]
 
 
+def basis_problems(body: str) -> List[str]:
+    """「分かったこと」の表に基準の列があり、どの行も埋まっているか"""
+    rows = [[cell.strip() for cell in line.strip().strip('|').split('|')]
+            for line in body.splitlines() if line.startswith('|')]
+    if len(rows) < 3:
+        return []
+    column = next((i for i, name in enumerate(rows[0]) if name.startswith('基準')), None)
+    if column is None:
+        return ['「分かったこと」の表に「基準（要件 ID か設計書の節）」の列が無い。ひな形の列に戻す']
+    empty = [row[0] for row in rows[2:] if column >= len(row) or not row[column].strip(' -—―ー')]
+    if empty:
+        return ['「分かったこと」の表の %s 番の「基準」が空。良し悪しを決める値と、それが書いてある要件 ID か設計書の節を書く。'
+                '要件にも設計にも無ければ「基準が無い」と書き、分かったことの列から良し悪しの判定を消す' % '、'.join(empty)]
+    return []
+
+
 def problems(folder: Path, text: str) -> List[str]:
     found: List[str] = []
     names, bodies = split_sections(text)
@@ -114,6 +130,7 @@ def problems(folder: Path, text: str) -> List[str]:
         rows = [line for line in body[name].splitlines() if line.startswith('|')]
         if len(rows) < 3 and '無し' not in body[name]:
             found.append('「%s」の表に行が無い。行を書くか、該当が無ければ「無し」と書く' % name)
+    found.extend(basis_problems(body['分かったこと']))
     todo = body['次にすること']
     if re.search(r'isdd-spec', todo) and '```' not in todo:
         found.append('「次にすること」に isdd-spec へ渡す行があるのに、そのまま渡せる依頼文のコードブロックが無い。表の下に書く')

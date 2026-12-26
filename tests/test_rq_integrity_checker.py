@@ -1,6 +1,8 @@
 """rq_integrity_checker.py の単体テスト"""
 
 import re
+import shlex
+import subprocess
 import sys
 import unittest
 
@@ -123,11 +125,15 @@ class RqIntegrityCheckerTest(TempDirMixin, unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn("自分で決めた項目: 2 行（未確認 1 行）", out)
 
+    def _section(self, text: str, title: str) -> str:
+        """review_instructions.md の、見出しが title の節"""
+        return text.split(f"\n## {title}\n", 1)[1].split("\n## ", 1)[0]
+
     def test_review_prompts_are_written_to_a_file_while_unchecked(self):
         unchecked = "\n## 確認の記録\n\n- [ ] この要件定義書を読み、内容を確認した（確認日: 、確認の方法: ）\n"
         checked = "\n## 確認の記録\n\n- [x] この要件定義書を読み、内容を確認した（確認日: 2026-12-13）\n"
         label = "点検の案内（次の 1 行を"
-        prompts = self.tmp / "review_prompts.md"
+        prompts, instructions = self.tmp / "review_prompts.md", self.tmp / "review_instructions.md"
 
         # 新しく書いた要件定義書: 4 本（点検、抜けの確認、シナリオの確認、承認）。正本と比べる文と、変えていない要件の文は書かない
         path = write(self.tmp, "req.md", GOOD + unchecked)
@@ -143,33 +149,48 @@ class RqIntegrityCheckerTest(TempDirMixin, unittest.TestCase):
         numbered = [text for text in block.splitlines() if re.match(r"\d+\. ", text)]
         self.assertEqual([text[:2] for text in numbered], ["1.", "2.", "3.", "4."])
         self.assertIn("新しいセッションで、1 から順に貼ってください。", block)
-        self.assertIn("1. 要件定義書と設計へ回す事項を全部読み、次の 3 つを順に、別々に調べてください。", block)
+        # 利用者が読むファイルとエージェントが読むファイルを分け、互いの文を混ぜない
+        # 貼る文は、指示の節を指す 1 行だけ（決まりを足しても長くならない）
+        guide, block = block, instructions.read_text(encoding="utf-8")
+        for text in numbered + [text for text in guide.splitlines() if text.startswith("差分の確かめ: ")]:
+            self.assertIn("review_instructions.md` の「", text)
+            self.assertLess(len(text) - len(str(instructions)), 110, text)
+            for title in re.findall("「([^」]+)」", text):
+                self.assertIn(f"\n## {title}\n", block)
+        numbered = [self._section(block, title) for title in
+                    ("指示 1: エージェントの点検", "指示 2: 抜けの確認", "指示 3: シナリオの確認", "指示 4: 承認")]
+        self.assertIn("- 要件定義書を全部読み、次の 3 つを順に、別々に調べてください。", numbered[0])
         self.assertIn("要約を使わず、記録そのものを読んでください。", block)
         self.assertIn("(b) isdd の要件定義書の書き方の決まりに沿っていない所。", block)
-        # 1: 意味を変えない直しだけを聞かずに直し、高は全部・中は題・低は件数を報告する
-        self.assertIn("意味を変えない直し（書き方の決まり、用語のゆれ、表への載せ忘れ）だけを、聞かずに直してください。", block)
-        self.assertIn("「高」は表で全部（場所、問題、直す案）、「中」は題だけを 1 行ずつ、「低」は件数だけを出してください。", block)
-        self.assertIn("意味が変わる直しは、私が答えるまでしないでください。", block)
+        # 1: 意味を変えない直しと、正しい側が 1 つに決まる食い違いだけを聞かずに直し、高は全部・中は題・低は件数を報告する
+        self.assertIn("聞かずに直してよいのは、次の 2 つだけです。(1) 意味を変えない直し（書き方の決まり、用語のゆれ、表への載せ忘れ）。(2) 食い違いのうち、", block)
+        self.assertIn("「高」は番号を付けて全部、「中」は題だけを 1 行ずつ、「低」は件数だけを出してください。", block)
+        self.assertIn("私が答えるまで直さずに、指摘にしてください。", block)
+        self.assertIn("起こりにくくても「高」にしてください。", block)
         # 2: 書かれていない抜けは、できないことの一覧と、業務フローの場面と問いで確かめる
         self.assertIn("私ができないことの一覧。", numbered[1])
-        self.assertIn("順番は実際の仕事と合っているか。", numbered[1])
+        self.assertIn("この業務で、ここに出てこない作業。", numbered[1])
         self.assertIn("どのシナリオも確かめていない段", numbered[2])
-        self.assertNotIn("シナリオ", numbered[1])
+        self.assertNotIn("テスト用利用シナリオ", numbered[1])
         # 1: 根拠の無い文を表に足すのは、重さが高か中のものだけ
         self.assertIn("重さが「高」か「中」に当たるものだけを", numbered[0])
         self.assertIn("表に足さずに件数だけを報告してください。", numbered[0])
         # シナリオは、1 本ずつ場面にして並べ、合格とする結果・要らないもの・無い場面を聞く
         self.assertIn("シナリオを 1 本ずつ、1〜2 文の場面（誰が、何をすると、何が起きれば合格か）にして番号を付け、", numbered[2])
-        self.assertIn("合格とする結果は、私の期待と合っているか。実際には起きない場面や、細かすぎて要らないシナリオがあるか。", numbered[2])
+        self.assertIn("合格とする結果が、私の期待と違うかもしれないシナリオ（「今のまま」と、どう変えるか）。", numbered[2])
         self.assertNotIn("変えないことにしたもの", numbered[1])
         # 4: 承認。高は 1 行ずつ、中は 1 文、低は件数。自分の言葉で答えた回答だけを並べる
-        self.assertIn("「中」の行は 1 行 1 文で、「低」の行は件数と項目の名前だけにしてください。", numbered[3])
+        self.assertIn("「中」と「低」の行は、番号を付けて、決めた内容を 1 行 1 文で全部書いてください", numbered[3])
         self.assertIn("私が案を選ばずに自分の言葉で答えた回答", numbered[3])
-        # やり直すのは、高の指摘を直したときと、2 で要件を足したときだけ
-        self.assertIn("1 で重さが「高」の指摘を直したときは、新しいセッションで 1 をもう一度貼ってください。", block)
-        self.assertIn("2 か 3 で要件を足す直しを頼んだときは、新しいセッションで 1 をもう一度貼ってから、4 へ進んでください。", block)
-        self.assertNotIn("変更要件定義書", block)
-        self.assertNotIn("1-2", block)
+        # 全文の点検は 1 回だけ。高の指摘を直したときと、2 か 3 で要件を足したときは、差分の確かめを 1 回行う
+        self.assertIn("1 をもう一度貼らずに、新しいセッションで次の「差分の確かめ」を 1 回だけ貼ってください。", guide)
+        self.assertIn("2 か 3 で要件を足す直しを頼んだときは、新しいセッションで「差分の確かめ」を 1 回貼ってから、4 へ進んでください。", guide)
+        self.assertEqual(len([text for text in guide.splitlines() if text.startswith("差分の確かめ: ")]), 1)
+        # 4: 前の回答で決まっている行は、その回答を示す
+        self.assertIn("その回答を引いて示してください。", numbered[3])
+        for text in (guide, block):
+            self.assertNotIn("変更要件定義書", text)
+            self.assertNotIn("1-2", text)
         # 依頼文ごとに、報告で見ることと答え方の手引きが付く（貼る文とは別の行）
         sys.path.insert(0, str(SCRIPTS))
         try:
@@ -177,15 +198,18 @@ class RqIntegrityCheckerTest(TempDirMixin, unittest.TestCase):
         finally:
             sys.path.pop(0)
         for flow in ("new", "change", "reverse"):
-            self.assertEqual(len(review_guides(flow)), len([text for text in review_prompts(flow) if re.match(r"\d+\. ", text)]), flow)
-        self.assertEqual(block.count("   - 報告で見ること: "), 4)
-        self.assertEqual(block.count("   - 答え方: "), 4)
+            self.assertEqual(len(review_guides(flow)), len([text for text in review_prompts(flow, "p.md") if re.match(r"\d+\. ", text)]), flow)
+        self.assertEqual(guide.count("   - 報告で見ること: "), 4)
+        self.assertEqual(guide.count("   - 答え方: "), 4)
+        self.assertNotIn("答え方", block)
+        self.assertNotIn("調べてください", guide)
 
         # 既存のコードから書き起こした要件定義書: 今のコードと比べる
         code, out = run_script("rq_integrity_checker.py", [str(path), "--reverse"])
-        block = prompts.read_text(encoding="utf-8")
-        self.assertIn("1. 要件定義書を全部読み、", block)
-        self.assertIn("(a) 今のコード、今までのセッションの記録にある私の依頼と回答と食い違う文と、根拠になるコードも回答も見つからない文。", block)
+        block = instructions.read_text(encoding="utf-8")
+        self.assertIn("- 要件定義書を全部読み、", block)
+        self.assertIn(" --reverse --review-prompts ", block)
+        self.assertIn("(a) 今のシステムの見える動き、今までのセッションの記録にある私の依頼と回答と食い違う文と、根拠になるコードも回答も見つからない文。", block)
         self.assertIn("のとおりのシステム（今のコード）で、私ができないことの一覧。", block)
 
         # 変更要件定義書: 正本と今のコードとも比べ、変えないことにした既存の要件を挙げる
@@ -197,18 +221,123 @@ class RqIntegrityCheckerTest(TempDirMixin, unittest.TestCase):
         path = write(self.tmp, "change_requirements.md", change + unchecked)
         code, out = run_script("rq_integrity_checker.py", [str(path)])
         self.assertEqual(code, 0, out)
-        block = prompts.read_text(encoding="utf-8")
-        self.assertIn("(b) 正本、今のコード、isdd の要件定義書の書き方の決まりと食い違う所。", block)
+        block = instructions.read_text(encoding="utf-8")
+        self.assertIn("(b) 正本、今のシステムの見える動き、isdd の要件定義書の書き方の決まりと食い違う所。", block)
         self.assertIn("(3) この変更が書き換える要件・データ・画面を前提にしている既存の要件のうち、変えないことにしたものを挙げ、", block)
-        self.assertEqual(len([text for text in block.splitlines() if re.match(r"\d+\. ", text)]), 4)
+        self.assertEqual(len([text for text in prompts.read_text(encoding="utf-8").splitlines() if re.match(r"\d+\. ", text)]), 4)
 
         # チェック済みの文書と、設計へ進む前の確かめ（--require-confirmed）では書かない
         prompts.unlink()
+        instructions.unlink()
         for text, args in ((GOOD + checked, []), (GOOD + unchecked, ["--require-confirmed"])):
             path = write(self.tmp, "req.md", text)
             code, out = run_script("rq_integrity_checker.py", [str(path)] + args)
             self.assertNotIn(label, out)
-            self.assertFalse(prompts.exists())
+            self.assertFalse(prompts.exists() or instructions.exists())
+
+    def test_review_questions_are_asked_with_options(self):
+        """2〜4 本目の質問は、どのフローでも推奨付きの案の表で聞かせ、2 と 3 は言葉でも答えられることを添えさせる"""
+        sys.path.insert(0, str(SCRIPTS))
+        try:
+            from rq_integrity_checker import REVIEW_TITLES, review_instructions
+        finally:
+            sys.path.pop(0)
+        for flow in ("new", "change", "reverse"):
+            sections = dict(review_instructions(flow, "check"))
+            for key in ("2", "3", "4"):
+                text = "\n".join(sections[REVIEW_TITLES[key]])
+                self.assertIn("小さな直しの確認も含めて全部、「問 1」からの番号を付けた質問にし、案の表（案・内容・影響）で聞いてください。", text, (flow, key))
+                self.assertIn("推奨する案を A に置いて「（推奨）」と付け", text, (flow, key))
+                self.assertEqual("言葉で書いてください" in text, key != "4", (flow, key))
+                self.assertEqual("推奨は、要件・画面の動き・シナリオを増やさない案にしてください。" in text, key != "4", (flow, key))
+                self.assertNotIn("次を私に聞いてください", text, (flow, key))
+            # 答えたとおりの行は承認済みにして聞き直さない。自分で補った行は未承認のままにする。重さは聞かずに直す
+            for title in ("共通の決まり", REVIEW_TITLES["2"], REVIEW_TITLES["3"], REVIEW_TITLES["4"]):
+                text = "\n".join(sections[title])
+                self.assertIn("行があれば承認済みに書き換え", text, (flow, title))
+                self.assertIn("私の回答に無いことを 1 つでも自分で補った行は、未承認のままにしてください。", text, (flow, title))
+            self.assertIn("もう一度は聞かないでください。", text, flow)
+            self.assertIn("合っていない行は、私に聞かずに直してください。", text, flow)
+            self.assertNotIn("「重さを直す」", text, flow)
+            self.assertIn("無いと私が困りそうなもの（最大 5 件）だけを", "\n".join(sections[REVIEW_TITLES["2"]]), flow)
+
+    def test_review_prompts_keep_how_to_build_out_of_requirements(self):
+        """1 本目と差分の確かめに、要件の範囲（spec-requirements.md の「設計へ回す事項」の表と同じ中身）と、直す案の決まりがある"""
+        sys.path.insert(0, str(SCRIPTS))
+        try:
+            from rq_integrity_checker import SCOPE_IN, SCOPE_OUT, review_instructions
+        finally:
+            sys.path.pop(0)
+        table = (SCRIPTS.parent / "references" / "spec-requirements.md").read_text(encoding="utf-8")
+        for words in (SCOPE_IN, SCOPE_OUT):
+            for word in words.split("、"):
+                self.assertIn(word.replace("技術制約", "「1-1. 技術制約」"), table)
+        for flow in ("new", "change", "reverse"):
+            parts = {title: "\n".join(items) for title, items in review_instructions(flow, "整合チェックのコマンド")}
+            for title in ("指示 1: エージェントの点検", "指示: 差分の確かめ"):
+                self.assertIn("「共通の決まり」のとおりに、直して報告してください。", parts[title])
+                text = parts[title] + "\n" + parts["共通の決まり"]
+                self.assertIn("`整合チェックのコマンド`", text)
+                self.assertIn(SCOPE_IN, text)
+                self.assertIn(SCOPE_OUT, text)
+                self.assertIn("「設計で決めること」として件数と題だけを出してください。", text)
+                self.assertIn("利用者に見える動きについて章どうしが食い違う、のどれか", text)
+                # 高の指摘は案の表で聞き、選ばれるまで文書に書かない。正しい側が決まる食い違いは聞かずに直す
+                self.assertIn("直し方を案の表（案・内容・影響）で私に聞いてください。", text)
+                self.assertIn("最後の案は「直さない」にしてください", text)
+                self.assertIn("案には利用者に見える動きだけを書き、作り方は書かないでください。", text)
+                self.assertIn("の本文で 1 つに決まり、新しい値・名前・動きを決めずに直せるもの", text)
+                self.assertIn("にある未承認の行は、決めた内容の是非だけなら指摘に入れないでください", text)
+                self.assertNotIn("私に聞く、のどれか", text)
+                self.assertIn("直した文の ID・番号・語を文書の全体で探し、", text)
+                self.assertNotIn("作る人が決められない", text)
+            # 設計へ回す事項の表の食い違いは、1 本目だけで確かめる。書き起こした要件定義書には、このファイルが無い
+            first = parts["指示 1: エージェントの点検"]
+            self.assertEqual("食い違う行は、作り方の行でも指摘に入れてください。" in first, flow != "reverse")
+            self.assertEqual("".join(parts.values()).count("design_carryover.md"), 0 if flow == "reverse" else 1)
+
+    def test_review_diff_lists_changes_and_related_lines(self):
+        unchecked = "\n## 確認の記録\n\n- [ ] この要件定義書を読み、内容を確認した（確認日: 、確認の方法: ）\n"
+        path = write(self.tmp, "req.md", GOOD + unchecked)
+        run_script("rq_integrity_checker.py", [str(path)])
+        diff, base = self.tmp / "review_diff.md", self.tmp / "review_base.md"
+        self.assertIn("変わった所は無い。", diff.read_text(encoding="utf-8"))
+        # 直すと、変わった所と、同じ要件 ID が書かれたほかの行が並ぶ。写しは点検の前のまま
+        path.write_text((GOOD + unchecked).replace("| 出力 |", "| 挨拶の出力 |"), encoding="utf-8")
+        run_script("rq_integrity_checker.py", [str(path)])
+        text = diff.read_text(encoding="utf-8")
+        self.assertIn("-| `RQ-FT-PRINT-HELLO` | 出力 |", text)
+        self.assertIn("+| `RQ-FT-PRINT-HELLO` | 挨拶の出力 |", text)
+        scenario = next(n for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1) if "RQ-TS-VERIFY-HELLO" in line)
+        self.assertIn(f"- {scenario} 行: RQ-FT-PRINT-HELLO", text)
+        self.assertNotIn("挨拶の出力", base.read_text(encoding="utf-8"))
+
+    def test_non_functional_requirement_without_measure_is_a_warning(self):
+        table = ("\n| RQ-ID | カテゴリ | 非機能要件名 | 条件 | 応答 | 測り方（何をどう測るか） | 対応業務課題ID |\n|---|---|---|---|---|---|---|\n"
+                 "| `RQ-NF-SPEED` | 性能 | 応答時間 | 10 人 | 返る | {} | `RQ-BK-SHARED-CHECK-SCRIPT` |\n")
+        for value, warned in (("", True), ("—", True), ("10 回測り、すべて 2 秒以内", False), ("不明（記録が無い）", False)):
+            code, out = run_script("rq_integrity_checker.py", [str(write(self.tmp, "req.md", GOOD + table.format(value)))])
+            self.assertEqual(code, 0, out)
+            self.assertEqual("警告: 測り方の無い非機能要件 1 件" in out, warned, out)
+        # 測り方の列が無い、以前の版で作った文書は警告しない
+        old = "\n| RQ-ID | カテゴリ | 対応業務課題ID |\n|---|---|---|\n| `RQ-NF-SPEED` | 性能 | `RQ-BK-SHARED-CHECK-SCRIPT` |\n"
+        code, out = run_script("rq_integrity_checker.py", [str(write(self.tmp, "req.md", GOOD + old))])
+        self.assertNotIn("測り方の無い", out)
+
+    def test_vague_words_are_a_warning(self):
+        def check(text):
+            return run_script("rq_integrity_checker.py", [str(write(self.tmp, "req.md", GOOD.replace("| 出力 |", "| " + text + " |")))])
+        code, out = check("適切に出力する")
+        self.assertEqual(code, 0, out)
+        self.assertIn("警告: 曖昧な語 1 件", out)
+        self.assertIn("RQ-FT-PRINT-HELLO: 「適切」", out)
+        for text in ("2 秒以内に出力する", "高速化した計算の結果を出力する"):
+            code, out = check(text)
+            self.assertNotIn("曖昧な語", out)
+        # 変更要件定義書では、[追加] の行だけを見る
+        change = GOOD.replace("| 出力 |", "| 適切に出力する [削除] |") + "\n| `RQ-NF-NEW` [追加] | 迅速に出力する | `RQ-BK-SHARED-CHECK-SCRIPT` |\n"
+        code, out = run_script("rq_integrity_checker.py", [str(write(self.tmp, "req.md", change))])
+        self.assertNotIn("「適切」", out)
 
     def test_review_prompts_file_location(self):
         unchecked = "\n## 確認の記録\n\n- [ ] この要件定義書を読み、内容を確認した（確認日: 、確認の方法: ）\n"
@@ -223,6 +352,16 @@ class RqIntegrityCheckerTest(TempDirMixin, unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertTrue((self.tmp / ".history" / "20261213-hello" / "review_prompts.md").exists(), out)
         self.assertIn("[.history/20261213-hello/review_prompts.md](", out)
+        # 貼る文はプロジェクトからのパスで指し、指示のコマンドを実行すると、差分の一覧が依頼文と同じフォルダにできる
+        folder = self.tmp / ".history" / "20261213-hello"
+        text = (folder / "review_prompts.md").read_text(encoding="utf-8")
+        self.assertIn("1. `.history/20261213-hello/review_instructions.md` の「", text)
+        command = re.search(r"先に整合チェック `([^`]+)` を実行し", (folder / "review_instructions.md").read_text(encoding="utf-8")).group(1)
+        (folder / "review_diff.md").unlink()
+        done = subprocess.run([sys.executable] + shlex.split(command)[1:], cwd=self.tmp, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertTrue((folder / "review_diff.md").exists())
+        self.assertEqual((folder / "review_prompts.md").read_text(encoding="utf-8"), text)
 
     def _decided(self, header: str, rows: str, record: str = "- [ ]") -> str:
         return (
@@ -376,6 +515,28 @@ class RqIntegrityCheckerTest(TempDirMixin, unittest.TestCase):
         code, out = run_script("rq_integrity_checker.py", [str(path)])
         self.assertEqual(code, 1, out)
         self.assertIn("RQ-BZ", out)
+
+    def test_button_labels_do_not_make_a_change_document(self):
+        """画面イメージと操作の文の [追加]・[削除] は区分ではない。変更要件定義書と読むと検査を飛ばす"""
+        picture = "\n```\n[編集] [削除]\n一覧 [追加] RQ-FT-PRINT-HELLO\n```\n\n一覧の [削除] を押すと消える。\n"
+        row = next(line for line in GOOD.splitlines() if "RQ-TS-" in line and line.startswith("|"))
+        cells = row.strip("|").split("|")
+        cells[1] = " 一覧で [削除] を押す "
+        for text in (GOOD + picture, GOOD.replace(row, "|" + "|".join(cells) + "|")):
+            code, out = run_script("rq_integrity_checker.py", [str(write(self.tmp, "req.md", text))])
+            self.assertEqual(code, 0, out)
+            self.assertNotIn("文書種別: 変更要件定義書", out)
+        # 飛ばしていた検査（定義の無い要件 ID）が働く
+        broken = GOOD.replace("Hello が出る | `RQ-FT-PRINT-HELLO` |", "Hello が出る | `RQ-FT-PRINT-HELLO`、`RQ-FT-NOT-DEFINED` |") + picture
+        self.assertNotEqual(broken, GOOD + picture)
+        code, out = run_script("rq_integrity_checker.py", [str(write(self.tmp, "req.md", broken))])
+        self.assertEqual(code, 1, out)
+        self.assertIn("RQ-FT-NOT-DEFINED", out)
+
+    def test_change_file_name_makes_a_change_document(self):
+        """要件を増減しない変更には区分の行が無いので、ファイル名で見分ける"""
+        code, out = run_script("rq_integrity_checker.py", [str(write(self.tmp, "change_requirements.md", GOOD))])
+        self.assertIn("文書種別: 変更要件定義書", out)
 
     def test_change_document_does_not_require_bz(self):
         text = """

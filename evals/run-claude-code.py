@@ -281,7 +281,7 @@ def run_task(eval_dir: Path, skill_name: str, task: dict, model: str, attempt_di
         session_id = data.get("session_id", session_id)
         transcript.append({"prompt": p, "response": data.get("result"), "is_error": data.get("is_error"),
                            "num_turns": data.get("num_turns"), "duration_ms": data.get("duration_ms"),
-                           "stderr": data.get("stderr")})
+                           "stderr": data.get("stderr"), "cost_usd": data.get("total_cost_usd")})
         (attempt_dir / "transcript.json").write_text(json.dumps(transcript, ensure_ascii=False, indent=2), encoding="utf-8")
         if data.get("is_error"):
             log(f"  エラー: {str(data.get('result'))[:300]}")

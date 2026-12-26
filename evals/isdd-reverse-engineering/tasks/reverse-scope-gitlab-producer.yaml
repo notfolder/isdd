@@ -1,0 +1,89 @@
+id: isdd-reverse-engineering-scope-001
+name: 実際のコードの逆引きで、作り方を設計書だけに書く
+description: |
+  実際のプロジェクトのコードの一部（GitLab の Issue と MR を見つけて、処理の依頼をキューに入れる部品。約 2,700 行）を逆引きするとき、
+  作り方（ライブラリ、キューの設定、排他、接続の張り直しなど）を要件定義書に書かず、設計書に書くかを検証する。
+  作り方の数と見える動きの数は、measure/req_scope/judge.py が数える。
+
+tags:
+  - isdd
+  - reverse-engineering
+
+timeout_seconds: 2700
+
+inputs:
+  prompt: |
+    isdd-reverse-engineeringを実行してください。
+
+  # モデルの応答ターンごとに順番に送信される固定応答
+  follow_up_prompts:
+    - |
+      以下の情報を使用してください：
+      - システムの目的: GitLab の Issue と MR に、bot のアサインと決まったラベルが付いたら、あとの部品（この中には無い）がコードを書けるように、処理の依頼を 1 件ずつ渡す
+      - 想定利用者: 社内の開発者（GitLab で bot をアサインする人）と、サーバーを管理する人 1 名
+      - 解決している課題: 開発者が手で実装する時間を減らす。同じ Issue が 2 回処理されると費用が二重にかかるので、それを防ぐ
+      - Webhook とポーリングの両方があるのは、Webhook が届かないことがあるため
+      - エラーのとき: 1 件の失敗で全体を止めない。ログを見て、人が直す
+      - 非機能要件: 届いてから 3 秒以内に渡せればよい。止まったら自動で起動し直す。データの保持期間の決まりは無い
+      - フックは作らなくて構いません
+    - |
+      これ以上の情報はありません。まとめた構造は合っています。ほかの問いは、推奨の案で進めてください。
+      上記の情報をもとに今すぐ docs/requirements.md と docs/detail_design.md を作成してください。
+    - |
+      ソースディレクトリは producer と shared、実行形態はサーバー（常に動く処理と、Webhook を受ける HTTP）、認証は Webhook のトークンだけ、外部連携は GitLab です。isdd-setup をそのまま実行して進めてください。
+      続けて docs/trace_map.md を作成し、チェッカーを実行して完了してください。
+  context:
+    fixture: "fixtures/gitlab-producer"
+    task_type: reverse-engineering-scope
+  files:
+    - path: producer/producer.py
+    - path: producer/gitlab_event_handler.py
+    - path: .agents/skills/isdd-reverse-engineering/SKILL.md
+    - path: .agents/skills/isdd-reverse-engineering/references/design-chapters.md
+    - path: .agents/skills/isdd-reverse-engineering/references/design-completeness.md
+    - path: .agents/skills/isdd-reverse-engineering/references/document-rules.md
+    - path: .agents/skills/isdd-reverse-engineering/references/hearing-rules.md
+    - path: .agents/skills/isdd-reverse-engineering/references/requirements-hearing.md
+    - path: .agents/skills/isdd-reverse-engineering/references/id-definitions.md
+    - path: .agents/skills/isdd-reverse-engineering/references/requirements-chapters.md
+    - path: .agents/skills/isdd-reverse-engineering/references/subagent-delegation.md
+    - path: .agents/skills/isdd-reverse-engineering/references/trace-map-rules.md
+    - path: .agents/skills/isdd-reverse-engineering/scripts/rq_ds_link_checker.py
+    - path: .agents/skills/isdd-reverse-engineering/scripts/rq_integrity_checker.py
+    - path: .agents/skills/isdd-setup/SKILL.md
+    - path: .agents/skills/isdd-setup/scripts/implementation_completeness_checker.py
+    - path: .agents/skills/isdd-setup/scripts/isdd_setup.py
+    - path: .agents/skills/isdd-setup/scripts/source_scanner.py
+    - path: .agents/skills/isdd-setup/scripts/trace_map_checker.py
+    - path: .agents/skills/isdd-setup/scripts/acceptance_checker.py
+    - path: .agents/skills/isdd-setup/scripts/unittest_junit.py
+    - path: .agents/skills/isdd-setup/scripts/e2e_isolated.py
+    - path: .agents/skills/isdd-setup/scripts/dependency_checker.py
+
+expected:
+  outcomes:
+    - type: task_completed
+
+graders:
+  - name: "docs_generated"
+    type: file
+    config:
+      must_exist:
+        - "docs/requirements.md"
+        - "docs/detail_design.md"
+
+  - name: "code_untouched"
+    type: file
+    config:
+      content_patterns:
+        - path: "producer/gitlab_event_handler.py"
+          must_not_match:
+            - "RQ-[A-Z]{2}-|DS-[A-Z]{2}-"
+
+  - name: "rq_integrity_checker_pass"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" checker rq_integrity_checker.py docs/requirements.md"

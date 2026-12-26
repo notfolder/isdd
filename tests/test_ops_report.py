@@ -88,6 +88,21 @@ class ReportTest(unittest.TestCase):
         self.report.write_text(text.replace('### 仮説\n中身', '### 仮説\n無し'), encoding='utf-8')
         self.assertEqual(run('finish', '--dir', str(self.dir))[0], 0)
 
+    def test_found_facts_need_the_basis(self):
+        good = filled(self.template)
+        lines = good.splitlines()
+        row = next(i for i, line in enumerate(lines) if line == '| a | a | a | a |')
+        for cell, code_wanted in (('', 1), ('—', 1), ('基準が無い', 0), ('80%（`RQ-NF-DISK`）', 0)):
+            lines[row] = '| 1 | ディスクの使用率 71%% | %s | disk.txt 3 行 |' % cell
+            self.report.write_text('\n'.join(lines), encoding='utf-8')
+            code, out = run('finish', '--dir', str(self.dir))
+            self.assertEqual(code, code_wanted, out)
+            self.assertEqual('1 番の「基準」が空' in out, code_wanted == 1, out)
+        self.report.write_text(good.replace('基準（要件 ID か設計書の節）', '備考'), encoding='utf-8')
+        code, out = run('finish', '--dir', str(self.dir))
+        self.assertEqual(code, 1)
+        self.assertIn('「基準（要件 ID か設計書の節）」の列が無い', out)
+
     def test_row_for_isdd_spec_needs_the_request_text(self):
         text = filled(self.template).replace('| a | a | a | a |\n\n### 手順書', '| 1 | 実装の不具合 | isdd-spec | 直す |\n\n### 手順書')
         self.report.write_text(text, encoding='utf-8')

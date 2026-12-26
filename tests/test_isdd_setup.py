@@ -163,9 +163,9 @@ metadata:
         self.assertEqual(code, 0, out)
         self.assertEqual((self.tmp / ".git" / "hooks" / "pre-commit").read_text(encoding="utf-8"), "#!/bin/sh\necho mine\n")
         self.assertIn("登録: git の設定（.git/config）の hook.isdd-pre-commit", out)
-        self.assertIn("hook.isdd-pre-commit.command bash scripts/isdd/pre-commit", self.config_hooks())
+        self.assertIn("isdd scripts/isdd/pre-commit\n", self.config_hooks())
         # 引数は git が付けるので、コマンドに "$1" を書かない
-        self.assertIn("hook.isdd-commit-msg.command bash scripts/isdd/commit-msg\n", self.config_hooks())
+        self.assertIn("isdd scripts/isdd/commit-msg\n", self.config_hooks())
         # 再実行しても登録は 1 つ
         self.setup("--commit-ref", "refs #{番号}", git_version="2.54.0")
         self.assertEqual(self.config_hooks().count("hook.isdd-pre-commit.event"), 1)
@@ -270,8 +270,8 @@ metadata:
         code, out = self.setup("--commit-ref", "refs #{番号}")
         self.assertEqual(code, 0, out)
         hooks = self.tmp / "scripts" / "githooks"
-        self.assertIn("bash scripts/isdd/pre-commit", (hooks / "pre-commit").read_text(encoding="utf-8"))
-        self.assertIn('bash scripts/isdd/commit-msg "$1"', (hooks / "commit-msg").read_text(encoding="utf-8"))
+        self.assertIn('isdd_run "scripts/isdd/pre-commit"', (hooks / "pre-commit").read_text(encoding="utf-8"))
+        self.assertIn('isdd_run "scripts/isdd/commit-msg" "$1"', (hooks / "commit-msg").read_text(encoding="utf-8"))
         self.assertNotIn("注意: git の設定 core.hooksPath", out)
         self.assertIn("このファイルもコミットする", out)
         # 再実行しても同じ（isdd が作ったファイルは書き直す）
@@ -301,9 +301,12 @@ metadata:
         # フックの場所そのものにある場合と、1 つ上のフォルダに本体を置くツールの場合
         write(self.tmp, ".husky/pre-commit", "npm test\nbash scripts/isdd/pre-commit\n")
         write(self.tmp, ".husky/_/commit-msg", "#!/bin/sh\nbash scripts/isdd/commit-msg \"$1\"\n")
-        code, out = self.setup("--commit-ref", "refs #{番号}")
+        code, out = self.setup("--commit-ref", "refs #{番号}", git_version="2.53.0")
         self.assertEqual(code, 0, out)
-        self.assertNotIn("注意: git の設定 core.hooksPath", out)
+        # 呼び出しがまだ無いフックだけ、足す 1 行を報告する
+        self.assertEqual(out.count("注意: git の設定 core.hooksPath"), 2, out)
+        self.assertIn("`bash scripts/isdd/pre-merge-commit`", out)
+        self.assertIn('`bash scripts/isdd/pre-push "$@"`', out)
         self.assertEqual(out.count("の呼び出しがある"), 2, out)
         self.assertEqual((self.tmp / ".husky" / "pre-commit").read_text(encoding="utf-8"), "npm test\nbash scripts/isdd/pre-commit\n")
 
@@ -342,7 +345,7 @@ metadata:
         self.git("init", "-q")
         app, out = self.project_below_top("app")
         hook = (self.tmp / ".git" / "hooks" / "pre-commit").read_text(encoding="utf-8")
-        self.assertIn("bash app/scripts/isdd/pre-commit", hook)
+        self.assertIn('isdd_run "app/scripts/isdd/pre-commit"', hook)
         self.assertIn("`bash app/scripts/isdd/pre-commit`", out)
         self.git("add", "-A")
         first = self.commit("-m", "first")
@@ -364,8 +367,8 @@ metadata:
         web, _ = self.project_below_top("web")
         self.project_below_top("app")  # 再実行しても行は増えない
         hook = (self.tmp / ".git" / "hooks" / "pre-commit").read_text(encoding="utf-8")
-        self.assertEqual(hook.count("bash app/scripts/isdd/pre-commit"), 1, hook)
-        self.assertEqual(hook.count("bash web/scripts/isdd/pre-commit"), 1, hook)
+        self.assertEqual(hook.count('isdd_run "app/scripts/isdd/pre-commit"'), 1, hook)
+        self.assertEqual(hook.count('isdd_run "web/scripts/isdd/pre-commit"'), 1, hook)
         self.git("add", "-A")
         self.assertEqual(self.commit("-m", "first").returncode, 0)
         write(web, "src/hello.py", "import requests\n")

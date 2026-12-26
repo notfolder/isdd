@@ -178,8 +178,9 @@ class ManualTest(unittest.TestCase):
             from rq_integrity_checker import review_prompts
         finally:
             sys.path.pop(0)
-        missing = ["%s: %s" % (flow, line) for flow in ("new", "change", "reverse")
-                   for line in review_prompts(flow) if squeeze(line) not in self.squeezed]
+        named, fixed = ".history/[日付]-[作業の名前]/review_instructions.md", ".history/review_instructions.md"
+        missing = ["%s: %s" % (flow, line) for flow, path in (("new", named), ("change", named), ("reverse", fixed))
+                   for line in review_prompts(flow, path) if squeeze(line) not in self.squeezed]
         self.assertEqual(missing, [], "docs/manual.md に無い点検のプロンプトの行:\n" + "\n".join(missing))
 
     def test_links_and_paths_exist(self):

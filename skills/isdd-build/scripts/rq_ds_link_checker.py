@@ -15,6 +15,9 @@ RQ-DS Link Checker Script
   変更要件定義書と変更設計書を渡すときは、--base に正本の要件定義書を渡す。
   変更設計書が既存の要件（変更要件定義書に無い RQ-*）を参照していても、正本にあれば未定義参照にしない。
   対応欠落の判定は、渡した変更要件定義書の要件だけで行う。
+  正本の要件定義書と同じフォルダに正本の設計書（detail_design.md）があれば、変更要件定義書が [削除] する要件に
+  対応している既存の DS-* のうち、変更設計書のどこにも書かれていないものを問題として報告する
+  （正本へ反映すると、無い要件を指したまま残るため）。
 
 対応の根拠:
   設計書の「要件と設計の対応表」を含む見出しの節にある表の行で、DS-* と RQ-* が同じ行にあることだけを対応の根拠にする
@@ -110,6 +113,7 @@ class RQDSChecker:
         self.ds_ids: Set[str] = set()
         self.rq_to_ds: Dict[str, Set[str]] = defaultdict(set)  # RQ → DS のマッピング
         self.ds_to_rq: Dict[str, Set[str]] = defaultdict(set)  # DS → RQ のマッピング
+        self.change_ds_mentions: Set[str] = set()  # 設計書に現れる DS-ID（[削除] 行も含む）
         self.issues: List[str] = []
 
     def extract_ids(self, text: str, pattern: re.Pattern) -> Set[str]:
@@ -147,6 +151,7 @@ class RQDSChecker:
             # 変更設計書（[追加] を含む文書）では [削除] 行を削除済みエントリとして ID 抽出・マッピング対象から除外する
             active_lines, _ = _split_deleted_lines(content)
             active_content = '\n'.join(active_lines)
+            self.change_ds_mentions = self.extract_ids(content, DS_PATTERN)
 
             # DS-* ID を抽出（[削除]行を除外済みのテキストから）
             self.ds_ids = self.extract_ids(active_content, DS_PATTERN)
@@ -241,6 +246,47 @@ class RQDSChecker:
                 f"  {', '.join(sorted(undefined))}"
             )
 
+    def check_designs_of_deleted_requirements(self):
+        """[削除] する要件に対応している正本の DS-* が、変更設計書に書かれているか"""
+        if self.base_rq_file is None:
+            return
+        base_design = self.base_rq_file.parent / 'detail_design.md'
+        if not base_design.is_file():
+            return
+        removed: Set[str] = set()
+        for line in _split_deleted_lines(self.rq_file.read_text(encoding='utf-8'))[1]:
+            if not line.strip().startswith('|'):
+                continue
+            # 行の要件は、最初に現れる RQ-*（後ろの列には業務課題や代わりの要件が書かれる）
+            own = [m for m in RQ_PATTERN.findall(line) if _is_valid_id(m)][:1]
+            removed.update(rq for rq in own if not _is_context_id(rq))
+        removed -= self.rq_ids  # 同じ ID で [追加] し直す要件は残る
+        if not removed:
+            return
+        left: Dict[str, Set[str]] = defaultdict(set)
+        level = 0
+        for line in base_design.read_text(encoding='utf-8').splitlines():
+            heading = HEADING_PATTERN.match(line)
+            if heading:
+                depth = len(line.strip()) - len(line.strip().lstrip('#'))
+                if MAPPING_HEADING in heading.group(1):
+                    level = depth
+                elif level and (depth <= level or EXCLUSION_HEADING in heading.group(1)):
+                    level = 0
+                continue
+            if not level:
+                continue
+            hit = removed & self.extract_ids(line, RQ_PATTERN)
+            if hit:
+                for ds in self.extract_ids(line, DS_PATTERN) - self.change_ds_mentions:
+                    left[ds] |= hit
+        if left:
+            self.issues.append(
+                "⚠ 削除する要件を指す設計: 以下の既存の DS-* は、[削除] する要件に対応していますが、変更設計書に書かれていません"
+                "（要らなくなる設計は [削除] で、残す設計は第 11 章の対応を差し替える行で書く）:\n"
+                + "\n".join(f"  {ds} → {', '.join(sorted(rqs))}" for ds, rqs in sorted(left.items()))
+            )
+
     def check_consistency(self):
         """マッピング構造の整合性をチェック"""
         for rq, ds_set in self.rq_to_ds.items():
@@ -277,6 +323,7 @@ class RQDSChecker:
 
         self.check_coverage()
         self.check_undefined_refs()
+        self.check_designs_of_deleted_requirements()
         self.check_consistency()
 
         return True
