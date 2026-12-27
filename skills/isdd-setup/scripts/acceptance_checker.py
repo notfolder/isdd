@@ -782,7 +782,7 @@ def print_changes(states, record: dict, impact: Optional[e2e_state.Impact], warn
         everyone = {t for ts in spared.values() for t in ts}
         print(f"\n宣言（{e2e_state.INPUTS.as_posix()}）によって流し直しから外したテストファイル: {len(everyone)} 件")
         for p in sorted(spared):
-            print(f"  {p} が変わったが、{len(spared[p])} 件は使わないと宣言されている")
+            print(f"  {p} が変わったが、{len(spared[p])} 件は使わないと宣言されている（理由: {impact.reason(p) or '名前で参照していない'}）")
     for note in dict.fromkeys(impact.notes):
         print(f"  注意: {note}")
 
@@ -955,8 +955,8 @@ def main() -> int:
     results_dir = Path(test_dirs[0]) / 'results' if test_dirs else (xml_paths[0].parent if xml_paths else Path('e2e') / 'results')
     record = e2e_state.load_record(results_dir)
     file_globs = e2e_state.file_targets(root)
-    scope = e2e_state.Scope(src_dirs, test_dirs, file_globs)
-    impact = e2e_state.Impact(root, scope, e2e_state.fingerprint(root, scope.files(root)) if record['files'] or (root / e2e_state.INPUTS).exists() else {},
+    scope = e2e_state.Scope(src_dirs, test_dirs, file_globs, mapped_files(tmap))
+    impact = e2e_state.Impact(root, scope, scope.prints(root) if record['files'] or (root / e2e_state.INPUTS).exists() else {},
                               mapped_files(tmap)) if test_dirs else None
     states: Dict[str, Tuple[str, List[str]]] = {}
     if impact and record['files']:
@@ -1016,7 +1016,7 @@ def main() -> int:
     lower_commands = [c for c in impact.config.get('lower_commands') or [] if c.strip()] if impact else []
     if lower_commands:
         lower_scope = e2e_state.LowerScope(src_dirs, test_dirs, lower_paths, file_globs)
-        prints = e2e_state.fingerprint(root, lower_scope.files(root))
+        prints = lower_scope.prints(root)
         lower_verdict, lower_causes = lower_state(record, prints, results_dir, lower_commands)
         if lower_verdict != '未実行' or (record.get('lower') or {}).get('commands') == lower_commands:
             for x, h in (record.get('lower') or {}).get('xml', {}).items():
@@ -1030,7 +1030,8 @@ def main() -> int:
                         "（詳細設計書 8-1 の実行コマンドを書いて `python3 scripts/isdd/e2e_run.py` で流す）")
     print(f"結果ファイル: {len(xml_paths)} 件、testcase: {len(cases)} 件" + (f"、単体テスト・結合テストの testcase: {len(lower_cases)} 件" if lower_commands else ''))
 
-    build_files = [root / f for f in scope.files(root) if e2e_state.is_build_file(f) or scope.in_files(f)] if test_dirs and plain else []
+    build_files = [root / f for f in scope.files(root) if f not in scope.untracked and impact.declared(f) != set()
+                   and (scope.outside(f) or e2e_state.is_build_file(f) or scope.in_files(f))] if test_dirs and plain else []
     code_newest = newest_mtime([Path(d) for d in src_dirs + test_dirs] + build_files) if plain else None
     stale_plain = False
 

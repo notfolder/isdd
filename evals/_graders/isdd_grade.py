@@ -33,6 +33,8 @@ waza の program グレーダーから呼ぶ採点の補助スクリプト。作
   rerun-covers <規則のファイル...>
       規則のファイルごとに金額の値を変え、変えたことで落ちる E2E が全部、e2e_run.py --plan の流し直しの対象に入り、
       かつ、どれか 1 つのファイルでは対象が E2E の全部より少なければ合格。
+  rerun-count <all か none> <ファイル...>
+      git に入っているファイルを 1 つずつ変え、e2e_run.py --plan の流し直しの対象が、E2E の全部（all）か、無し（none）なら合格。
 """
 
 import glob
@@ -294,6 +296,29 @@ def cmd_rerun_covers(args: List[str]) -> None:
     ok(" / ".join(out))
 
 
+def cmd_rerun_count(args: List[str]) -> None:
+    ws = workspace()
+    tests = sorted(p.relative_to(ws).as_posix() for p in (ws / "e2e").rglob("test_*.py"))
+
+    def plan(root: Path) -> set:
+        proc = subprocess.run([sys.executable, "-B", "scripts/isdd/e2e_run.py", "--plan"], cwd=str(root), capture_output=True, text=True)
+        if proc.returncode != 0:
+            fail(f"流し直しの対象を出せません: {proc.stdout[-300:]}{proc.stderr[-300:]}")
+        return set(re.findall(r"(?m)^\s*- (e2e/\S+?\.py)（", proc.stdout))
+
+    if plan(ws):
+        fail(f"ファイルを変える前から、流し直しが残っています: {sorted(plan(ws))}")
+    for rel in args[1:]:
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = Path(tmp) / "ws"
+            shutil.copytree(str(ws), str(copy), ignore=shutil.ignore_patterns(".agents", ".claude"))
+            (copy / rel).write_text((copy / rel).read_text(encoding="utf-8") + "\n", encoding="utf-8")
+            planned = plan(copy)
+        if planned != (set(tests) if args[0] == "all" else set()):
+            fail(f"{rel} を変えたときの流し直しが {sorted(planned)}（期待は{'全部' if args[0] == 'all' else '無し'}）")
+    ok(f"{', '.join(args[1:])}: 流し直しは{'全部' if args[0] == 'all' else '無し'}")
+
+
 COMMANDS = {
     "checker": cmd_checker,
     "strict-trace": cmd_strict_trace,
@@ -307,6 +332,7 @@ COMMANDS = {
     "file-range": cmd_file_range,
     "declared-tests": cmd_declared_tests,
     "rerun-covers": cmd_rerun_covers,
+    "rerun-count": cmd_rerun_count,
 }
 
 if __name__ == "__main__":

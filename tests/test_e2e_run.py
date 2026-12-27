@@ -149,6 +149,112 @@ class StaleTest(Project):
         write(self.tmp, "rules/tax.rule", "b\n")
         self.assert_stale("abc")
 
+    # --- ソースとテストの外のファイル ---
+
+    OUTSIDE = ("config/price.json", "config/app.yaml", ".env.example", "settings.ini", "data/tax.csv", "db/schema.sql", "templates/a.html",
+               "assets/logo.png", "data/prices.xlsx", "data/words.txt")
+    UNWATCHED = ("docs/note.md", "docs/screen.png", "README.md", "guide/manual.pdf", "guide/spec.docx", "LICENSE", "LICENSE-MIT", ".gitattributes",
+                 ".editorconfig", ".vscode/settings.json", ".github/workflows/ci.yml", ".gitlab-ci.yml", ".agents/skills/a/run.sh", ".mcp.json")
+
+    def outside(self, *paths, body="a\n"):
+        for p in paths:
+            write(self.tmp, p, body)
+        self.git("add", "-A")
+
+    def test_tracked_file_outside_source_reruns_all(self):
+        self.outside(*self.OUTSIDE)
+        self.pass_all()
+        for path in self.OUTSIDE:
+            with self.subTest(path):
+                write(self.tmp, path, "b\n")
+                self.assertIn(f"{path}（3 ファイル）", self.assert_stale("abc"))
+                write(self.tmp, path, "a\n")
+                self.assert_stale("")
+        (self.tmp / "config/price.json").unlink()
+        self.assert_stale("abc")
+
+    def test_documents_and_tool_settings_outside_source_do_not_matter(self):
+        self.outside(*self.UNWATCHED)
+        self.pass_all()
+        self.outside(*self.UNWATCHED, body="b\n")
+        self.assert_stale("")
+        write(self.tmp, "src/help.md", "a\n")   # ソースの中の文書は、今までどおり見る
+        self.assert_stale("abc")
+
+    def test_untracked_file_does_not_matter_until_it_is_added(self):
+        write(self.tmp, "data/app.db", "a\n")
+        self.pass_all()
+        write(self.tmp, "data/app.db", "b\n")      # テストが書き出したもの
+        write(self.tmp, "config/new.json", "a\n")
+        self.assert_stale("")
+        self.git("add", "config/new.json")
+        self.assertNotIn("data/app.db", self.assert_stale("abc"))
+        self.pass_all()
+        write(self.tmp, "config/late.json", "a\n")
+        self.case("a", "self.assertTrue(1)")
+        self.case("b", "self.assertTrue(1)")
+        self.case("c", "self.assertTrue(1)")
+        self.pass_all()
+        self.git("add", "config/late.json")        # 流したときと同じ中身なら、git に足しても流し直さない
+        self.assert_stale("")
+
+    def test_file_written_by_tests_does_not_loop(self):
+        self.case("a", "open('out.log', 'a').write('x')")
+        self.pass_all()
+        self.assert_stale("")
+
+    def test_file_declared_as_unused_is_spared_with_its_reason(self):
+        self.outside("drafts/memo.txt", "drafts/logo.png")
+        self.inputs(("drafts/**", []))
+        self.pass_all()
+        self.outside("drafts/memo.txt", "drafts/logo.png", "drafts/more.png", body="b\n")
+        out = self.assert_stale("")
+        self.assertIn("drafts/memo.txt が変わったが、3 件は使わないと宣言されている（理由: r）", out)
+        write(self.tmp, "src/app.py", "x = 1  # drafts/memo.txt\nmemo = 2\n")
+        self.pass_all()                             # 説明と、同じ綴りの変数は、参照に数えない
+        self.outside("drafts/memo.txt", body="c\n")
+        self.assert_stale("")
+        write(self.tmp, "src/app.py", "x = open('drafts/memo.txt')\n")
+        self.pass_all()
+        self.outside("drafts/memo.txt", body="d\n")
+        self.assertIn("製品のコード src/app.py に出てくる", self.assert_stale("abc"))
+
+    def test_narrowing_declaration_for_settings_is_not_used(self):
+        self.outside("config/price.json", "db/schema.sql", "tools/probe.py", body="x = 1\n")
+        self.inputs(("config/price.json", ["e2e/test_b.py"]), ("db/schema.sql", ["e2e/test_b.py"]), ("tools/probe.py", ["e2e/test_b.py"]))
+        self.pass_all()
+        for path in ("config/price.json", "db/schema.sql"):
+            self.outside(path, body="x = 2\n")
+            self.assertIn(f"{path} は製品の設定やデータなので", self.assert_stale("abc"))
+            self.assertIn("絞る宣言を使わずに", self.targets()[1])
+            self.pass_all()
+        self.outside("tools/probe.py", body="x = 2\n")   # 開発用の道具とテスト用のコードは、今までどおり絞れる
+        self.assert_stale("b")
+
+    def test_old_record_without_outside_files_reruns_once(self):
+        self.outside("config/price.json")
+        self.pass_all()
+        record = self.tmp / "e2e/results/e2e_run.json"
+        data = json.loads(record.read_text(encoding="utf-8"))
+        for prints in data["snapshots"].values():
+            prints.pop("config/price.json")
+        record.write_text(json.dumps(data), encoding="utf-8")
+        self.assert_stale("abc")
+        self.pass_all()
+        self.assert_stale("")
+
+    def test_results_without_record_compare_time_with_outside_files(self):
+        self.outside("config/price.json", "drafts/a.png")
+        self.inputs(("drafts/**", []))
+        subprocess.run([sys.executable, str(SCRIPTS / "unittest_junit.py"), "-s", "e2e", "-t", ".", "-o", "e2e/results/all.xml"], cwd=self.tmp,
+                       capture_output=True)
+        self.assertEqual(self.check()[0], 0, self.check()[1])
+        later = time.time() + 100
+        os.utime(self.tmp / "drafts/a.png", (later, later))
+        self.assertEqual(self.check()[0], 0, self.check()[1])
+        os.utime(self.tmp / "config/price.json", (later, later))
+        self.assertIn("要再実行", self.check()[1])
+
     def test_undeclared_helper_and_product_and_build_file_rerun_all(self):
         write(self.tmp, "e2e/support.py", "y = 1\n")
         write(self.tmp, "package.json", "{}")
@@ -270,6 +376,63 @@ class StaleTest(Project):
         proc = subprocess.run([sys.executable, "scripts/isdd/git_check.py", "commit"], cwd=self.tmp, capture_output=True, text=True)
         self.assertIn("コミットに入る中身を取り出して検査します", proc.stdout)
         self.assertEqual(proc.stdout.count(": 合格（"), 3, proc.stdout + proc.stderr)
+
+    def commit_check(self):
+        proc = subprocess.run([sys.executable, "scripts/isdd/git_check.py", "commit"], cwd=self.tmp, capture_output=True, text=True)
+        self.assertIn("コミットに入る中身を取り出して検査します", proc.stdout)
+        return proc.stdout + proc.stderr
+
+    def test_commit_check_agrees_on_files_outside_source(self):
+        """取り出していない画像なども、コミットに入る中身で比べる"""
+        write(self.tmp, "docs/trace_map.md", MAP + "| `DS-MD-APP` | `src/app.py` | |\n")
+        code, out = run_script("isdd_setup.py", ["--src", "src"], cwd=self.tmp, scripts_dir=REPO / "skills" / "isdd-setup" / "scripts")
+        self.assertEqual(code, 0, out)
+        for path in ("assets/画像 1.png", "assets/b.bin", "config/price.json", "assets/crlf.dat"):
+            write(self.tmp, path, "a\n")
+        write(self.tmp, ".gitattributes", "*.dat text eol=crlf\n")
+        (self.tmp / "assets/crlf.dat").write_bytes(b"a\r\n")
+        (self.tmp / "assets/link.png").symlink_to("b.bin")
+        (self.tmp / "e2e/watched").symlink_to("../assets")   # テストのフォルダの中に、外の素材へのリンクを置く
+        inner = self.tmp / "parts"
+        write(self.tmp, "parts/a.bin", "a\n")
+        who = ("-c", "user.name=t", "-c", "user.email=t@example.com")
+        for args in (("init", "-q"), ("add", "-A"), (*who, "commit", "-qm", "x")):
+            subprocess.run(["git", *args], cwd=inner, check=True, capture_output=True)
+        self.git("add", "-A")
+        self.pass_all()
+        self.git(*who, "commit", "-qm", "x", "--no-verify")
+        write(self.tmp, "src/app.py", "x = 5\n")   # コミットに入らない変更
+        self.assertEqual(self.commit_check().count(": 合格（"), 3, self.commit_check())
+        # 作業フォルダだけで変えた画像では止めず、コミットに入る画像の変更は見つける
+        write(self.tmp, "assets/b.bin", "b\n")
+        (self.tmp / "assets/crlf.dat").write_bytes(b"b\r\n")
+        out = self.commit_check()
+        self.assertNotIn("assets/crlf.dat", out)
+        self.assertNotIn("assets/b.bin", out)
+        self.assertNotIn("assets/link.png", out)
+        self.assertNotIn("e2e/watched", out)
+        for path in ("assets/画像 1.png", "assets/crlf.dat"):
+            write(self.tmp, path, "c\n")
+            self.git("add", path)
+            write(self.tmp, path, "a\n")
+            out = self.commit_check()
+            self.assertIn(f"{path}（3 ファイル）", out)
+            self.assertIn("e2e/watched（3 ファイル）", out)
+            self.git("reset", "-q", "HEAD", "--", path)
+
+    def test_commit_check_without_record_keeps_file_times(self):
+        write(self.tmp, "docs/trace_map.md", MAP + "| `DS-MD-APP` | `src/app.py` | |\n")
+        run_script("isdd_setup.py", ["--src", "src"], cwd=self.tmp, scripts_dir=REPO / "skills" / "isdd-setup" / "scripts")
+        write(self.tmp, "assets/a.png", "a\n")
+        self.git("add", "-A")
+        self.git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "x", "--no-verify")
+        for p in self.tmp.rglob("*"):
+            if ".git" not in p.parts and p.is_file():
+                os.utime(p, (time.time() - 100, time.time() - 100))
+        subprocess.run(BATCH.replace("{xml}", "e2e/results/e2e.xml"), shell=True, cwd=self.tmp, capture_output=True, check=True)
+        time.sleep(3)
+        write(self.tmp, "docs/requirements.md", REQ + "\n")
+        self.assertEqual(self.commit_check().count(": 合格（"), 3, self.commit_check())
 
     def test_results_without_record_use_mtime(self):
         subprocess.run(BATCH.replace("{xml}", "e2e/results/e2e.xml"), shell=True, cwd=self.tmp, capture_output=True, check=True)

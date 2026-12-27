@@ -6,7 +6,10 @@
 
   - テストファイル: そのファイル。ほかのテストが名前で参照していれば、そのテストも
   - scripts/isdd/e2e_inputs.json に宣言したファイル: 宣言したテストと、名前で参照しているテスト
-  - ほか（製品のコード、宣言の無いファイル、依存とビルドの設定ファイル）: 全部のテスト
+  - ほか（製品のコード、宣言の無いファイル、依存とビルドの設定ファイル、ソースの外の設定やデータ）: 全部のテスト
+
+ソースとテストの外のファイルは、git に入っているものを、文書と道具の設定（UNWATCHED_*）を除いて全部見る。製品が読まないものは、
+宣言の tests を空にして外す。git に入っていないもの（テストが書き出したものなど）は、変わっても数えない。
 
 置き場所:
   scripts/isdd/e2e_run.json      流し方の設定（書き方は e2e_run.py）
@@ -43,6 +46,19 @@ RECORD_NAME = 'e2e_run.json'
 RECORD_VERSION = 1
 # git_check.py が一時フォルダで検査するときに、git に入るファイルの一覧（NUL 区切り）を渡す
 FILE_LIST_ENV = 'ISDD_FILE_LIST'
+# 同じく、一時フォルダに取り出していないファイルの指紋（JSON。名前 → 指紋）を渡す
+FILE_PRINTS_ENV = 'ISDD_FILE_PRINTS'
+# git に入っていないファイルの指紋の先頭に付ける印。中身は残すが、変わったファイルに数えない
+UNTRACKED = '?'
+
+# ソースとテストの外にあるとき、見ないファイル（製品の動きを変えないもの）
+UNWATCHED_DIRS = ('docs', '.history', '.agents', '.claude', '.codex', '.cursor', '.gemini', '.windsurf',
+                  '.github', '.gitlab', '.circleci', '.vscode', '.idea', '.vs', '.githooks')
+UNWATCHED_SUFFIXES = ('.md', '.markdown', '.rst', '.adoc', '.pdf', '.doc', '.docx', '.ppt', '.pptx', '.odt', '.odp', '.rtf', '.code-workspace')
+UNWATCHED_NAMES = {'.gitignore', '.gitattributes', '.gitmodules', '.gitkeep', '.keep', '.mailmap', '.git-blame-ignore-revs', '.ds_store',
+                   '.editorconfig', '.gitlab-ci.yml', '.travis.yml', 'azure-pipelines.yml', 'bitbucket-pipelines.yml', 'jenkinsfile',
+                   '.mcp.json', '.cursorrules', '.windsurfrules'}
+_LICENSE_RX = re.compile(r'(licen[sc]e|copying|notice)([-_.](md|txt|mit|apache|bsd|gpl|lgpl|2\.0)|-.*)?', re.I)
 
 # 依存パッケージとビルドの設定。ソースのディレクトリの外にあっても、変わったら全部のテストを流し直す
 BUILD_FILES = (
@@ -65,6 +81,28 @@ _BUILD_RX = re.compile('|'.join(fnmatch.translate(p) for p in BUILD_FILES))
 
 def is_build_file(rel: str) -> bool:
     return bool(_BUILD_RX.match(rel.rsplit('/', 1)[-1])) or rel == 'Packages/manifest.json' or rel.endswith('/Packages/manifest.json')
+
+
+def is_unwatched(rel: str) -> bool:
+    """ソースとテストの外にあるとき、変わっても流し直しを求めないファイルか"""
+    top, name = rel.split('/', 1)[0], rel.rsplit('/', 1)[-1].lower()
+    return ('/' in rel and top in UNWATCHED_DIRS) or name.endswith(UNWATCHED_SUFFIXES) or name in UNWATCHED_NAMES \
+        or _LICENSE_RX.fullmatch(name) is not None
+
+
+def is_program(rel: str) -> bool:
+    """プログラム言語のファイルか。SQL は、製品が読むデータの定義のことが多いので数えない"""
+    suffix = Path(rel).suffix.lower()
+    return suffix != '.sql' and (suffix in source_scanner.LANG_BY_EXT or suffix in source_scanner.UNSCANNED_SOURCE_EXTS)
+
+
+def test_folder(rel: str) -> str:
+    """テストのファイルが入っている、テスト用のフォルダ（tests、Core.Tests など）。無ければ、そのファイルだけ"""
+    parts = rel.split('/')
+    for i, part in enumerate(parts[:-1]):
+        if re.search(r'(tests?|specs?)_*$', part, re.I) and part.lower() not in ('latest', 'contest', 'contests'):
+            return '/'.join(parts[:i + 1])
+    return rel
 
 
 def norm(path: str) -> str:
@@ -93,9 +131,9 @@ def glob_match(rel: str, pattern: str) -> bool:
 
 # ---- ファイルの一覧と指紋 ----
 
-def _git_files(root: Path) -> Optional[List[str]]:
+def git_files(root: Path, options: Tuple[str, ...] = ('-co', '--exclude-standard')) -> Optional[List[str]]:
     try:
-        proc = subprocess.run(['git', 'ls-files', '-co', '--exclude-standard', '-z'], cwd=str(root), capture_output=True)
+        proc = subprocess.run(['git', 'ls-files', *options, '-z'], cwd=str(root), capture_output=True)
     except OSError:
         return None
     if proc.returncode != 0:
@@ -103,7 +141,7 @@ def _git_files(root: Path) -> Optional[List[str]]:
     return [n for n in proc.stdout.decode('utf-8', errors='surrogateescape').split('\0') if n]
 
 
-def _walk_files(root: Path) -> List[str]:
+def walk_files(root: Path) -> List[str]:
     found = []
     for base, dirs, files in os.walk(str(root)):
         dirs[:] = [d for d in dirs if not source_scanner.is_skipped_dir(Path(base) / d)]
@@ -123,12 +161,16 @@ def file_targets(root: Path) -> List[str]:
 
 
 class Scope:
-    """指紋を取る範囲。ソースのディレクトリ、ファイル単位で載せる範囲、E2E のディレクトリ（results/ を除く）、依存とビルドの設定ファイル"""
+    """指紋を取る範囲。ソースのディレクトリ、ファイル単位で載せる範囲、E2E のディレクトリ（results/ を除く）、依存とビルドの設定ファイルと、
+    その外のファイル（is_unwatched を除く）。lower_tests（対応表が指すテストのファイル）のうち E2E の外のものは、フォルダごと外す"""
 
-    def __init__(self, src_dirs: Iterable[str], test_dirs: Iterable[str], files: Iterable[str] = ()):
+    def __init__(self, src_dirs: Iterable[str], test_dirs: Iterable[str], files: Iterable[str] = (), lower_tests: Iterable[str] = ()):
         self.src = [norm(d) for d in src_dirs]
         self.tests = [norm(d) for d in test_dirs]
         self.file_globs = list(files)
+        self.lower_folders = sorted({test_folder(norm(t)) for t in lower_tests if not self.in_tests(norm(t))})
+        self.untracked: Set[str] = set()   # files() で見つけた、ソースとテストの外の、git に入っていないファイル
+        self._seen: Dict[str, Tuple[Tuple[int, int, int], str]] = {}
 
     @staticmethod
     def _under(rel: str, dirs: List[str]) -> bool:
@@ -146,27 +188,60 @@ class Scope:
     def has(self, rel: str) -> bool:
         if rel.startswith('scripts/isdd/') or any(rel.startswith(d + '/results/') for d in self.tests):
             return False
-        return self.in_src(rel) or self.in_tests(rel) or is_build_file(rel)
+        return not self.outside(rel) or not (is_unwatched(rel) or self._under(rel, self.lower_folders))
+
+    def outside(self, rel: str) -> bool:
+        """ソース、テスト、依存とビルドの設定ファイルのどれでもないか"""
+        return not (self.in_src(rel) or self.in_tests(rel) or is_build_file(rel))
 
     def files(self, root: Path) -> List[str]:
         """git が管理するファイルと、無視されていない未コミットのファイル。git が無ければ、フォルダをたどって探す"""
         listed = os.environ.get(FILE_LIST_ENV)
+        tracked: Optional[Set[str]] = None
         if listed and Path(listed).is_file():
             names = Path(listed).read_bytes().decode('utf-8', errors='surrogateescape').split('\0')
+            tracked = set(names)
         else:
-            names = _git_files(root)
+            names = git_files(root)
+            tracked = set(git_files(root, ('-c',)) or ()) if names is not None else set()
             if names is None:
-                names = _walk_files(root)
+                names = walk_files(root)
         out = []
         for name in sorted(set(names)):
             if not name or not self.has(name):
                 continue
             path = root / name
             if path.is_dir() and not path.is_symlink():   # サブモジュール
-                out.extend(name + '/' + n for n in (_git_files(path) or _walk_files(path)))
+                out.extend(n for n in (name + '/' + n for n in (git_files(path) or walk_files(path))) if self.has(n))
             else:
                 out.append(name)
+                if name not in tracked and self.outside(name):
+                    self.untracked.add(name)
         return out
+
+    def prints(self, root: Path) -> Dict[str, str]:
+        """範囲のファイルの指紋。外のファイルは大きいことがあるので、時刻と大きさが同じなら読み直さない"""
+        self.untracked = set()
+        names = self.files(root)
+        prints: Dict[str, str] = {}
+        given = _given_prints()
+        for name in names:
+            if not self.outside(name):
+                continue
+            if name in given:
+                prints[name] = given[name]
+                continue
+            try:
+                stat = (root / name).lstat()
+            except OSError:
+                continue
+            key = (stat.st_mtime_ns, stat.st_size, stat.st_ino)
+            if (root / name).is_symlink() or self._seen.get(name, (None, ''))[0] != key:
+                self._seen[name] = (key, fingerprint(root, [name]).get(name, ''))
+            if self._seen[name][1]:
+                prints[name] = (UNTRACKED if name in self.untracked else '') + self._seen[name][1]
+        prints.update(fingerprint(root, [n for n in names if not self.outside(n)]))
+        return prints
 
 
 class LowerScope(Scope):
@@ -207,10 +282,26 @@ def read_stages(lines: Iterable[str]) -> Dict[str, str]:
     return stages
 
 
+_given: Dict[str, Dict[str, str]] = {}
+
+
+def _given_prints() -> Dict[str, str]:
+    path = os.environ.get(FILE_PRINTS_ENV)
+    if not path:
+        return {}
+    if path not in _given:
+        _given[path] = json.loads(Path(path).read_text(encoding='utf-8'))
+    return _given[path]
+
+
 def fingerprint(root: Path, names: Iterable[str]) -> Dict[str, str]:
     """ファイルごとの中身の指紋。無いファイルは入れない"""
     prints: Dict[str, str] = {}
+    given = _given_prints()
     for name in names:
+        if name in given:
+            prints[name] = given[name]
+            continue
         path = root / name
         try:
             if path.is_symlink():
@@ -219,7 +310,7 @@ def fingerprint(root: Path, names: Iterable[str]) -> Dict[str, str]:
                 if path.is_file():
                     data += path.read_bytes()
                 elif path.is_dir():
-                    for sub in sorted(_walk_files(path)):
+                    for sub in sorted(walk_files(path)):
                         data += os.fsencode(sub) + file_hash(path / sub).encode('ascii')
             elif path.is_file():
                 data = path.read_bytes()
@@ -232,8 +323,13 @@ def fingerprint(root: Path, names: Iterable[str]) -> Dict[str, str]:
 
 
 def changed_paths(old: Dict[str, str], new: Dict[str, str]) -> List[str]:
-    """中身が変わった・足された・消されたファイル。改名は、消えたファイルと足されたファイルの 2 つになる"""
-    return sorted(p for p in set(old) | set(new) if old.get(p) != new.get(p))
+    """中身が変わった・足された・消されたファイル。改名は、消えたファイルと足されたファイルの 2 つになる。git に入っていないファイルは
+    数えず、あとから git に入ったときは、残してあった指紋と比べる"""
+    def differs(a: Optional[str], b: Optional[str]) -> bool:
+        if (b if b is not None else a or '').startswith(UNTRACKED):
+            return False
+        return (a.lstrip(UNTRACKED) if a is not None else None) != b
+    return sorted(p for p in set(old) | set(new) if differs(old.get(p), new.get(p)))
 
 
 def file_hash(path: Path) -> str:
@@ -434,7 +530,14 @@ class Impact:
         hits = [i for i in self.inputs if glob_match(rel, i['path'])]
         if not hits:
             return None
+        if self.scope.outside(rel) and not is_program(rel) and any(i['tests'] for i in hits):
+            self.notes.append(f"{rel} は製品の設定やデータなので、関係するテストを絞る宣言を使わずに、全部のテストを流し直す扱いにした"
+                              "（製品が読まないファイルなら、tests を空にして理由を書く）")
+            return None
         return {f for i in hits for t in i['tests'] for f in self.test_files if glob_match(f, t)}
+
+    def reason(self, rel: str) -> str:
+        return '、'.join(dict.fromkeys(str(i['reason']).strip() for i in self.inputs if glob_match(rel, i['path'])))
 
     def _text(self, rel: str) -> str:
         if rel not in self._texts:
@@ -459,8 +562,12 @@ class Impact:
         other = re.compile('|'.join([word % re.escape(name)] + ([word % (re.escape(folder) + r'[./\\\\]+' + re.escape(stem))] if folder else [])))
         mine = _family(rel)
         plain = re.fullmatch(r'[a-z]+', stem) is not None
-        return [p for p in self.prints if p != rel and stem in self._text(p)
-                and (same if not plain or mine < 0 or _family(p) in (-1, mine) else other).search(self._text(p))]
+        # ソースの外のデータの名前がふつうの 1 語（memo など）なら、拡張子かフォルダまで書いてあるか、文字列として書いてあるものだけを数える
+        data = plain and mine < 0 and self.scope.outside(rel)
+        if data:
+            other = re.compile(other.pattern + r'|["\'`]%s["\'`]' % re.escape(stem))
+        return [p for p in self.prints if p != rel and (is_program(p) or not self.scope.outside(p)) and stem in self._text(p)
+                and (other if data or plain and mine >= 0 and _family(p) not in (-1, mine) else same).search(self._text(p))]
 
     def tests_for(self, rel: str) -> Optional[Set[str]]:
         """このファイルが変わったときに流し直すテストファイル。全部なら None"""

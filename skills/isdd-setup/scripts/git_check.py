@@ -14,10 +14,13 @@ isdd-setup が scripts/isdd/ に複製し、pre-commit・pre-merge-commit・pre-
         2. ブランチの先頭の中身が check.sh に合格するか（どのリモートのブランチにもまだ無いコミットがあるときだけ）
       rebase の衝突の直し・git am・--no-verify では pre-commit が動かないので、ここで見つける。
 
-一時フォルダには、検査が中身を読むファイル（ソース・文書・設定）だけを取り出し、ほか（画像など）は空のファイルを置く。
+一時フォルダには、検査が中身を読むファイル（ソース・文書・設定）だけを取り出し、ほか（画像など）は空のファイルを置いて、
+受け入れ判定が比べる中身の指紋だけを渡す。
 サブモジュールの中は取り出さない。ネットワークには出ない。
 """
 
+import hashlib
+import json
 import os
 import re
 import shutil
@@ -83,11 +86,80 @@ def lower_dirs(root: Path, dirs: List[str]) -> List[str]:
     return sorted({f.strip().split('/', 1)[0] for f in files if not any(d == '.' or f.startswith(d + '/') for d in dirs)})
 
 
-def run_check(root: Path, listed: Optional[Path] = None) -> int:
+def index_entries(env: Optional[Dict[str, str]] = None) -> Dict[str, Tuple[str, str]]:
+    """索引のファイルごとの (種類, 中身の番号)"""
+    out = {}
+    for line in names(git('ls-files', '-s', '-z', env=env)):
+        head, _, name = line.partition('\t')
+        mode, oid, _stage = head.split(' ')
+        out[name] = (mode, oid)
+    return out
+
+
+class IndexPrints:
+    """索引の中身の指紋（e2e_state.fingerprint と同じ値）。作業フォルダと同じファイルは、作業フォルダから読む"""
+
+    def __init__(self, here: Path, env: Optional[Dict[str, str]]):
+        self.here, self.env = here, env
+        self.entries, self.current = index_entries(env), index_entries()
+        self.dirty = set(names(git('diff', '--name-only', '--relative', '-z')))
+
+    def mode(self, name: str) -> str:
+        return self.entries.get(name, ('', ''))[0]
+
+    def same(self, name: str) -> bool:
+        """索引の中身が、作業フォルダと同じか"""
+        return self.entries.get(name) == self.current.get(name) and name not in self.dirty and os.path.lexists(str(self.here / name))
+
+    def file(self, name: str) -> str:
+        """ファイルの中身の指紋（リンクなら行き先の中身）。索引から読むときは、書き出すときと同じ変換（改行、LFS）を通す"""
+        if self.mode(name) == '120000':
+            target = self.target(name)
+            return self.file(target) if self.mode(target) not in ('', '120000') else e2e_state.file_hash(self.here / name)
+        if self.same(name) or name not in self.entries:
+            return e2e_state.file_hash(self.here / name)
+        digest = hashlib.sha1()
+        proc = subprocess.Popen(['git', 'cat-file', '--filters', ':./' + name], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=self.env)
+        for block in iter(lambda: proc.stdout.read(1 << 20), b''):
+            digest.update(block)
+        proc.stdout.close()
+        return digest.hexdigest()[:16] if proc.wait() == 0 else 'unreadable'
+
+    def text(self, name: str) -> str:
+        """リンクに書いてある行き先"""
+        return git('cat-file', 'blob', ':./' + name, env=self.env) or ''
+
+    def target(self, name: str) -> str:
+        return e2e_state.norm(os.path.join(os.path.dirname(name), self.text(name)))
+
+    def link(self, name: str) -> str:
+        """リンクの指紋。行き先のファイルか、フォルダの中のファイルのうち、索引にあるものは索引の中身で決める"""
+        text, target = self.text(name), self.target(name)
+        there = self.here / target
+        inside = {target + '/' + n for n in e2e_state.walk_files(there)} if there.is_dir() else set()
+        tracked = {n for n in self.entries if n.startswith(target + '/')}
+        changed = {n for n in tracked | (inside & set(self.current)) if not self.same(n)}
+        if self.same(name) and not changed and (target not in self.entries or self.same(target)):
+            return e2e_state.fingerprint(self.here, [name]).get(name, '')
+        digest = hashlib.sha1(b'link:' + os.fsencode(text))
+        if target in self.entries:
+            if self.same(target):
+                digest.update(there.read_bytes())
+            else:
+                digest.update(subprocess.run(['git', 'cat-file', '--filters', ':./' + target], capture_output=True, env=self.env).stdout)
+        # 作業フォルダにだけ無いファイルは足し、索引にだけ無いファイル（git に入っていないものは除く）は外す
+        files = {n for n in inside if n in tracked or n not in self.current} | {n for n in tracked if not (self.here / n).exists()}
+        for sub in sorted(n[len(target) + 1:] for n in files):
+            digest.update(os.fsencode(sub) + self.file(target + '/' + sub).encode('ascii'))
+        return digest.hexdigest()[:16]
+
+
+def run_check(root: Path, listed: Optional[Path] = None, prints: Optional[Path] = None) -> int:
     # フックの環境変数（GIT_DIR、GIT_INDEX_FILE など）は、検査に渡さない
     env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
     if listed:
         env[e2e_state.FILE_LIST_ENV] = str(listed)
+        env[e2e_state.FILE_PRINTS_ENV] = str(prints)
     sys.stdout.flush()
     return subprocess.run(['bash', CHECK], cwd=str(root), env=env).returncode
 
@@ -107,7 +179,9 @@ def check_index(env: Optional[Dict[str, str]] = None) -> Optional[int]:
         done = git('checkout-index', '-z', '--stdin', '--prefix=' + tmp + '/', env=env, data=entries)
         dirs = read_dirs(root)
         lower = lower_dirs(root, dirs)
-        read = [n for n in listed if is_read(n, dirs + lower) and n not in set(first)]
+        index = IndexPrints(here, env)
+        modules = {n for n in listed if index.mode(n) == '160000' and not any(e2e_state.glob_match(n, d) or d == '.' for d in dirs + lower)}
+        read = [n for n in listed if is_read(n, dirs + lower) and n not in modules and n not in set(first)]
         if read and done is not None:
             entries = '\0'.join(read).encode('utf-8', 'surrogateescape') + b'\0'
             done = git('checkout-index', '-z', '--stdin', '--prefix=' + tmp + '/', env=env, data=entries)
@@ -121,6 +195,8 @@ def check_index(env: Optional[Dict[str, str]] = None) -> Optional[int]:
             if name not in taken and not path.exists():
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.touch()
+                if index.same(name) and (here / name).exists():
+                    shutil.copystat(str(here / name), str(path))
             # 受け入れ判定はコードと結果の新しさを比べるので、作業フォルダと同じ中身のファイルは時刻も合わせる
             source = here / name
             if name in taken and path.is_file() and source.is_file() and not path.is_symlink() \
@@ -132,15 +208,31 @@ def check_index(env: Optional[Dict[str, str]] = None) -> Optional[int]:
             shutil.copytree(str(here / results), str(root / results))
         # 一時フォルダは git のリポジトリではないので、受け入れ判定が中身を比べるファイルの一覧を渡す
         file_list = Path(tmp).resolve() / '.isdd-file-list'
+        # 受け入れ判定が中身を比べるのに取り出していないファイル（画像など）は、中身の代わりに指紋を渡す
+        prints: Dict[str, str] = {}
+        if (here / results / e2e_state.RECORD_NAME).is_file():
+            for name in list(listed):
+                if name in modules:   # サブモジュール。中のファイルに置き換える
+                    if index.same(name):
+                        inner = [name + '/' + n for n in e2e_state.git_files(here / name) or []]
+                        listed = [n for n in listed if n != name] + inner
+                        prints.update(e2e_state.fingerprint(here, inner))
+                elif index.mode(name) == '120000':   # 行き先のファイルを取り出していないことがある
+                    prints[name] = index.link(name)
+                elif name not in taken and not e2e_state.is_unwatched(name):
+                    prints[name] = index.file(name)
+        file_prints = Path(tmp).resolve() / '.isdd-file-prints'
+        file_prints.write_text(json.dumps(prints), encoding='utf-8')
         file_list.write_bytes('\0'.join(listed).encode('utf-8', 'surrogateescape'))
-        return run_check(root, file_list)
+        return run_check(root, file_list, file_prints)
 
 
 def commit() -> int:
     dirs = read_dirs(Path.cwd())
     dirs += lower_dirs(Path.cwd(), dirs)
-    changed = names(git('diff', '--name-only', '--relative', '-z')) + names(git('ls-files', '-o', '--exclude-standard', '-z'))
-    if any(is_read(n, dirs) for n in changed):
+    edited = names(git('diff', '--name-only', '--relative', '-z'))
+    changed = edited + names(git('ls-files', '-o', '--exclude-standard', '-z'))
+    if any(is_read(n, dirs) for n in changed) or any(not e2e_state.is_unwatched(n) for n in edited):
         print('isdd: 作業フォルダに、コミットに入らない変更があるので、コミットに入る中身を取り出して検査します。')
         status = check_index()
         if status is not None:
