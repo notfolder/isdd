@@ -383,7 +383,7 @@ gh skill publish ./skills --dry-run
 ### 本番公開
 
 ```bash
-gh skill publish ./skills --tag v2.14.0
+gh skill publish ./skills --tag v2.15.0
 ```
 
 ---
@@ -430,6 +430,23 @@ bash install.sh
 - `skills/` の各スキルを、このリポジトリの `.agents/skills/<スキル>/` に過不足なくコピーする（OpenCode・Codex・Copilot・Gemini CLI 向け）。旧版の `isdd-common` と、v2.0 系のスキル（v2.1 で isdd-spec・isdd-build にまとめた 8 本）があれば消す。
 - `.claude/skills` から `../.agents/skills` へのシンボリックリンクを作る（Claude Code 向け）。
 - コピーした `.agents/skills/isdd-*/` と `.claude/` は `.gitignore` で追跡しない。`.agents/skills/mermaid-syntax-skill/` は、このリポジトリで文書の mermaid 図を書くときのために外部（re2zero/deepin-skills）から入れたスキルで、isdd としては配布しない。
+
+### v2.14 系から更新する
+
+```bash
+# 全スキルを更新する（版を固定して入れた場合は、下の入れ直しを使う）
+gh skill update --all
+# 版を固定して入れ直す（--agent と --scope は最初に導入したときと同じ値にする）
+gh skill install notfolder/isdd --all --pin v2.15.0 --force
+```
+
+スキルの数は変わらない。更新後、各プロジェクトで `isdd-setup` を再実行する。
+
+| 当たるプロジェクト | 変わること | すること |
+|---|---|---|
+| E2E を `e2e_run.py` で流している | 更新のあとの 1 回だけ、全部のテストが「要再実行」になる（新しく見るファイルの前の中身が、記録に無いため） | `python3 scripts/isdd/e2e_run.py` で流し直す |
+| ソースのフォルダの外に、設定、データ、画像がある | git に入っているものが変わると、全部のテストを流し直す | 製品が読まないものは、`scripts/isdd/e2e_inputs.json` に `{"path": "drafts/**", "tests": [], "reason": "下書き。製品は読まない"}` の形で書く |
+| 見逃しを避けるために、E2E のフォルダに素材や設定へのリンクを置いている | リンクが無くても見る | リンクを消してよい |
 
 ### v2.13 系から更新する
 
@@ -825,6 +842,15 @@ MIT License です。全文は [LICENSE](LICENSE) にあります。スキル、
 - `measure/` の結果フォルダに残る計測題材のソース（各フォルダの `LICENSE` や `COPYING`）
 
 ## 変更履歴
+
+### v2.15.0
+
+- **ソースのフォルダの外にある設定やデータの変更を、見逃さないようにした。** 前は、`config/price.json` の税率を変えても、テストの流し直しを求めず、前の合格の結果のまま「実装済み」と判定していた。設定ファイル、SQL、HTML のひな形、CSV、画像など、git に入っているファイルが変わると、全部のテストを流し直す。
+  - 見ないのは、文書（`docs/`、Markdown、PDF、Word など）、ライセンス、git・エディター・CI・エージェントの設定。ソースのフォルダの外にあって製品が読む文書は、設計書 第 7 章の「ファイル単位で対応表に載せる範囲」に書くと見る。
+  - 製品が読まないファイル（下書きなど）は、`scripts/isdd/e2e_inputs.json` に `tests` を空にして理由を書くと、変わっても E2E を流し直さない。検査の出力に、ファイルの名前と理由を出す。
+  - 製品が読む設定ファイルに、流すテストを絞る宣言を書いても使わず、全部を流し直す。
+  - 対応表に載せた単体・結合テストのフォルダの変更では、今までどおり E2E を流し直さない。git に入っていないファイルの変更は数えない。
+- **コミットのときの検査が、E2E のフォルダに置いたリンクを「変わった」と誤って判定するのを直した。** リンクの行き先が画像や素材のフォルダのときに起きていた。
 
 ### v2.14.0
 

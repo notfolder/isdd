@@ -110,7 +110,7 @@ class Runner:
 
     def prints(self) -> Dict[str, str]:
         """テストが見ているファイルの中身の指紋。複製で流すときは、複製したあとに変わりうるのは、リンクで引き継いだフォルダだけ"""
-        now = e2e_state.fingerprint(self.root, self.scope.files(self.root))
+        now = self.scope.prints(self.root)
         if not self.copied:
             return now
         fixed = {p: h for p, h in self.before.items() if not p.startswith(self.carried)} if self.carried else self.before
@@ -224,12 +224,13 @@ class Runner:
             if code and not any(c.status == 'fail' for c in mine):
                 entry['failed'].append(f'（終了コード {code}）{command}')
             cases += mine
-        after = e2e_state.fingerprint(self.root, self.lower_scope.files(self.root))
+        after = self.lower_scope.prints(self.root)
         entry['during'] = e2e_state.changed_paths(base, after)
         entry['failed'] += sorted({f'{c.classname}.{c.name}'.strip('.') for c in cases if c.status == 'fail'})
         entry['counts'] = {s: sum(1 for c in cases if c.status == s) for s in ('pass', 'fail', 'skip')}
         entry['seconds'] = round(time.time() - start, 1)
-        fails = dict(old.get('fails') or {}) if old and not old['during'] and self.record['snapshots'].get(old['snapshot']) == base else {}
+        fails = dict(old.get('fails') or {}) if old and not old['during'] and old['snapshot'] in self.record['snapshots'] \
+            and not e2e_state.changed_paths(self.record['snapshots'][old['snapshot']], base) else {}
         for name in entry['failed']:
             fails[name] = fails.get(name, 0) + 1
         entry['fails'] = fails
@@ -368,7 +369,7 @@ class Runner:
         self.results.mkdir(parents=True, exist_ok=True)
         shutil.rmtree(str(self.root / self.part), ignore_errors=True)
         copy_root = None
-        lower_base = e2e_state.fingerprint(self.root, self.lower_scope.files(self.root)) if self.lower and self.lower_scope else {}
+        lower_base = self.lower_scope.prints(self.root) if self.lower and self.lower_scope else {}
         try:
             if self.isolated is not None:
                 import e2e_isolated
@@ -384,7 +385,7 @@ class Runner:
                 for label, values in (("引き継ぐフォルダが無い", lost), ("渡す環境変数に値が無い", missing)):
                     if values:
                         print(f"⚠ {label}: {', '.join(values)}")
-                if self.prints() != before:
+                if e2e_state.changed_paths(before, self.prints()):
                     print("✗ 複製している間にファイルが変わった。もう一度実行してください")
                     return 2
                 self.before, self.copied, self.carried = before, True, tuple(c + '/' for c in carried)
@@ -443,12 +444,12 @@ def main() -> int:
     targets = isdd_targets.load(root)
     e2e_dir = e2e_state.norm(targets['e2e_dir'])
     results = root / e2e_dir / 'results'
-    scope = e2e_state.Scope(targets['src'], [e2e_dir], targets['files'])
     design, tmap = acceptance_checker.Design(), acceptance_checker.TraceMap()
     design.read(Path(args.design))
     tmap.read(Path(args.map))
+    scope = e2e_state.Scope(targets['src'], [e2e_dir], targets['files'], acceptance_checker.mapped_files(tmap))
     acceptance_checker.overlay_change(Path(args.active_change), None, design)
-    impact = e2e_state.Impact(root, scope, e2e_state.fingerprint(root, scope.files(root)), acceptance_checker.mapped_files(tmap), config)
+    impact = e2e_state.Impact(root, scope, scope.prints(root), acceptance_checker.mapped_files(tmap), config)
     held = None
     if not args.plan:   # 記録は、ほかの実行が終わってから読む
         held = lock(results / LOCK_NAME)
@@ -483,7 +484,7 @@ def main() -> int:
               "詳細設計書 8-1 の実行コマンドを書いてください（書き方は `python3 scripts/isdd/e2e_run.py --help`）")
         return 2
     if lower_commands and not args.only and not args.release:
-        state, lower_causes = acceptance_checker.lower_state(record, e2e_state.fingerprint(root, lower_scope.files(root)), results, lower_commands)
+        state, lower_causes = acceptance_checker.lower_state(record, lower_scope.prints(root), results, lower_commands)
         entry = record.get('lower') or {}
         if state != '合格':
             lower_why = state

@@ -1,6 +1,7 @@
 """要件を確かめるテストの段階（単体・結合・E2E）の単体テスト（design-chapters.md 8-2、trace-map-rules.md「受け入れ判定」から書く）"""
 
 import json
+import subprocess
 import sys
 import unittest
 
@@ -186,6 +187,32 @@ class RerunTest(StageProject):
         self.pass_all()
         write(self.tmp, "tests/data/case.csv", "1,2\n")
         self.assertTrue(self.lower_plan())
+
+    def test_mapped_unit_test_folder_does_not_rerun_e2e_but_settings_rerun_both(self):
+        write(self.tmp, "tests/data/case.csv", "1\n")
+        write(self.tmp, "config/price.json", "1\n")
+        write(self.tmp, "drafts/a.png", "1\n")
+        self.inputs(("drafts/**", []))
+        self.git("add", "-A")
+        self.pass_all()
+        write(self.tmp, "tests/data/case.csv", "2\n")
+        self.assertEqual(self.targets()[0], "")
+        self.assertTrue(self.lower_plan())
+        self.pass_all()
+        write(self.tmp, "drafts/a.png", "2\n")      # 使わないと宣言したファイルでも、単体テストは流す
+        self.assertEqual(self.targets()[0], "")
+        self.assertTrue(self.lower_plan())
+        self.pass_all()
+        write(self.tmp, "config/price.json", "2\n")
+        self.assertEqual(self.targets()[0], "abc")
+        self.assertTrue(self.lower_plan())
+
+    def test_only_the_test_folder_is_excluded(self):
+        code = ("import e2e_state as s; print([s.test_folder(p) for p in ('tests/unit/test_a.py', 'game/Core.Tests/A.cs', 'server/test/a.ts', "
+                "'config/test_a.py', 'latest/test_a.py', 'a_test.go')])")
+        proc = subprocess.run([sys.executable, "-B", "-c", code], cwd=str(SCRIPTS), capture_output=True, text=True)
+        self.assertEqual(proc.stdout.strip(), "['tests', 'game/Core.Tests', 'server/test', 'config/test_a.py', 'latest/test_a.py', 'a_test.go']",
+                         proc.stderr)
 
     def test_e2e_change_does_not_rerun_the_unit_tests(self):
         self.pass_all()
