@@ -25,7 +25,7 @@
 | コンポーネント名 | 役割 |
 |---|---|
 | parking モジュール | 引数と規則のファイルの読み取り、料金の計算、表示 |
-| 規則のファイル | 料金の規則の値。平日と休日で 1 つずつ。窓口の責任者が直す |
+| 規則のファイル | 料金を計算する処理（条件と順番）。平日と休日で 1 つずつ。窓口の責任者が直す |
 
 ```mermaid
 flowchart TD
@@ -80,8 +80,8 @@ flowchart TD
 
 | DS-ID | 関数 | 責務 |
 |---|---|---|
-| `DS-FN-LOAD-RULES` | load_rules(path) | 規則のファイルを読み、free・unit・max・member の値を辞書で返す（unit は単位の時間と金額の 2 つ） |
-| `DS-FN-CALC-FEE` | calc_fee(minutes, rules, member) | free 分までは 0 円。超えた分を unit の時間で切り上げて 1 単位 unit の金額とし、max を当てはめる。会員は、そのあとで member % 引きにし、10 円未満を切り捨てる |
+| `DS-FN-LOAD-RULES` | load_rules(path) | 規則のファイルを読み、行の順に、処理の名前・数・会員だけの処理かどうかの組のリストを返す。書式は `rules/README.md` |
+| `DS-FN-CALC-FEE` | calc_fee(minutes, rules, member) | minutes から始めて、rules の処理を順に当てはめた結果を返す。会員だけの処理は、member が真のときだけ行う |
 | `DS-FN-PARSE-MINUTES` | parse_minutes(text) | 1 以上 1440 以下の整数なら数にして返す。違えば ValueError |
 | `DS-FN-MAIN` | main(argv) | 引数を読み、料金を表示して終了コードを返す |
 

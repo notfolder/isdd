@@ -1,4 +1,6 @@
-free 30
-unit 30 100
+subtract 30
+units 30
+multiply 100
 max 1800
-member 25
+if member percent 75
+if member floor 10
