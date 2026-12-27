@@ -263,7 +263,7 @@
 | 製品ごとの設定は 3 製品と SQLite で同じ項目を持ち、実行計画を取る文は SQL を実行しない。`--profile` は本体に無い製品を足せるが、本体にある製品は置き換えられない | ops_db | `Profiles`、`CommandsWithoutDatabase` |
 | DB の接続先は登録済みのものだけ。上限は既定値を持ち、接続先ごとに変えられる | ops_db | `Registry`、`CommandsWithoutDatabase` |
 | ひな形は、空白と値が違っても同じ番号で登録する。新しいひな形には目的と読む表が要る。目的か読む表が変わると未承認に戻す。承認は誰がいつを 1 回だけ書き、未承認のひな形と無い番号は実行しない | ops_db | `Registry`、`CommandsWithoutDatabase` |
-| 実行のたびに実際の値で見積もりを取り直し、上限を超えたら実行しない。値は SQL に埋め込まず値渡しにする。受け取る行数を上限で打ち切る。接続を読むだけにする。時間の上限で打ち切られたひな形は承認を外す。状態を見る SQL は承認なしに実行できる | ops_db | `WithSqlite` |
+| 実行のたびに実際の値で見積もりを取り直し、上限を超えたら実行しない。値は SQL に埋め込まず値渡しにする。受け取る行数を上限で打ち切る。接続を読むだけにする。時間の上限で打ち切られたひな形は承認を外す。状態を見る SQL は承認なしに実行できる。SQLite で読む行数が分からない表は、0 行でなく「見積もれない」と絞る前の行数を出す | ops_db | `WithSqlite` |
 | SQLAlchemy が無いときは、入れ方を出して終了コード 2 で終わる | ops_db | `CommandsWithoutDatabase`（`test_missing_sqlalchemy_prints_how_to_install_and_exits_2`） |
 | 手順のデータの検査: 変更の次が確認でない、確認の期待する結果が空、目的か効果が空・複数行・上限を超える・コマンドと同じ、コマンドに改行がある、変数の名前が Excel の名前に使えない・一覧に無い・重なる、秘密の値らしい変数、切り戻しの最後が確認でない、式が 8,000 字を超える、で止まる。止まったときはファイルを作らない | ops_runbook | `CheckTest` |
 | `build` は、3 枚のシート（表紙、環境情報、手順書）を持つ xlsx を作る。環境情報のシートに切り替えのセルと名前を置き、コマンドは式で組み立てる。説明は目的と効果の 2 行で、何も変えない手順に「何も変えません。」を付ける。切り戻しの範囲を大項目ごとに結合し、進む側と戻す側の色を分ける。既にあるファイルを上書きしない | ops_runbook | `BuildTest` |
@@ -334,3 +334,15 @@ uv run -q --python 3.12 --with tree-sitter==0.27.0 --with tree-sitter-lua==0.5.0
 | `RQ-TS` ごとに E2E の `DS-TS` が 1 つ以上ある。段階の値は 3 つのどれかで、単体・結合は「毎回」。変更設計書は正本に重ねて見る（design-chapters.md 8-2） | rq_ds_link_checker、acceptance_checker | `LinkCheckerTest`、`test_scenario_without_e2e_fails` |
 | 対応表の単体テストの行が設計書 8-2 の表に無いとき、足りない行の名前と直し方を出す | trace_map_checker | `test_missing_stage_row_is_named` |
 | コミットの検査の一時フォルダでも、単体・結合テストのデータのファイルを中身で比べる | git_check | `test_check_reads_the_data_of_unit_tests` |
+
+## プログラム言語ではないファイルの、ファイル単位の対応表（2026-12-27、trace-map-rules.md「載せる粒度」「流し直すテストの決め方」、design-chapters.md 第 7 章）
+
+| 規則 | チェッカー | テスト |
+|---|---|---|
+| 設計書第 7 章の範囲（`targets.json` の `files`）のファイルを、`DS-MD` とファイルパスの行で載せる。範囲の外のファイルは見ない。中身は読まない | trace_map_checker | `test_file_in_range_passes_strict_and_files_outside_are_ignored`、`test_only_ds_md_with_path_can_point_to_the_file`、`test_binary_file_does_not_break_the_check` |
+| 範囲のファイルが対応表に無い、または範囲に当たるファイルが無ければ警告（`--strict` で不合格） | trace_map_checker | `test_unregistered_file_in_range_warns_and_fails_only_in_strict`、`test_glob_without_files_warns` |
+| 範囲にプログラム言語のファイルがある、行が指すファイルが無い、行が範囲の外を指すときはエラー | trace_map_checker | `test_program_file_in_range_is_error`、`test_missing_file_is_error`、`test_file_outside_range_is_error_with_reason` |
+| 範囲を書いていないプロジェクトの結果は変わらない | trace_map_checker | `test_without_range_the_result_is_as_before` |
+| 範囲のファイルが変わったら、宣言があれば宣言したテストだけ、無ければ全部を要再実行にする | e2e_state、e2e_run、acceptance_checker | `test_file_targets_rerun_declared_tests_or_all` |
+| ソースが無く範囲だけの製品でも検査が動く。`--files` を渡さない再実行は値を変えず、空の文字列で空にする | isdd_setup、isdd_targets、trace_map_checker | `test_file_range_without_source`、`test_product_without_programs` |
+| コミットに入る中身の検査も、範囲のファイルの中身を取り出す | git_check | `test_file_range_is_read` |

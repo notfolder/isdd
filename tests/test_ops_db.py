@@ -632,7 +632,24 @@ class WithSqlite(Project, unittest.TestCase):
         # 主キーで 1 件を読むひな形は、全体を読まないので通る
         code, out = self.propose("SELECT id, status FROM orders WHERE id = :id", "id:int=3", db="small")
         self.assertEqual(code, 0, out)
-        self.assertIn("見積もりの行数: 0 行（上限 5 行）", out)
+        self.assertIn("絞る前の表の行数: orders は 20 行。上限 5 行", out)
+
+    def test_unknown_rows_are_not_shown_as_zero(self):
+        # 索引で絞る SQL は、読む行数が実行計画に出ない。承認する人に「0 行」と見せない
+        code, out = self.propose("SELECT id, status FROM orders WHERE id > :id", "id:int=3")
+        self.assertEqual(code, 0, out)
+        request = out.split("----- ここから -----\n")[1]
+        self.assertIn("読む行数は見積もれない", request)
+        self.assertIn("orders は 20 行", request)
+        self.assertNotRegex(request, r"(?<!\d)0 行")
+        # 全体を読む表と、索引で絞る表がある
+        code, out = self.propose("SELECT a.id FROM orders a JOIN orders b ON b.id = a.id WHERE a.status = :status", "status=open")
+        self.assertEqual(code, 0, out)
+        self.assertNotRegex(out.split("----- ここから -----\n")[1], r"(?<!\d)0 行")
+        self.assertIn("見積もれない", out)
+        # 全体を読むだけの SQL は、これまでどおり行数を出す
+        code, out = self.propose(self.SQL, "status=open")
+        self.assertIn("見積もりの行数: 20 行（上限 100,000 行）", out)
 
     def test_estimate_over_limit_is_refused_at_run(self):
         self.propose(self.SQL, "status=open")

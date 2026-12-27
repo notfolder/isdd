@@ -8,7 +8,7 @@ description: >
 license: MIT
 compatibility: Requires Python 3.9 or later (standard library only; tested on 3.9 to 3.15) and bash
 metadata:
-  version: "v2.13.0"
+  version: "v2.14.0"
 ---
 
 # isdd-reverse-engineering — 既存プロジェクト仕様駆動化スキル
@@ -172,7 +172,7 @@ cat scripts/isdd/VERSION
 
 ## ステップ 7: 対応表の作成
 
-`python3 scripts/isdd/isdd_targets.py show` を bash で実行する。「ソースディレクトリの一覧が空」のエラーが出たら、先に `isdd-setup` を実行する。そのとき、確定した詳細設計書から読み取ったソースディレクトリ（ステップ 1 で調べた範囲）・実行形態・認証の有無・外部連携の有無・対応表の粒度・第 7 章の依存の規則を渡す。ステップ 1 でフックを作ると答えをもらっていたら、ここで isdd-setup の SKILL.md の手順 5 で作る（対応表ができる前に作ると、応答のたびに対応表が無いことを指摘されるため）。
+`python3 scripts/isdd/isdd_targets.py show` を bash で実行する。「ソースディレクトリの一覧が空」のエラーが出たら、先に `isdd-setup` を実行する。そのとき、確定した詳細設計書から読み取ったソースディレクトリ（ステップ 1 で調べた範囲）・ファイル単位で載せる範囲・実行形態・認証の有無・外部連携の有無・対応表の粒度・第 7 章の依存の規則を渡す。ステップ 1 でフックを作ると答えをもらっていたら、ここで isdd-setup の SKILL.md の手順 5 で作る（対応表ができる前に作ると、応答のたびに対応表が無いことを指摘されるため）。
 
 確定した設計 ID と既存コードのファイル・クラス・公開関数の対応を `docs/trace_map.md` に書く。
 

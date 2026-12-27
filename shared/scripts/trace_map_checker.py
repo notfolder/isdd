@@ -59,6 +59,8 @@ Trace Map Checker Script
     - DS-MD の行にファイル以外の修飾名、DS-MD 以外の行にファイルだけの修飾名が書かれている
     - テストファイルを DS-TS 以外の行が指している。DS-TS の行がテスト以外を指している
   警告（既定では終了コード 0。--strict 指定時は終了コード 1）
+    - ファイル単位で載せる範囲（targets.json の files。プログラム言語ではない製品のファイル）のファイルが対応表に未登録、
+      または範囲に当たるファイルが無い（範囲にプログラム言語のファイルがあればエラー）
     - コードにあるクラス・公開関数・ファイルが対応表に未登録（公開関数は --granularity class なら緩める）
     - 詳細設計書の DS-MD / DS-CL / DS-FN が対応表に未登録（未実装の可能性）
     - 詳細設計書の表で DS-MD と同じ行に並ぶ設計 ID（第 7 章「実現する設計 ID」。DS-IF・DS-BT・DS-EV・DS-SC など）が
@@ -383,6 +385,28 @@ def parse_trace_map(map_path: Path) -> Tuple[List[Tuple[str, str, int]], List[st
     return rows, format_errors
 
 
+class FileTargets:
+    """ファイル単位で対応表に載せる範囲（設計書第 7 章。targets.json の files）のファイル。中身は読まない"""
+
+    def __init__(self, root: Path, test_dirs: Sequence[Path], excludes: Sequence[str] = ()):
+        self.globs = e2e_state.file_targets(root)
+        self.files: Set[str] = set()
+        self.program: List[str] = []   # プログラム言語のファイル（この方法では載せられない）
+        self.empty: List[str] = []     # 当たるファイルが無いグロブ
+        if not self.globs:
+            return
+        scope = e2e_state.Scope([], [d.as_posix() for d in test_dirs], self.globs)
+        found = [f for f in scope.files(root) if scope.in_files(f) and not scope.in_tests(f)
+                 and not _excluded(f, excludes) and (root / f).is_file()]
+        for rel in found:
+            ext = Path(rel).suffix.lower()
+            if ext in SYMBOL_LANGS or ext in FILE_ONLY_LANGS:
+                self.program.append(rel)
+            else:
+                self.files.add(rel)
+        self.empty = [g for g in self.globs if not any(e2e_state.glob_match(f, g) for f in found)]
+
+
 class TraceMapChecker:
     def __init__(self, design: Path, trace_map: Path, source_dirs: List[Path], root: Path,
                  active_change: Optional[Path] = None, test_dirs: Optional[List[Path]] = None,
@@ -434,6 +458,13 @@ class TraceMapChecker:
             print(f"✗ [tree-sitter] {e}")
             sys.exit(1)
 
+        by_file = FileTargets(self.root, self.test_dirs, self.excludes)
+        if by_file.program:
+            shown = ', '.join(by_file.program[:5]) + (f" ほか {len(by_file.program) - 5} 件" if len(by_file.program) > 5 else '')
+            self.errors.append(f"ファイル単位で載せる範囲（{', '.join(by_file.globs)}）に、プログラム言語のファイルがあります: {shown}")
+        for g in by_file.empty:
+            self.warnings.append(f"ファイル単位で載せる範囲に当たるファイルがありません: {g}")
+
         mapped_ids: Set[str] = set()
         mapped_names: Set[str] = set()
         for ds_id, qualified, lineno in rows:
@@ -468,13 +499,21 @@ class TraceMapChecker:
             if file_part in code.test_files:
                 self.errors.append(f"対応表 {lineno} 行目: テストファイルは DS-TS の行にだけ書けます: {qualified}")
                 continue
+            if file_part in by_file.files:
+                if not (ds_id.startswith('DS-MD-') and is_file_level):
+                    self.errors.append(f"対応表 {lineno} 行目: ファイル単位で載せるファイルは、DS-MD の行にファイルパスだけを書いてください: {qualified}")
+                continue
             if ds_id.startswith('DS-MD-') and not is_file_level:
                 self.errors.append(f"対応表 {lineno} 行目: DS-MD の修飾名はファイルパスだけにしてください: {qualified}")
             if not ds_id.startswith('DS-MD-') and is_file_level:
                 self.errors.append(f"対応表 {lineno} 行目: DS-MD 以外の修飾名には「::名前」が必要です: {qualified}")
             if is_file_level:
                 if qualified not in code.files:
-                    self.errors.append(f"対応表 {lineno} 行目: ファイルが見つかりません: {qualified}")
+                    ext = Path(qualified).suffix.lower()
+                    if (self.root / qualified).is_file() and ext not in SYMBOL_LANGS and ext not in FILE_ONLY_LANGS:
+                        self.errors.append(f"対応表 {lineno} 行目: プログラム言語ではないファイルが、ファイル単位で載せる範囲の外にあります: {qualified}")
+                    else:
+                        self.errors.append(f"対応表 {lineno} 行目: ファイルが見つかりません: {qualified}")
             elif qualified not in code.symbols and qualified not in code.known:
                 if file_part in code.file_text and file_part not in code.file_only:
                     if _names_in_text(qualified, code.file_text[file_part]):
@@ -508,6 +547,9 @@ class TraceMapChecker:
             if rel not in mapped_names and rel not in code.no_code:
                 self.unregistered.append(rel)
                 self.warnings.append(f"対応表に未登録のファイル: {rel}（DS-MD の行を追加するか、設計書に設計要素を追加する）")
+        for rel in sorted(by_file.files - mapped_names):
+            self.unregistered.append(rel)
+            self.warnings.append(f"対応表に未登録のファイル（ファイル単位で載せる範囲）: {rel}")
         for qualified, kind in sorted(code.symbols.items()):
             if qualified in mapped_names:
                 continue
@@ -544,6 +586,7 @@ class TraceMapChecker:
             'design_ids': len(design_ids),
             'rows': len(rows),
             'files': len(code.files),
+            'by_file': len(by_file.files),
             'file_only': len(code.file_only),
             'symbols': len(code.symbols),
             'test_files': len(code.test_files),
@@ -566,7 +609,8 @@ class TraceMapChecker:
         if hasattr(self, 'summary'):
             s = self.summary
             print(f"検出: 設計ID {s['design_ids']} 件 / 対応表 {s['rows']} 行 / ファイル {s['files']} 件"
-                  f"（うち記号を抽出しない言語 {s['file_only']} 件）/ クラス・関数 {s['symbols']} 件 / テストファイル {s['test_files']} 件")
+                  f"（うち記号を抽出しない言語 {s['file_only']} 件）/ クラス・関数 {s['symbols']} 件 / テストファイル {s['test_files']} 件"
+                  + (f" / ファイル単位で載せる範囲 {s['by_file']} 件" if s['by_file'] else ''))
         print("\n結果レポート\n" + "-" * 50)
         if self.errors:
             print(f"✗ エラー {len(self.errors)} 件（直してからコミットすること）")
@@ -609,6 +653,14 @@ FIX_HINTS = (
     (("DS-TS の行はテスト", "テストファイルは DS-TS", "DS-MD の修飾名", "「::名前」が必要", "列数が不足", "が空です", "書式が不正", "列を持つ表が見つかりません"),
      "対応表の書き方: 列は「DS-ID | 修飾名 | 備考」。DS-MD の行はファイルパスだけ、それ以外は「ファイルパス::クラス名.関数名」、"
      "テストファイルは DS-TS の行にだけ書きます。"),
+    (("プログラム言語のファイルがあります",),
+     "プログラム言語のファイルは、ソースディレクトリの一覧（isdd_setup.py の --src）に入れ、クラス・関数まで対応表に載せてください。"
+     "ファイル単位で載せる範囲（設計書第 7 章と --files）は、プログラム言語のファイルに当たらないグロブにします。"),
+    (("ファイル単位で載せる範囲の外", "範囲に当たるファイルがありません"),
+     "設計書第 7 章の「ファイル単位で対応表に載せる範囲」と scripts/isdd/targets.json の files を揃えてください（isdd_setup.py の --files）。"
+     "設計書の範囲に無いファイルを載せたいときは、範囲を自分で広げず、isdd-spec で設計を見直してください。"),
+    (("ファイル単位で載せるファイルは",),
+     "ファイル単位で載せるファイルは中身を読まないので、DS-MD の行にファイルパスだけを書きます。"),
     (("対応表に未登録の",),
      "足したファイル・クラス・公開関数は、設計書にある DS-ID の行として対応表に足してください。"
      "合う DS-ID が設計書に無ければ、設計に無い要素（作りすぎ）です。設計書を自分で書き足さず、isdd-spec で設計を見直してください。"),
@@ -687,10 +739,10 @@ def main() -> None:
     except source_scanner.TreeSitterError as e:
         print(f"✗ [tree-sitter] {e}")
         sys.exit(1)
-    if len(args) < 3:
+    root = Path.cwd().resolve()
+    if len(args) < (2 if e2e_state.file_targets(root) else 3):
         print(USAGE)
         sys.exit(2)
-    root = Path.cwd().resolve()
     change_design = resolve_active_change(pointer)
     bug_note = None
     if change_design is not None and not change_design.exists() and (change_design.parent / BUG_REPORT_NAME).exists():

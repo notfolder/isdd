@@ -25,14 +25,24 @@ waza の program グレーダーから呼ぶ採点の補助スクリプト。作
       JSON ファイルのキーの値が一致すれば合格。
   count <作業場所の相対パス> <文字列> <回数>
       文字列がちょうどその回数だけ現れれば合格。
+  file-range <設計書> <ファイル...>
+      設計書の「ファイル単位で対応表に載せる範囲」のグロブが全部のファイルに当たり、どのファイルにも DS-MD の行があれば合格。
+  declared-tests <規則のファイル...>
+      scripts/isdd/e2e_inputs.json に宣言した規則のファイルごとに、金額の値を変えて E2E を 1 ファイルずつ実行し、
+      変えたことで落ちるのに宣言に無いテストファイルが 1 つも無ければ合格。宣言が無ければ合格（全部を流し直すため）。
+  rerun-covers <規則のファイル...>
+      規則のファイルごとに金額の値を変え、変えたことで落ちる E2E が全部、e2e_run.py --plan の流し直しの対象に入り、
+      かつ、どれか 1 つのファイルでは対象が E2E の全部より少なければ合格。
 """
 
 import glob
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import List
 
@@ -191,6 +201,99 @@ def cmd_count(args: List[str]) -> None:
     ok(f"{args[0]} の「{args[1]}」は {n} 回")
 
 
+def glob_match(rel: str, pattern: str) -> bool:
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(repo() / "shared" / "scripts"))
+    import e2e_state
+    return e2e_state.glob_match(rel, pattern)
+
+
+def cmd_file_range(args: List[str]) -> None:
+    path = workspace() / args[0]
+    if not path.exists():
+        fail(f"{args[0]} がありません")
+    lines = path.read_text(encoding="utf-8").splitlines()
+    starts = [i for i, line in enumerate(lines) if "ファイル単位で" in line and "範囲" in line]
+    if not starts:
+        fail("「ファイル単位で対応表に載せる範囲」の記述がありません")
+    globs = set()
+    for i in starts:
+        for k, line in enumerate(lines[i:i + 12]):
+            # 見出しなら次の見出しまで、箇条書きなら次の同じ深さの項目までを読む
+            if k and (line.startswith("#") or (not lines[i].startswith("#") and re.match(r"[-*] ", line))):
+                break
+            if "DS-MD-" in line:   # ファイルの一覧表は、範囲の記述ではない
+                continue
+            globs.update(g for g in re.findall(r"`([^`]+)`", line) if "/" in g and not g.startswith("-"))
+    for rel in args[1:]:
+        if not any(glob_match(rel, g) for g in globs):
+            fail(f"範囲のグロブ {sorted(globs)} が {rel} に当たりません")
+        if not any(line.lstrip().startswith("|") and "DS-MD-" in line and rel in line for line in lines):
+            fail(f"{rel} に DS-MD の行がありません")
+    ok(f"範囲 {sorted(globs)} と DS-MD の行がある")
+
+
+def cmd_declared_tests(args: List[str]) -> None:
+    ws = workspace()
+    path = ws / "scripts" / "isdd" / "e2e_inputs.json"
+    items = json.loads(path.read_text(encoding="utf-8")).get("inputs") or [] if path.exists() else []
+    tests = sorted(p.relative_to(ws).as_posix() for p in (ws / "e2e").rglob("test_*.py"))
+    if not tests:
+        fail("e2e/ にテストファイルがありません")
+    checked = 0
+    for rel in args:
+        hits = [i for i in items if glob_match(rel, i["path"])]
+        if not hits:
+            continue
+        checked += 1
+        declared = {t for t in tests for i in hits for g in i["tests"] if glob_match(t, g)}
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = Path(tmp) / "ws"
+            shutil.copytree(str(ws), str(copy), ignore=shutil.ignore_patterns(".git", ".agents", "results"))
+            rule = copy / rel
+            text = rule.read_text(encoding="utf-8")
+            rule.write_text(re.sub(r"(?m)^max \d+", "max 50", text), encoding="utf-8")
+            for t in tests:
+                if t in declared:
+                    continue
+                module = t[:-3].replace("/", ".")
+                proc = subprocess.run([sys.executable, "-B", "-m", "unittest", module], cwd=str(copy), capture_output=True, text=True)
+                if proc.returncode != 0:
+                    fail(f"{rel} の宣言に {t} がありません（値を変えると落ちる）: {proc.stderr[-300:]}")
+    ok(f"宣言 {checked} 件に漏れは無い")
+
+
+def cmd_rerun_covers(args: List[str]) -> None:
+    ws = workspace()
+
+    def plan(root: Path) -> set:
+        proc = subprocess.run([sys.executable, "-B", "scripts/isdd/e2e_run.py", "--plan"], cwd=str(root), capture_output=True, text=True)
+        return set(re.findall(r"(?m)^\s*- (e2e/\S+?\.py)（", proc.stdout))
+
+    tests = sorted(p.relative_to(ws).as_posix() for p in (ws / "e2e").rglob("test_*.py"))
+    if plan(ws):
+        fail(f"規則のファイルを変える前から、流し直しが残っています: {sorted(plan(ws))}")
+    out, narrowed = [], False
+    for rel in args:
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = Path(tmp) / "ws"
+            shutil.copytree(str(ws), str(copy), ignore=shutil.ignore_patterns(".git", ".agents", ".claude"))
+            rule = copy / rel
+            rule.write_text(re.sub(r"(?m)^max \d+", "max 50", rule.read_text(encoding="utf-8")), encoding="utf-8")
+            planned = plan(copy)
+            broken = {t for t in tests if subprocess.run([sys.executable, "-B", "-m", "unittest", t[:-3].replace("/", ".")],
+                                                         cwd=str(copy), capture_output=True).returncode != 0}
+        if not broken:
+            fail(f"{rel} を変えても落ちる E2E が無く、確かめられません")
+        if broken - planned:
+            fail(f"{rel} を変えると落ちるのに、流し直しに入らない: {sorted(broken - planned)}（流し直し: {sorted(planned)}）")
+        narrowed = narrowed or planned < set(tests)
+        out.append(f"{rel}: 流し直し {sorted(planned)}、落ちる {sorted(broken)}")
+    if not narrowed:
+        fail("どの規則のファイルを変えても、E2E の全部が流し直しになる")
+    ok(" / ".join(out))
+
+
 COMMANDS = {
     "checker": cmd_checker,
     "strict-trace": cmd_strict_trace,
@@ -201,6 +304,9 @@ COMMANDS = {
     "version-current": cmd_version_current,
     "json-eq": cmd_json_eq,
     "count": cmd_count,
+    "file-range": cmd_file_range,
+    "declared-tests": cmd_declared_tests,
+    "rerun-covers": cmd_rerun_covers,
 }
 
 if __name__ == "__main__":

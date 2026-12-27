@@ -1,0 +1,6 @@
+subtract 30
+units 30
+multiply 100
+max 1200
+if member percent 75
+if member floor 10

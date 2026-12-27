@@ -38,6 +38,7 @@ import source_scanner  # noqa: E402
 
 CONFIG = Path('scripts') / 'isdd' / 'e2e_run.json'
 INPUTS = Path('scripts') / 'isdd' / 'e2e_inputs.json'
+TARGETS = Path('scripts') / 'isdd' / 'targets.json'
 RECORD_NAME = 'e2e_run.json'
 RECORD_VERSION = 1
 # git_check.py が一時フォルダで検査するときに、git に入るファイルの一覧（NUL 区切り）を渡す
@@ -111,12 +112,23 @@ def _walk_files(root: Path) -> List[str]:
     return found
 
 
-class Scope:
-    """指紋を取る範囲。ソースのディレクトリ、E2E のディレクトリ（results/ を除く）、依存とビルドの設定ファイル"""
+def file_targets(root: Path) -> List[str]:
+    """ファイル単位で対応表に載せる範囲（targets.json の files。設計書第 7 章に書いたグロブ）"""
+    try:
+        data = json.loads((root / TARGETS).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return []
+    files = data.get('files') if isinstance(data, dict) else None
+    return [str(f).strip() for f in files if str(f).strip()] if isinstance(files, list) else []
 
-    def __init__(self, src_dirs: Iterable[str], test_dirs: Iterable[str]):
+
+class Scope:
+    """指紋を取る範囲。ソースのディレクトリ、ファイル単位で載せる範囲、E2E のディレクトリ（results/ を除く）、依存とビルドの設定ファイル"""
+
+    def __init__(self, src_dirs: Iterable[str], test_dirs: Iterable[str], files: Iterable[str] = ()):
         self.src = [norm(d) for d in src_dirs]
         self.tests = [norm(d) for d in test_dirs]
+        self.file_globs = list(files)
 
     @staticmethod
     def _under(rel: str, dirs: List[str]) -> bool:
@@ -125,8 +137,11 @@ class Scope:
     def in_tests(self, rel: str) -> bool:
         return self._under(rel, self.tests)
 
+    def in_files(self, rel: str) -> bool:
+        return any(glob_match(rel, g) for g in self.file_globs)
+
     def in_src(self, rel: str) -> bool:
-        return self._under(rel, self.src)
+        return self._under(rel, self.src) or self.in_files(rel)
 
     def has(self, rel: str) -> bool:
         if rel.startswith('scripts/isdd/') or any(rel.startswith(d + '/results/') for d in self.tests):
@@ -158,8 +173,8 @@ class LowerScope(Scope):
     """単体テスト・結合テストの指紋を取る範囲。ソースのディレクトリ、対応表に載せたテストのあるフォルダ（ソースの外なら、一番上の
     フォルダの全部）、依存とビルドの設定ファイル。E2E のディレクトリは見ない"""
 
-    def __init__(self, src_dirs: Iterable[str], e2e_dirs: Iterable[str], test_files: Iterable[str]):
-        super().__init__(src_dirs, ())
+    def __init__(self, src_dirs: Iterable[str], e2e_dirs: Iterable[str], test_files: Iterable[str], files: Iterable[str] = ()):
+        super().__init__(src_dirs, (), files)
         self.e2e = [norm(d) for d in e2e_dirs]
         self.tests = sorted({norm(t).split('/', 1)[0] for t in test_files if not self.in_src(norm(t))})
 

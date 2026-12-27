@@ -1,5 +1,6 @@
 """trace_map_checker.py の単体テスト"""
 
+import json
 import unittest
 
 from helpers import TempDirMixin, run_script, write
@@ -407,6 +408,90 @@ class NoCodeFileTest(TempDirMixin, unittest.TestCase):
         code, out = self.check()
         for name in cases:
             self.assertIn(f"未登録のファイル: {name}", out)
+
+
+
+class FileTargetsTest(TempDirMixin, unittest.TestCase):
+    """プログラム言語ではない製品のファイルを、ファイル単位で対応表に載せる（trace-map-rules.md「ファイル単位で載せるファイル」）"""
+
+    ROW = "| `DS-MD-RULES` | `rules/fee.rule` | |\n"
+
+    def setUp(self):
+        super().setUp()
+        write(self.tmp, "docs/detail_design.md", DESIGN + "| `DS-MD-RULES` | 料金の規則 |\n")
+        write(self.tmp, "src/hello.py", CODE)
+        write(self.tmp, "rules/fee.rule", "平日 -> 100\n")
+        write(self.tmp, "README.md", "説明\n")
+        self.files("rules/*.rule")
+
+    def files(self, *globs):
+        write(self.tmp, "scripts/isdd/targets.json", json.dumps({"src": ["src"], "files": list(globs)}))
+
+    def check(self, rows=ROW, *args, src=("src",)):
+        write(self.tmp, "docs/trace_map.md", MAP + rows)
+        return run_script("trace_map_checker.py", ["docs/detail_design.md", "docs/trace_map.md", *src, *args], cwd=self.tmp)
+
+    def test_file_in_range_passes_strict_and_files_outside_are_ignored(self):
+        code, out = self.check(self.ROW, "--strict")
+        self.assertEqual(code, 0, out)
+        self.assertIn("ファイル単位で載せる範囲 1 件", out)
+        self.assertNotIn("README.md", out)
+
+    def test_unregistered_file_in_range_warns_and_fails_only_in_strict(self):
+        write(self.tmp, "rules/tax.rule", "x\n")
+        code, out = self.check()
+        self.assertEqual(code, 0, out)
+        self.assertIn("対応表に未登録のファイル（ファイル単位で載せる範囲）: rules/tax.rule", out)
+        self.assertEqual(self.check(self.ROW, "--strict")[0], 1)
+
+    def test_missing_file_is_error(self):
+        code, out = self.check(self.ROW.replace("fee", "gone"))
+        self.assertEqual(code, 1, out)
+        self.assertIn("ファイルが見つかりません: rules/gone.rule", out)
+
+    def test_program_file_in_range_is_error(self):
+        for name in ("rules/calc.py", "rules/run.sh"):
+            with self.subTest(name):
+                path = write(self.tmp, name, "x = 1\n")
+                self.files("rules/*")
+                code, out = self.check()
+                self.assertEqual(code, 1, out)
+                self.assertIn(f"プログラム言語のファイルがあります: {name}", out)
+                path.unlink()
+
+    def test_file_outside_range_is_error_with_reason(self):
+        code, out = self.check(self.ROW.replace("rules/fee.rule", "README.md"))
+        self.assertEqual(code, 1, out)
+        self.assertIn("ファイル単位で載せる範囲の外にあります: README.md", out)
+
+    def test_only_ds_md_with_path_can_point_to_the_file(self):
+        code, out = self.check(self.ROW + "| `DS-FN-PRINT-HELLO-FT-PRINT-HELLO` | `rules/fee.rule::平日` | |\n")
+        self.assertEqual(code, 1, out)
+        self.assertIn("DS-MD の行にファイルパスだけ", out)
+
+    def test_glob_without_files_warns(self):
+        self.files("rules/*.rule", "prompts/*.md")
+        code, out = self.check()
+        self.assertEqual(code, 0, out)
+        self.assertIn("当たるファイルがありません: prompts/*.md", out)
+
+    def test_binary_file_does_not_break_the_check(self):
+        (self.tmp / "rules" / "fee.rule").write_bytes(b"\x00\xff\xfe\x80")
+        code, out = self.check(self.ROW, "--strict")
+        self.assertEqual(code, 0, out)
+
+    def test_product_without_programs(self):
+        write(self.tmp, "docs/detail_design.md", "| DS-ID |\n|---|\n| `DS-MD-RULES` |\n")
+        write(self.tmp, "docs/trace_map.md", "| DS-ID | 修飾名 | 備考 |\n|---|---|---|\n" + self.ROW)
+        code, out = run_script("trace_map_checker.py", ["docs/detail_design.md", "docs/trace_map.md", "--strict"], cwd=self.tmp)
+        self.assertEqual(code, 0, out)
+
+    def test_without_range_the_result_is_as_before(self):
+        write(self.tmp, "scripts/isdd/targets.json", '{"src": ["src"]}')
+        write(self.tmp, "docs/detail_design.md", DESIGN)
+        code, out = self.check("", "--strict")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("ファイル単位", out)
 
 
 if __name__ == "__main__":

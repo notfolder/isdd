@@ -194,12 +194,12 @@ graph LR
 | rq_ds_link_checker.py | 要件 ID（RQ-*）と設計 ID（DS-*）の対応を、設計書の「要件と設計の対応表」の章だけから検証。問題があれば終了コード 1 | spec・build・逆引き。各スキルの同梱版を実行する |
 | design_carryover_checker.py | 設計へ回す事項（`design_carryover.md`。要件の聞き取りでユーザーが答えた作り方）の「設計の場所」の空欄と、設計書に無い設計 ID を止める。ファイルだけを渡すと、件数とリンクの行を出す | spec・build。各スキルの同梱版を実行する |
 | parallel_change_checker.py | 別のブランチで同時に進んだ変更との食い違いを調べる。`others` は、既定のブランチに入っていないほかの変更の一覧と、この変更との重なりを出す。`check` は、既定のブランチを取り込んだあと、正本へ反映する前に、先に入った変更が触れた ID の書き換え、正本に既にある ID の [追加]、正本に無い ID の [削除] と引用、取り込みでできた同じ行と同じ定義を止め、要件定義書で変わった行を一覧にする。git のブランチだけを読む | spec・build。各スキルの同梱版を実行する |
-| trace_map_checker.py | 詳細設計書・対応表・コードの 3 者を突合し、壊れた参照（エラー）と未登録（警告）を検出。第 7 章の「実現する設計 ID」と 8-2 の E2E シナリオ（`DS-TS` → テスト関数）も確かめる。粒度は `function` / `class` | isdd-setup がプロジェクトの `scripts/isdd/` に複製し、`check.sh` から実行する |
+| trace_map_checker.py | 詳細設計書・対応表・コードの 3 者を突合し、壊れた参照（エラー）と未登録（警告）を検出。第 7 章の「実現する設計 ID」と 8-2 の E2E シナリオ（`DS-TS` → テスト関数）も確かめる。粒度は `function` / `class`。プログラム言語ではない製品のファイルは、第 7 章で決めた範囲をファイル単位で確かめる | isdd-setup がプロジェクトの `scripts/isdd/` に複製し、`check.sh` から実行する |
 | dependency_checker.py | 設計書第 7 章の依存の規則（`scripts/isdd/dependencies.json`）に反する依存を検出（Python・TypeScript / JavaScript・Java・Kotlin・Scala・C#・Go・Rust・PHP・Dart・Swift・Ruby・C / C++。言語ごとの読み方は `trace-map-rules.md`）。判定できない依存は違反にせず警告にする。`--guard` は、進行中の変更の登録が無い規則の書き換えをコミット前に止める | 同上。`check.sh` が対応表チェックに続けて実行する |
 | acceptance_checker.py | 受け入れ判定。E2E と、設計書 8-2 で単体・結合にしたテストの結果（JUnit XML、`e2e/results/`）を対応表の `DS-TS` 行と突き合わせ、要件定義書 第 7 章の「検証する要件ID」をたどって要件ごとの実装済み判定の表を出す。既定は警告だけ、`--strict` で不合格・未実行・要再実行を失敗扱い | 同上。`check.sh` が依存チェックに続けて実行する |
 | source_scanner.py | ソースから関数・クラスの定義、名前空間、テストファイルかどうかを読む。対応表チェックと依存チェックが共有する。同梱の処理で関数まで読めない言語は、プロジェクトが `scripts/isdd/tree_sitter.json` に登録したときだけ tree-sitter で読む | 同上。チェッカーが読み込む |
 | e2e_run.py | E2E と、要件の確かめに使う単体・結合テストを流す入口。単体・結合テストはコードが変わっていれば全部を先に流し、E2E は不合格・未実行・要再実行のテストファイルだけを流す。1 ファイル終わるたびに結果と、流したときのファイルの中身の記録（`e2e/results/e2e_run.json`）を残す。設定は `scripts/isdd/e2e_run.json` | isdd-setup がプロジェクトの `scripts/isdd/` に複製する（`python3 scripts/isdd/e2e_run.py`） |
-| e2e_state.py | ファイルの中身の記録と、変わったファイルから流し直すテストを決める部品。テスト用の共通コードの宣言 `scripts/isdd/e2e_inputs.json` を読む | 同上。`e2e_run.py`・`acceptance_checker.py`・`e2e_isolated.py`・`unittest_junit.py`・`git_check.py` が読み込む |
+| e2e_state.py | ファイルの中身の記録と、変わったファイルから流し直すテストを決める部品。テスト用の共通コードと、ファイル単位で載せるファイルの宣言 `scripts/isdd/e2e_inputs.json` を読む | 同上。`e2e_run.py`・`acceptance_checker.py`・`e2e_isolated.py`・`unittest_junit.py`・`git_check.py` が読み込む |
 | e2e_isolated.py | git に入るファイルだけを一時フォルダへ複製し、`.env` の無い状態で mock モードの E2E を実行する。実行の記録を `e2e/results/isolated_run.json` に残す | isdd-setup が、外部連携があるときだけ `scripts/isdd/` に複製する。`e2e_run.json` の `isolated` を書くと `e2e_run.py` が使う |
 | tree_sitter_probe.py | tree-sitter の言語のパッケージが、対応表チェックに使えるか（定義を拾う問い合わせ `tags.scm` を持つか）を、パッケージを入れずに調べる | spec・逆引き。tree-sitter を使うかを聞く前に、同梱版を実行する |
 | unittest_junit.py | 標準ライブラリだけで unittest を実行して JUnit XML を書く（pytest が無い Python の E2E 用） | 同上。設計書 8-4 の実行コマンドから呼ぶ |
@@ -383,7 +383,7 @@ gh skill publish ./skills --dry-run
 ### 本番公開
 
 ```bash
-gh skill publish ./skills --tag v2.13.0
+gh skill publish ./skills --tag v2.14.0
 ```
 
 ---
@@ -430,6 +430,22 @@ bash install.sh
 - `skills/` の各スキルを、このリポジトリの `.agents/skills/<スキル>/` に過不足なくコピーする（OpenCode・Codex・Copilot・Gemini CLI 向け）。旧版の `isdd-common` と、v2.0 系のスキル（v2.1 で isdd-spec・isdd-build にまとめた 8 本）があれば消す。
 - `.claude/skills` から `../.agents/skills` へのシンボリックリンクを作る（Claude Code 向け）。
 - コピーした `.agents/skills/isdd-*/` と `.claude/` は `.gitignore` で追跡しない。`.agents/skills/mermaid-syntax-skill/` は、このリポジトリで文書の mermaid 図を書くときのために外部（re2zero/deepin-skills）から入れたスキルで、isdd としては配布しない。
+
+### v2.13 系から更新する
+
+```bash
+# 全スキルを更新する（版を固定して入れた場合は、下の入れ直しを使う）
+gh skill update --all
+# 版を固定して入れ直す（--agent と --scope は最初に導入したときと同じ値にする）
+gh skill install notfolder/isdd --all --pin v2.14.0 --force
+```
+
+スキルの数は変わらない。更新後、各プロジェクトで `isdd-setup` を再実行する。設計書に「ファイル単位で対応表に載せる範囲」を書くまで、検査の結果は変わらない。
+
+| 当たるプロジェクト | 変わること | すること |
+|---|---|---|
+| 製品の処理を、プログラム言語ではないファイル（独自言語、マクロを持つ文書、処理の流れを書いた設定ファイル、AI への指示の文書など）にも書いている | 設計書 第 7 章で範囲を決めたファイルを、ファイル単位で対応表に載せられる。載せ忘れを検査し、中身を変えたら、関係するテストを流し直すまで `check.sh --strict` が合格しない | 載せるなら `isdd-spec`（変更フロー）で設計書 第 7 章に範囲を足す。`targets.json` と対応表は `isdd-build` が直す |
+| ほかのプロジェクト | 変わらない | ― |
 
 ### v2.12 系から更新する
 
@@ -809,6 +825,15 @@ MIT License です。全文は [LICENSE](LICENSE) にあります。スキル、
 - `measure/` の結果フォルダに残る計測題材のソース（各フォルダの `LICENSE` や `COPYING`）
 
 ## 変更履歴
+
+### v2.14.0
+
+- **プログラム言語ではない製品のファイルを、ファイル単位で対応表に載せられるようにした。** 前は、独自言語、マクロを持つ文書、処理の流れを書いた設定ファイル、AI への指示の文書などを、設計と結び付けられなかった。
+  - 載せるのは、設計書 第 7 章の「ファイル単位で対応表に載せる範囲」にグロブで書いたファイルだけ。範囲はエージェントが設計のときに決め、利用者には聞かない。値だけの設定ファイル、説明の文書、画像、データは入れない。
+  - チェッカーは中身を読まず、ファイルの有無と載せ忘れを確かめる。チェッカーが知っているプログラム言語のファイルが範囲に入っていれば、エラーにする。
+  - 範囲のファイルの中身を変えると、テストの結果が「要再実行」になる。関係するテストを `scripts/isdd/e2e_inputs.json` に宣言すれば、そのテストだけを流し直す。宣言が無ければ全部を流し直す。製品のプログラムがファイルの名前を書いて参照しているときは、宣言があっても全部を流し直す。
+  - `isdd-setup` に `--files` を足した。値は `scripts/isdd/targets.json` の `files` に入る。範囲を書いていないプロジェクトの検査の結果は変わらない。
+- **運用スキルが SQLite の DB を読む承認を求めるとき、読む行数が分からない SQL に「0 行」と出していたのを直した。** 索引で絞って読む SQL では「見積もれない」と、絞る前の表の行数を出す。ほかの DB の見積もりは変わらない。
 
 ### v2.13.0
 
