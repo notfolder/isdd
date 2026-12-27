@@ -52,6 +52,7 @@ Ops DB Script
   DB が読むと見積もった行数（返す行数ではない）。PostgreSQL は、表の全体を読む段を表の統計の行数で数える。
   LIMIT・TOP で途中で止まる分は、PostgreSQL と SQL Server は製品が見積もった割合で数え、MySQL は絞り込みが無いときだけ数える。
   PostgreSQL は、索引で範囲を読んでから別の条件で絞り込む段では、絞り込んだあとの行数しか出さないので、実際より小さく出る。
+  SQLite は、全体を読む表の行数だけを数える。索引で絞る表と別名の付いた表は「見積もれない」と、絞る前の行数を出す。
 
 製品ごとの設定:
   本体は PostgreSQL（postgresql）、MySQL（mysql）、SQL Server（mssql）と、テスト用の SQLite（sqlite）。
@@ -323,7 +324,8 @@ PROFILES: Dict[str, Dict[str, Any]] = {
     'sqlite': {
         'label': 'SQLite',
         'explain': {'before': [], 'statement': 'EXPLAIN QUERY PLAN {sql}', 'after': []},
-        # 実行計画に行数の見積もりが無いので、全体を読む（SCAN）表の行数を数えて見積もりにする
+        # 実行計画に行数の見積もりが無いので、全体を読む（SCAN）表の行数を数えて見積もりにする。
+        # 索引で絞って読む（SEARCH）表と、別名の付いた表は、読む行数が分からないので unknown に入れて「見積もれない」と出す
         'rows': {'format': 'sqlite_scan'},
         'limits': [],
         'read_only': ['PRAGMA query_only = ON'],
@@ -755,8 +757,9 @@ class Session:
             for statement in explain.get('after', []):
                 self.conn.exec_driver_sql(statement)
         rule = self.profile['rows']
+        unknown: List[List[Any]] = []
         if rule['format'] == 'sqlite_scan':
-            numbers = self.sqlite_scan(rows)
+            numbers, unknown = self.sqlite_scan(rows)
         elif rule['format'] == 'postgresql':
             numbers = plan_rows_postgresql(rows, lambda schema, name: self.table_rows(rule['table_rows'], schema, name))
         elif rule['format'] == 'mysql':
@@ -769,25 +772,34 @@ class Session:
             raise Refuse('実行計画から見積もりの行数を読めなかったので、実行しない。'
                          '直し方: 製品の設定の rows の読み方が、製品の版の実行計画に合っているかを確かめる')
         cost = read_plan(rows, self.profile['cost']) if self.profile.get('cost') else []
-        return {'rows': int(math.ceil(max(numbers))), 'cost': max(cost) if cost else None,
-                'limit': self.limits['rows_estimate'], 'db': self.target['name'], 'at': now()}
+        found = {'rows': int(math.ceil(max(numbers))), 'cost': max(cost) if cost else None,
+                 'limit': self.limits['rows_estimate'], 'db': self.target['name'], 'at': now()}
+        if unknown:
+            found['unknown'] = unknown
+        return found
 
     def table_rows(self, sql: str, schema: str, name: str) -> Optional[float]:
         _c, found, _x = self.fetch(sql, {'schema': schema, 'name': name}, 1)
         return float(found[0][0]) if found and found[0][0] is not None else None
 
-    def sqlite_scan(self, plan: List[List[Any]]) -> List[float]:
-        numbers = [0.0]
+    def sqlite_scan(self, plan: List[List[Any]]) -> Tuple[List[float], List[List[Any]]]:
+        """全体を読む表の行数と、読む行数が分からない表（名前と、絞る前の行数。別名なら行数は None）"""
+        numbers, unknown = [0.0], []
         for row in plan:
-            found = re.match(r'SCAN (?:TABLE )?(\S+)', str(row[-1]))
-            if not found:
+            found = re.match(r'(SCAN|SEARCH) (?:TABLE )?(\S+)', str(row[-1]))
+            if not found or found.group(2) in ('CONSTANT', 'SUBQUERY') or found.group(2).startswith('('):
                 continue
-            name = found.group(1)
+            name = found.group(2)
             _c, exists, _x = self.fetch("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = :name", {'name': name}, 1)
+            total = None
             if exists:
                 _c, count, _x = self.fetch('SELECT COUNT(*) FROM "%s"' % name.replace('"', '""'), {}, 1)
-                numbers.append(float(count[0][0]))
-        return numbers
+                total = int(count[0][0])
+            if found.group(1) == 'SCAN' and total is not None:
+                numbers.append(float(total))
+            elif [name, total] not in unknown:
+                unknown.append([name, total])
+        return numbers, unknown
 
 
 def plan_documents(rows: List[List[Any]]) -> Iterator[Any]:
@@ -1030,7 +1042,14 @@ def describe_reads(reads: Any) -> str:
 
 
 def describe_estimate(estimate: Dict[str, Any]) -> str:
-    text = '%s 行（上限 %s 行）' % (format(estimate['rows'], ','), format(estimate['limit'], ','))
+    limit = '上限 %s 行' % format(estimate['limit'], ',')
+    if estimate.get('unknown'):
+        tables = '、'.join('%s は%s' % (name, '別名なので不明' if total is None else ' %s 行' % format(total, ','))
+                          for name, total in estimate['unknown'])
+        text = '%s見積もれない（索引で絞るか別名の付いた表は、読む行数が実行計画に出ないため。絞る前の表の行数: %s。%s）' % (
+            '%s 行のほかは' % format(estimate['rows'], ',') if estimate['rows'] else '', tables, limit)
+    else:
+        text = '%s 行（%s）' % (format(estimate['rows'], ','), limit)
     if estimate.get('cost') is not None:
         text += '、製品が出すコストの見積もり %s' % format(estimate['cost'], ',.2f')
     return text
@@ -1112,8 +1131,9 @@ def cmd_propose(options: Dict[str, Any], root: Path, profiles: Dict[str, Dict[st
             print('### 確認のお願い: データベースを読む SQL（ひな形 %s）' % entry['id'])
             print()
             what = (options.get('--what') or '').strip()
-            print('- 何を読むか: %s表と項目の名前は %s。実行の前の見積もりでは、読む行数は %s'
-                  % ((what.rstrip('。') + '。') if what else '', describe_reads(entry['reads']), describe_estimate(estimate)))
+            print('- 何を読むか: %s表と項目の名前は %s。実行の前の見積もりでは、読む行数は%s'
+                  % ((what.rstrip('。') + '。') if what else '', describe_reads(entry['reads']),
+                     ('' if estimate.get('unknown') and not estimate['rows'] else ' ') + describe_estimate(estimate)))
             print('- なぜ読むか: %s' % entry['purpose'])
             print('- 接続先: %s（%s、%s）' % (target['name'], target['env'], session.profile.get('label', session.product)))
             print('- SQL と今回の値: `%s`。値は %s' % (normalize(entry['sql']), '、'.join('%s=%r' % item for item in params.items()) or 'なし'))
