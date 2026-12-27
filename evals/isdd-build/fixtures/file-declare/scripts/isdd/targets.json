@@ -1,0 +1,10 @@
+{
+  "src": [
+    "src"
+  ],
+  "files": [
+    "rules/*.fee"
+  ],
+  "granularity": "function",
+  "e2e_dir": "e2e"
+}
