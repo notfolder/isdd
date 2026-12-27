@@ -383,7 +383,7 @@ gh skill publish ./skills --dry-run
 ### 本番公開
 
 ```bash
-gh skill publish ./skills --tag v2.14.0
+gh skill publish ./skills --tag v2.15.0
 ```
 
 ---
@@ -432,6 +432,13 @@ bash install.sh
 - コピーした `.agents/skills/isdd-*/` と `.claude/` は `.gitignore` で追跡しない。`.agents/skills/mermaid-syntax-skill/` は、このリポジトリで文書の mermaid 図を書くときのために外部（re2zero/deepin-skills）から入れたスキルで、isdd としては配布しない。
 
 ### v2.14 系から更新する
+
+```bash
+# 全スキルを更新する（版を固定して入れた場合は、下の入れ直しを使う）
+gh skill update --all
+# 版を固定して入れ直す（--agent と --scope は最初に導入したときと同じ値にする）
+gh skill install notfolder/isdd --all --pin v2.15.0 --force
+```
 
 スキルの数は変わらない。更新後、各プロジェクトで `isdd-setup` を再実行する。
 
@@ -836,7 +843,7 @@ MIT License です。全文は [LICENSE](LICENSE) にあります。スキル、
 
 ## 変更履歴
 
-### 次の版
+### v2.15.0
 
 - **ソースのフォルダの外にある設定やデータの変更を、見逃さないようにした。** 前は、`config/price.json` の税率を変えても、テストの流し直しを求めず、前の合格の結果のまま「実装済み」と判定していた。設定ファイル、SQL、HTML のひな形、CSV、画像など、git に入っているファイルが変わると、全部のテストを流し直す。
   - 見ないのは、文書（`docs/`、Markdown、PDF、Word など）、ライセンス、git・エディター・CI・エージェントの設定。ソースのフォルダの外にあって製品が読む文書は、設計書 第 7 章の「ファイル単位で対応表に載せる範囲」に書くと見る。
