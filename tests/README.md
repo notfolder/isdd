@@ -334,3 +334,15 @@ uv run -q --python 3.12 --with tree-sitter==0.27.0 --with tree-sitter-lua==0.5.0
 | `RQ-TS` ごとに E2E の `DS-TS` が 1 つ以上ある。段階の値は 3 つのどれかで、単体・結合は「毎回」。変更設計書は正本に重ねて見る（design-chapters.md 8-2） | rq_ds_link_checker、acceptance_checker | `LinkCheckerTest`、`test_scenario_without_e2e_fails` |
 | 対応表の単体テストの行が設計書 8-2 の表に無いとき、足りない行の名前と直し方を出す | trace_map_checker | `test_missing_stage_row_is_named` |
 | コミットの検査の一時フォルダでも、単体・結合テストのデータのファイルを中身で比べる | git_check | `test_check_reads_the_data_of_unit_tests` |
+
+## プログラム言語ではないファイルの、ファイル単位の対応表（2026-12-27、trace-map-rules.md「載せる粒度」「流し直すテストの決め方」、design-chapters.md 第 7 章）
+
+| 規則 | チェッカー | テスト |
+|---|---|---|
+| 設計書第 7 章の範囲（`targets.json` の `files`）のファイルを、`DS-MD` とファイルパスの行で載せる。範囲の外のファイルは見ない。中身は読まない | trace_map_checker | `test_file_in_range_passes_strict_and_files_outside_are_ignored`、`test_only_ds_md_with_path_can_point_to_the_file`、`test_binary_file_does_not_break_the_check` |
+| 範囲のファイルが対応表に無い、または範囲に当たるファイルが無ければ警告（`--strict` で不合格） | trace_map_checker | `test_unregistered_file_in_range_warns_and_fails_only_in_strict`、`test_glob_without_files_warns` |
+| 範囲にプログラム言語のファイルがある、行が指すファイルが無い、行が範囲の外を指すときはエラー | trace_map_checker | `test_program_file_in_range_is_error`、`test_missing_file_is_error`、`test_file_outside_range_is_error_with_reason` |
+| 範囲を書いていないプロジェクトの結果は変わらない | trace_map_checker | `test_without_range_the_result_is_as_before` |
+| 範囲のファイルが変わったら、宣言があれば宣言したテストだけ、無ければ全部を要再実行にする | e2e_state、e2e_run、acceptance_checker | `test_file_targets_rerun_declared_tests_or_all` |
+| ソースが無く範囲だけの製品でも検査が動く。`--files` を渡さない再実行は値を変えず、空の文字列で空にする | isdd_setup、isdd_targets、trace_map_checker | `test_file_range_without_source`、`test_product_without_programs` |
+| コミットに入る中身の検査も、範囲のファイルの中身を取り出す | git_check | `test_file_range_is_read` |

@@ -443,7 +443,7 @@ def main() -> int:
     targets = isdd_targets.load(root)
     e2e_dir = e2e_state.norm(targets['e2e_dir'])
     results = root / e2e_dir / 'results'
-    scope = e2e_state.Scope(targets['src'], [e2e_dir])
+    scope = e2e_state.Scope(targets['src'], [e2e_dir], targets['files'])
     design, tmap = acceptance_checker.Design(), acceptance_checker.TraceMap()
     design.read(Path(args.design))
     tmap.read(Path(args.map))
@@ -476,7 +476,7 @@ def main() -> int:
     # 単体テストと結合テスト。コードが変わったか、合格の結果が無ければ、全部を流す
     lower_commands = [c for c in config.get('lower_commands') or [] if c.strip()]
     lower_files = acceptance_checker.lower_files(design, tmap)
-    lower_scope = e2e_state.LowerScope(targets['src'], [e2e_dir], lower_files)
+    lower_scope = e2e_state.LowerScope(targets['src'], [e2e_dir], lower_files, targets['files'])
     lower_why, lower_causes = '', []
     if lower_files and not lower_commands:
         print(f"エラー: 設計書 8-2 に単体テスト・結合テストで確かめるシナリオがあるのに、{e2e_state.CONFIG.as_posix()} の lower_commands が空です。"

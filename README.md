@@ -194,12 +194,12 @@ graph LR
 | rq_ds_link_checker.py | 要件 ID（RQ-*）と設計 ID（DS-*）の対応を、設計書の「要件と設計の対応表」の章だけから検証。問題があれば終了コード 1 | spec・build・逆引き。各スキルの同梱版を実行する |
 | design_carryover_checker.py | 設計へ回す事項（`design_carryover.md`。要件の聞き取りでユーザーが答えた作り方）の「設計の場所」の空欄と、設計書に無い設計 ID を止める。ファイルだけを渡すと、件数とリンクの行を出す | spec・build。各スキルの同梱版を実行する |
 | parallel_change_checker.py | 別のブランチで同時に進んだ変更との食い違いを調べる。`others` は、既定のブランチに入っていないほかの変更の一覧と、この変更との重なりを出す。`check` は、既定のブランチを取り込んだあと、正本へ反映する前に、先に入った変更が触れた ID の書き換え、正本に既にある ID の [追加]、正本に無い ID の [削除] と引用、取り込みでできた同じ行と同じ定義を止め、要件定義書で変わった行を一覧にする。git のブランチだけを読む | spec・build。各スキルの同梱版を実行する |
-| trace_map_checker.py | 詳細設計書・対応表・コードの 3 者を突合し、壊れた参照（エラー）と未登録（警告）を検出。第 7 章の「実現する設計 ID」と 8-2 の E2E シナリオ（`DS-TS` → テスト関数）も確かめる。粒度は `function` / `class` | isdd-setup がプロジェクトの `scripts/isdd/` に複製し、`check.sh` から実行する |
+| trace_map_checker.py | 詳細設計書・対応表・コードの 3 者を突合し、壊れた参照（エラー）と未登録（警告）を検出。第 7 章の「実現する設計 ID」と 8-2 の E2E シナリオ（`DS-TS` → テスト関数）も確かめる。粒度は `function` / `class`。プログラム言語ではない製品のファイルは、第 7 章で決めた範囲をファイル単位で確かめる | isdd-setup がプロジェクトの `scripts/isdd/` に複製し、`check.sh` から実行する |
 | dependency_checker.py | 設計書第 7 章の依存の規則（`scripts/isdd/dependencies.json`）に反する依存を検出（Python・TypeScript / JavaScript・Java・Kotlin・Scala・C#・Go・Rust・PHP・Dart・Swift・Ruby・C / C++。言語ごとの読み方は `trace-map-rules.md`）。判定できない依存は違反にせず警告にする。`--guard` は、進行中の変更の登録が無い規則の書き換えをコミット前に止める | 同上。`check.sh` が対応表チェックに続けて実行する |
 | acceptance_checker.py | 受け入れ判定。E2E と、設計書 8-2 で単体・結合にしたテストの結果（JUnit XML、`e2e/results/`）を対応表の `DS-TS` 行と突き合わせ、要件定義書 第 7 章の「検証する要件ID」をたどって要件ごとの実装済み判定の表を出す。既定は警告だけ、`--strict` で不合格・未実行・要再実行を失敗扱い | 同上。`check.sh` が依存チェックに続けて実行する |
 | source_scanner.py | ソースから関数・クラスの定義、名前空間、テストファイルかどうかを読む。対応表チェックと依存チェックが共有する。同梱の処理で関数まで読めない言語は、プロジェクトが `scripts/isdd/tree_sitter.json` に登録したときだけ tree-sitter で読む | 同上。チェッカーが読み込む |
 | e2e_run.py | E2E と、要件の確かめに使う単体・結合テストを流す入口。単体・結合テストはコードが変わっていれば全部を先に流し、E2E は不合格・未実行・要再実行のテストファイルだけを流す。1 ファイル終わるたびに結果と、流したときのファイルの中身の記録（`e2e/results/e2e_run.json`）を残す。設定は `scripts/isdd/e2e_run.json` | isdd-setup がプロジェクトの `scripts/isdd/` に複製する（`python3 scripts/isdd/e2e_run.py`） |
-| e2e_state.py | ファイルの中身の記録と、変わったファイルから流し直すテストを決める部品。テスト用の共通コードの宣言 `scripts/isdd/e2e_inputs.json` を読む | 同上。`e2e_run.py`・`acceptance_checker.py`・`e2e_isolated.py`・`unittest_junit.py`・`git_check.py` が読み込む |
+| e2e_state.py | ファイルの中身の記録と、変わったファイルから流し直すテストを決める部品。テスト用の共通コードと、ファイル単位で載せるファイルの宣言 `scripts/isdd/e2e_inputs.json` を読む | 同上。`e2e_run.py`・`acceptance_checker.py`・`e2e_isolated.py`・`unittest_junit.py`・`git_check.py` が読み込む |
 | e2e_isolated.py | git に入るファイルだけを一時フォルダへ複製し、`.env` の無い状態で mock モードの E2E を実行する。実行の記録を `e2e/results/isolated_run.json` に残す | isdd-setup が、外部連携があるときだけ `scripts/isdd/` に複製する。`e2e_run.json` の `isolated` を書くと `e2e_run.py` が使う |
 | tree_sitter_probe.py | tree-sitter の言語のパッケージが、対応表チェックに使えるか（定義を拾う問い合わせ `tags.scm` を持つか）を、パッケージを入れずに調べる | spec・逆引き。tree-sitter を使うかを聞く前に、同梱版を実行する |
 | unittest_junit.py | 標準ライブラリだけで unittest を実行して JUnit XML を書く（pytest が無い Python の E2E 用） | 同上。設計書 8-4 の実行コマンドから呼ぶ |

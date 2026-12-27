@@ -35,7 +35,7 @@ isdd の対応表チェックをプロジェクトに組み込むセットアッ
 使用方法:
   python3 .agents/skills/isdd-setup/scripts/isdd_setup.py [--src src [--src another_dir]]
       [--runtime container|cli|server|desktop|library|unspecified] [--auth|--no-auth] [--external|--no-external]
-      [--e2e-dir e2e] [--granularity function|class] [--design docs/detail_design.md] [--map docs/trace_map.md]
+      [--files 'prompts/*.md'] [--e2e-dir e2e] [--granularity function|class] [--design docs/detail_design.md] [--map docs/trace_map.md]
       [--active-change docs/active_change] [--commit-ref '#{番号}']
 
   値を 1 つも渡さなければ、道具（チェッカー、check.sh、git のフック）だけを置き、値のファイルは残す（要件定義の前に isdd-spec が実行する）。
@@ -429,9 +429,11 @@ def resolve_values(args, root: Path, dest: Path, report: list) -> Tuple[dict, di
             origin = "移し替え"
         else:
             origin = "生成"
-    given = [name for name, value in (("--src", args.src), ("--granularity", args.granularity), ("--e2e-dir", args.e2e_dir)) if value]
+    given = [name for name, value in (("--src", args.src), ("--files", args.files is not None), ("--granularity", args.granularity), ("--e2e-dir", args.e2e_dir)) if value]
     if args.src:
         targets["src"] = list(args.src)
+    if args.files is not None:
+        targets["files"] = [f for f in args.files if f.strip()]
     if args.granularity:
         targets["granularity"] = args.granularity
     if args.e2e_dir:
@@ -440,6 +442,7 @@ def resolve_values(args, root: Path, dest: Path, report: list) -> Tuple[dict, di
         origin = "更新"
     isdd_targets.save(root, targets)
     summary = (f"ソースディレクトリ {', '.join(targets['src']) if targets['src'] else '（空）'} / "
+               + (f"ファイル単位で載せる範囲 {', '.join(targets['files'])} / " if targets['files'] else '') +
                f"対応表の粒度 {targets['granularity']} / E2E {targets['e2e_dir']}")
     notes = {
         "保持": "既にあるので値を変えない",
@@ -479,6 +482,8 @@ def resolve_values(args, root: Path, dest: Path, report: list) -> Tuple[dict, di
 def main() -> int:
     parser = argparse.ArgumentParser(description="isdd 対応表チェックのセットアップ")
     parser.add_argument("--src", action="append", default=None, help="ソースディレクトリまたはファイル（複数指定可。大きな既存リポジトリの一部だけを対象にするときはファイルを並べる）。渡すと targets.json の一覧を置き換える")
+    parser.add_argument("--files", action="append", default=None,
+                        help="プログラム言語ではない製品のファイルを、ファイル単位で対応表に載せる範囲（設計書第 7 章のグロブ。複数指定可）。渡すと一覧を置き換える。空の文字列で空にする")
     parser.add_argument("--requirements", default="docs/requirements.md")
     parser.add_argument("--design", default="docs/detail_design.md")
     parser.add_argument("--map", default="docs/trace_map.md")
@@ -567,16 +572,19 @@ def main() -> int:
         "EOF\n"
         'granularity="$(python3 scripts/isdd/isdd_targets.py get granularity)"\n'
         'e2e_dir="$(python3 scripts/isdd/isdd_targets.py get e2e_dir)"\n'
-        f'python3 scripts/isdd/trace_map_checker.py "{args.design}" "{args.map}" "${{src[@]}}" '
+        f'python3 scripts/isdd/trace_map_checker.py "{args.design}" "{args.map}" ${{src[@]+"${{src[@]}}"}} '
         f'--active-change "{args.active_change}" --tests "$e2e_dir" --granularity "$granularity" "$@"\n'
         "trace_status=$?\n"
         "echo\n"
-        'python3 scripts/isdd/dependency_checker.py scripts/isdd/dependencies.json "${src[@]}"\n'
-        "dep_status=$?\n"
+        "dep_status=0\n"
+        "if [ ${#src[@]} -gt 0 ]; then\n"
+        '  python3 scripts/isdd/dependency_checker.py scripts/isdd/dependencies.json "${src[@]}"\n'
+        "  dep_status=$?\n"
+        "fi\n"
         "echo\n"
         f'python3 scripts/isdd/acceptance_checker.py "{args.requirements}" "{args.design}" "{args.map}" '
         f'--junit "$e2e_dir/results/*.xml" --active-change "{args.active_change}" --tests "$e2e_dir" --granularity "$granularity" '
-        '"${src_args[@]}" "$@"\n'
+        '${src_args[@]+"${src_args[@]}"} "$@"\n'
         "acc_status=$?\n"
         "# 失敗した検査の名前と直す場所を、最後にまとめて出す\n"
         f'[ $trace_status -ne 0 ] && echo "isdd: 対応表チェックにエラーがあります。{args.map} を直してください。" >&2\n'
@@ -709,7 +717,7 @@ def main() -> int:
     print("  1. `bash scripts/isdd/check.sh` を一度実行して、チェッカーが動くことを確かめる")
     print("  2. エージェントの実行環境に「応答終了時に `bash scripts/isdd/check.sh` を実行し、エラーの結果をエージェント自身に渡す」")
     print("     フックを設定できる場合だけ設定する（isdd-setup の SKILL.md の手順 5）。フック機能が無ければ設定せず、その旨を報告する")
-    if targets["src"]:
+    if targets["src"] or targets["files"]:
         print("  3. `python3 scripts/isdd/implementation_completeness_checker.py .` の冒頭に出る実行形態・認証・外部連携が")
         print("     詳細設計書と合っているか確かめる。違えば --runtime / --auth / --external を付けて再実行する")
     else:

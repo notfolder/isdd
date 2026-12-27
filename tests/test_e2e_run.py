@@ -137,6 +137,18 @@ class StaleTest(Project):
         self.assertIn("流し直しから外したテストファイル: 2 件", out)
         self.assertIn("src/editor/mail_probe.py が変わったが、2 件は使わないと宣言されている", out)
 
+    def test_file_targets_rerun_declared_tests_or_all(self):
+        write(self.tmp, "scripts/isdd/targets.json", '{"src": ["src"], "files": ["rules/*.rule"], "e2e_dir": "e2e"}')
+        write(self.tmp, "rules/fee.rule", "a\n")
+        write(self.tmp, "rules/tax.rule", "a\n")
+        self.inputs(("rules/fee.rule", ["e2e/test_b.py"]))
+        self.pass_all()
+        write(self.tmp, "rules/fee.rule", "b\n")
+        self.assert_stale("b")
+        self.pass_all()
+        write(self.tmp, "rules/tax.rule", "b\n")
+        self.assert_stale("abc")
+
     def test_undeclared_helper_and_product_and_build_file_rerun_all(self):
         write(self.tmp, "e2e/support.py", "y = 1\n")
         write(self.tmp, "package.json", "{}")

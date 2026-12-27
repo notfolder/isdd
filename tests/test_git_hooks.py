@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from helpers import REPO, run_script, write
+from helpers import REPO, SCRIPTS, run_script, write
 
 SETUP_DIR = REPO / "skills" / "isdd-setup" / "scripts"
 RULES = "scripts/isdd/dependencies.json"
@@ -543,6 +543,15 @@ class LowerTestDataTest(unittest.TestCase):
                   "| `DS-TS-B` | `tests/test_b.py::test_b` | |\n| `DS-FN-C` | `lib/c.py::c` | |\n")
             out = subprocess.run([sys.executable, "-c", code], cwd=tmp, capture_output=True, text=True)
         self.assertEqual(out.stdout.strip(), "['tests'] False True", out.stderr)
+
+
+
+class ReadFilesTest(unittest.TestCase):
+    # ファイル単位で載せる範囲のファイルは、受け入れ判定が中身を比べるので、拡張子によらず取り出す
+    def test_file_range_is_read(self):
+        code = "import git_check as g; print(g.is_read('rules/a.rule', ['rules/*.rule']), g.is_read('img/a.png', ['rules/*.rule']))"
+        proc = subprocess.run([sys.executable, "-B", "-c", code], cwd=str(SCRIPTS), capture_output=True, text=True)
+        self.assertEqual(proc.stdout.strip(), "True False", proc.stderr)
 
 
 if __name__ == "__main__":

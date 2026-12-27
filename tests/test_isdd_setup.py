@@ -650,6 +650,21 @@ class IsddSetupTargetsTest(TempDirMixin, unittest.TestCase):
         self.assertNotIn("見つかりません", proc.stdout + proc.stderr)
         self.assertNotIn("isdd: 対応表チェックにエラー", proc.stderr)
 
+    # ファイル単位で載せる範囲だけがあり、ソースが無い製品でも check.sh が動く。範囲を渡さない再実行は値を変えず、空の文字列で空にする
+    def test_file_range_without_source(self):
+        write(self.tmp, "rules/fee.rule", "a\n")
+        write(self.tmp, "docs/detail_design.md", "| DS-ID |\n|---|\n| `DS-MD-FEE` |\n")
+        write(self.tmp, "docs/trace_map.md", "| DS-ID | 修飾名 | 備考 |\n|---|---|---|\n| `DS-MD-FEE` | `rules/fee.rule` | |\n")
+        self.run_setup("--files", "rules/*.rule")
+        self.run_setup()
+        self.assertEqual(self.targets()["files"], ["rules/*.rule"])
+        proc = self.check()
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("✓ 対応表チェックに合格しました", proc.stdout)
+        self.assertNotIn("unbound", proc.stderr)
+        self.run_setup("--files", "")
+        self.assertNotIn("files", self.targets())
+
     # 実装を始める前の確かめ: 一覧が空ならエラー
     def test_show_fails_when_list_is_empty(self):
         self.run_setup()

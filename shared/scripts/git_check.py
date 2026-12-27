@@ -60,7 +60,7 @@ def is_read(path: str, dirs: List[str]) -> bool:
     suffix = Path(path).suffix.lower()
     if suffix in READ_EXTS or suffix in isdd_targets.SOURCE_EXTS or e2e_state.is_build_file(path):
         return True
-    return any(d == '.' or path == d or path.startswith(d + '/') for d in dirs)
+    return any(d == '.' or e2e_state.glob_match(path, d) for d in dirs)
 
 
 def read_dirs(root: Path) -> List[str]:
@@ -68,7 +68,7 @@ def read_dirs(root: Path) -> List[str]:
         targets = isdd_targets.load(root)
     except (ValueError, OSError):
         return ['scripts/isdd']
-    found = [str(d) for d in targets['src'] + [targets['e2e_dir'], 'scripts/isdd']]
+    found = [str(d) for d in targets['src'] + targets['files'] + [targets['e2e_dir'], 'scripts/isdd']]
     return [os.path.normpath(d).replace(os.sep, '/') for d in found]
 
 

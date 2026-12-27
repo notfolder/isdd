@@ -41,7 +41,7 @@ isdd は特定のエージェントに依存しない。`AGENTS.md`・`CLAUDE.md
 | `scripts/isdd/trace_map_checker.py`、`dependency_checker.py`、`acceptance_checker.py`、`implementation_completeness_checker.py` | コード用チェッカーの複製。スキルを持たない人や CI でも動くよう git 管理対象にする |
 | `scripts/isdd/VERSION` | 複製したチェッカーの isdd の版。各スキルはこれと自分の版を比べ、違えばこのスキルの再実行を案内する |
 | `scripts/isdd/check.sh` | 対応表チェック、依存チェック、受け入れ判定の入口。エージェントのフックも pre-commit もこれを呼ぶ。値は書かず、`targets.json` から読む。`docs/active_change`（変更の実装中だけある）があれば、変更設計書を正本に重ねて判定する。受け入れ判定は既定では警告だけで、`--strict` のときに不合格・未実行・要再実行を失敗扱いにする |
-| `scripts/isdd/targets.json` | 検査の対象: ソースディレクトリの一覧（ディレクトリもファイルも書ける）、対応表の粒度、E2E のディレクトリ。スクリプトは無いときだけ作り（以前の版の `check.sh` に書いた値があれば移す）、`--src`・`--granularity`・`--e2e-dir` を渡したときだけ値を変える。一覧が空のあいだ、`check.sh` はソースらしいファイルが無ければ検査をせずに通し（設計の前の段階）、あれば止める。一覧があるのに対応表が無ければ止める。`scripts/isdd/` は一覧に `scripts` を入れても検査しない |
+| `scripts/isdd/targets.json` | 検査の対象: ソースディレクトリの一覧（ディレクトリもファイルも書ける）、ファイル単位で対応表に載せる範囲（あれば）、対応表の粒度、E2E のディレクトリ。スクリプトは無いときだけ作り（以前の版の `check.sh` に書いた値があれば移す）、`--src`・`--files`・`--granularity`・`--e2e-dir` を渡したときだけ値を変える。一覧が空のあいだ、`check.sh` はソースらしいファイルが無ければ検査をせずに通し（設計の前の段階）、あれば止める。一覧があるのに対応表が無ければ止める。`scripts/isdd/` は一覧に `scripts` を入れても検査しない |
 | `.gitignore` の `<E2E ディレクトリ>/results/` | E2E の結果（JUnit XML）は git 管理外。スクリプトが無いときだけ足す |
 | `scripts/isdd/dependencies.json` | 依存の規則（設計書第 7 章の書き写し）。スクリプトは規則が空の雛形を無いときだけ作り、このスキルが第 7 章の内容を書き写す。再実行でも上書きしない |
 | `scripts/isdd/pre-commit` と、git がフックを探す場所（通常は `.git/hooks/`）の `pre-commit` | 対応表のエラー、依存の規則の違反、`docs/active_change` の無い依存の規則の書き換えでコミットを止め、止めた検査の名前を出す。作業フォルダではなく、コミットに入る中身を調べる。未登録（警告）は表示だけ。isdd 以外のフックのファイルが既にあるときは、そのファイルに触れず、git が 2.54 以降なら git の設定（`.git/config` の `hook.isdd-pre-commit`）に登録し、古い git なら足す 1 行を報告する |
@@ -62,6 +62,7 @@ isdd は特定のエージェントに依存しない。`AGENTS.md`・`CLAUDE.md
    - `isdd-spec` から（要件定義の前）: 値を 1 つも渡さない。道具だけを置き、`targets.json` の一覧は空のまま（あれば変えない）。
    - `isdd-build` から（実装の前）と、詳細設計書があるときに単独で呼ばれたとき: `docs/detail_design.md` から次を読み取って渡す。記載が無い項目は、ユーザーに確認する。
      - ソースディレクトリ（`--src`）: コード設計章のディレクトリ構成。外部連携ライブラリ `external/[システム名]/src` があれば含める。複数なら `--src` を繰り返す。ファイルも書け、大きな既存リポジトリの一部のファイルだけを対象にするときに使う
+     - ファイル単位で対応表に載せる範囲（`--files`）: 第 7 章の「ファイル単位で対応表に載せる範囲」のグロブ。引用符で囲み、複数なら `--files` を繰り返す。「無い」と書いてあれば渡さない（前に入れた範囲を消すときは `--files ''`）
      - 実行形態（`--runtime`）: 第 1 章の選定結果。`container`（docker compose で動かす）、`cli`、`server`（コンテナを使わないサーバー）、`desktop`、`library` のいずれか。読み取れなければ `unspecified`
      - 認証の有無（`--auth` / `--no-auth`）: セキュリティ設計にログインや利用者認証があるか
      - 外部連携の有無（`--external` / `--no-external`）: 外部システム連携の章に連携先があるか
