@@ -5,7 +5,7 @@ import json, os, random, re, shutil, subprocess, sys, uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 H, B = Path(__file__).resolve().parent, Path('/Volumes/SSD-CI/isdd-review-eval')
-T = json.loads((H / 'truth_final.json').read_text())
+T = json.loads((H / 'truth_final.json').read_text())  # 無駄探しを題目ごとに行う回（P・Y・Z）は topic_grade.py で採点する
 PRIVATE = Path('/Users/Shared/isdd-private/spec_review')  # 非公開のプロジェクトの正解は、リポジトリに入れない
 if (PRIVATE / 'truth_feed.json').exists():
     T.update(json.loads((PRIVATE / 'truth_feed.json').read_text()))
@@ -84,8 +84,8 @@ def calib():
 
 def grade(name):
     d, rows = table(name)
-    stale = name[0] == 'S'
-    t = T['S' if stale else 'W']
+    stale = name[0] in 'SQV'
+    t = T['V' if name[0] == 'V' else 'S' if stale else 'W']
     where = {}
     for l in rows:
         c = [x.strip() for x in l.strip('| ').split('|')]
@@ -104,7 +104,7 @@ def grade(name):
     if not s:
         return
     text = '\n'.join(s)
-    g = ask3(name, t['base'], stale_prompt(text, '.history/20261103-opencode-model-name-rule') if stale else DUP % text, [num(l) for l in s])
+    g = ask3(name, t['base'], stale_prompt(text, '.history/20261130-app-folder-clone-and-push-gate' if name[0] == 'V' else '.history/20261103-opencode-model-name-rule') if stale else DUP % text, [num(l) for l in s])
     vote = {num(l): sum(x['rows'][num(l)]['ok'] for x in g) >= 2 for l in s}
     print(f'不要な指摘 {sum(not v for v in vote.values())} / {len(s)}（採点者ごと', [sum(not v['ok'] for v in x['rows'].values()) for x in g], '）')
     for l in s:

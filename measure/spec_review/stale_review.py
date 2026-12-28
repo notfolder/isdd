@@ -6,7 +6,7 @@ import collections, math, re, sys
 from pathlib import Path
 from doc_review import grams, units
 
-TOP, DOCS = 15, (Path('docs/requirements.md'), Path('docs/detail_design.md'))
+TOP, MANY, FEW, DOCS = 15, 12, 5, (Path('docs/requirements.md'), Path('docs/detail_design.md'))
 key = lambda t: re.sub(r'[\s|`]|\[(追加|削除)\]', '', t)
 
 
@@ -26,6 +26,54 @@ def names(text):
     return {t for t in ticks if ' ' in t or re.match(r'(RQ|DS)-|[A-Z_]{4,}$|/', t)}, tuple(re.sub(r'\s', '', c) for c in cells[:2])
 
 
+def swapped(doc, says):
+    """「〜を次の表に置き換える」の文に、直前の段落がいちばん近い元の表の、行の番号（半分も重ならなければ空）"""
+    out, lines = set(), doc.read_text(encoding='utf-8').split('\n')
+    for t in says:
+        best, last = (sum(grams(t).values()) / 2, []), None
+        for n, h, x in units(doc):
+            if not x.startswith('|'):
+                last = x
+            elif last is not None and not lines[n - 2].startswith('|'):
+                end = n
+                while end < len(lines) and lines[end].startswith('|'):
+                    end += 1
+                best = max(best, (sum((grams(last) & grams(t)).values()), list(range(n, end + 1))))
+        out |= set(best[1])
+    return out
+
+
+def given(change, name):
+    """変更の文書が新しい中身を書いている所。（節、行の先頭の列）、「表に置き換える」と書いた文、図のある（節、図の種類）"""
+    f, first, figures, says = change / name, set(), set(), []
+    for n, h, t in units(f):
+        h = re.sub(r'（.*', '', h)
+        if t.lstrip().startswith('```'):
+            figures.add((h, ' '.join(t.split('\n')[:2])))
+        elif t.startswith('|'):
+            c = [x.strip() for x in re.sub(r'^\| *\\?\[(追加|削除)\\?\] *\|?', '|', t).strip('| ').split('|')]
+            first.add((h, re.sub(r'\s', '', c[0])))
+        elif re.search(r'表[にを]置き換え', t):
+            says += [x for x in re.split(r'(?<=。)', t) if re.search(r'表[にを]置き換え', x)]
+    return first, says, figures
+
+
+def rare_names(change):
+    """変更の文書の ` ` の中の名前（ID は除く）のうち、元の文書の少しの行にしか出ないもの。{名前: 変更の文書の行}
+    [削除] の行にある名前は、値や書き方が変わる見込みが高いので、MANY 行まで見る。ほかは FEW 行まで"""
+    got, cut = collections.defaultdict(list), set()
+    for d in DOCS:
+        for n, _, t in units(change / ('change_' + d.name)):
+            if t.lstrip().startswith('```') or '変更なし' in t[:40]:
+                continue
+            for x in {w.strip('/.-') for tick in re.findall(r'`([^`]+)`', t) if not re.match(r'(RQ|DS)-', tick) for w in re.findall(r'\{\w+\}|[A-Za-z_][\w./-]{4,}', tick)}:
+                got[x].append((f'change_{d.name} {n} 行', t))
+                if '削除' in t[:120] and '[' in t[:120]:
+                    cut.add(x)
+    text = [t for d in DOCS for _, _, t in units(d)]
+    return {x: v for x, v in got.items() if len(x) > 4 and 0 < sum(x in t for t in text) <= (MANY if x in cut else FEW)}
+
+
 def replaced(change, name):
     """変更の文書が、[削除] か「既存の行を置き換える」で差し替えている行の、本文・名前・（節、先頭の 2 列）"""
     text, ids, heads = set(), set(), set()
@@ -42,13 +90,17 @@ def candidates(change):
     rows, dropped = [], 0
     for d in DOCS:
         text, ids, heads = replaced(change, 'change_' + d.name)
+        first, says, figures = given(change, 'change_' + d.name)
+        gone = swapped(d, says)
         for n, h, t in units(d):
-            if len(t.strip('` \n')) < 15:
+            if len(t.strip('` \n')) < 15 or re.search(r'業務の問題|業務課題|経営効果', h):  # 変更の前の困りごとと効果は、変更のあとも書き換えない
                 continue
             own, (a, b) = names(t)
             head = re.sub(r'（.*', '', h)
             same = a and any((head, (a, x)) in heads for x in (b, '既存のとおり', '既存の表のとおり'))
-            if key(t) in text or own & ids or same or any(o.startswith(i + ' ') for o in own for i in ids if i.count(' ') == 1):
+            cell = re.sub(r'\s', '', t.strip('| ').split('|')[0])
+            new = t.startswith('|') and ((head, cell) in first or n in gone) or (head, ' '.join(t.split('\n')[:2])) in figures
+            if key(t) in text or own & ids or same or new or any(o.startswith(i + ' ') for o in own for i in ids if i.count(' ') == 1):
                 dropped += 1
             else:
                 rows.append((str(d), n, h, t))
@@ -64,13 +116,23 @@ def candidates(change):
             if c > 0:
                 hit[i].append(cid)
     rule = {c: t for c, t, _ in cs}
+    by, rare = collections.defaultdict(list), rare_names(change)
+    for x, v in rare.items():
+        for i, r in enumerate(rows):
+            if x in r[3]:
+                by[i].append(x)
+                hit[i]
     out, last = [], None
     for k, i in enumerate(sorted(hit), 1):
         d, n, h, t = rows[i]
         if (d, h) != last:
             out.append(f'\n## {d}: {h}\n')
             last = (d, h)
-        out.append(f'R{k:03} {n} 行: {t}\n  比べる決まり: ' + ' / '.join(f'{c} {rule[c]}' for c in hit[i]))
+        out.append(f'R{k:03} {n} 行: {t}')
+        if hit[i]:
+            out.append('  比べる決まり: ' + ' / '.join(f'{c} {rule[c]}' for c in hit[i]))
+        for x in sorted(by[i], key=lambda x: len(rare[x]))[:3]:
+            out.append(f'  変更の文書にある名前 {x}: ' + ' / '.join(f'{w}: {re.sub(r"[|]", " ", l)[:160]}' for w, l in rare[x][:2]))
     (change / 'review/candidates.md').write_text('\n'.join(out) + '\n', encoding='utf-8')
     print(f'決まり {len(cs)} 件に、元の文書の {len(hit)} 行を並べた（{sum(map(len, out))} 字）。変更の文書で差し替え済みとして除いた行 {dropped}')
     return 0 if cs else 1

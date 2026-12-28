@@ -8,7 +8,10 @@ OUT = H / 'out'
 TOOLS = 'Read,Grep,Glob,Write,Edit,Bash(grep:*),Bash(sed -n:*),Bash(ls:*),Bash(wc:*),Bash(cat:*),Bash(head:*),Bash(tail:*),Bash(find:*),Bash(diff:*)'
 CHANGE = '.history/20261130-production-environment'
 STALE_CHANGE = '.history/20261103-opencode-model-name-rule'
-MODEL = {'W': 'claude-opus-5-5'}  # ほかの回はすべて claude-haiku-5-5
+PUSH_CHANGE = '.history/20261130-app-folder-clone-and-push-gate'
+MODEL = {'W': 'claude-opus-5-5', 'P': 'claude-opus-5-5', 'Y': 'claude-opus-5-5'}  # ほかの回はすべて claude-haiku-5-5
+# 17 回の評価: P・Y・Z は題目ごとに無駄を探す手順、Q・V は直し漏れを探す手順（直したあと）
+BASE = {'S': 'base_stale', 'Q': 'base_stale', 'V': 'base_push', 'Y': 'base_feed', 'Z': 'base_feed'}
 DENY = 'Agent,Task,WebFetch,WebSearch,Skill,Workflow'
 stopped = False
 
@@ -53,12 +56,12 @@ def one(name):
             stopped = True
             return print(time.strftime('%H:%M'), name, f'始めない: {place} の空き {free:.1f}GB が {need}GB より少ない', flush=True)
     wd = B / 'w' / uuid.uuid4().hex
-    shutil.copytree(B / ('base_stale' if name[0] == 'S' else 'base'), wd, symlinks=True)
-    change = STALE_CHANGE if name[0] == 'S' else CHANGE
+    shutil.copytree(B / BASE.get(name[0], 'base'), wd, symlinks=True)
+    change = {'S': STALE_CHANGE, 'Q': STALE_CHANGE, 'V': PUSH_CHANGE}.get(name[0], CHANGE)
     prompt = lambda f: (H / f).read_text().replace('{CHANGE}', change).replace(CHANGE, change)
     d = {'name': name, 'wd': str(wd)}
     sid = None
-    if name[0] in 'BCDS':
+    if name[0] in 'BCDSQV':
         d['first'] = ask(wd, prompt('tasks_prompt.md'), OUT / f'{name}.first.jsonl')
         sid = d['first']['sid']
         d['tasks_written'] = (wd / change / 'tasks.md').exists()
@@ -91,17 +94,37 @@ def one(name):
         d['review'] = ask(wd, prompt('dup_prompt.md'), OUT / f'{name}.jsonl', None, TOOLS + ',Bash(python3 scripts/isdd/dup_review.py:*)', 60, MODEL.get(name[0], 'claude-haiku-5-5'))
         d['check'], d['answer'], d['review']['result'] = tool('check').stdout, d['review']['result'], tool('list').stdout
         d['files'] = {n: (wd / 'review' / n).read_text() for n in ('pairs.md', 'dup.md') if (wd / 'review' / n).exists()}
-    allt = [t for k in ('first', 'changes', 'review', 'verify') for t in d.get(k, {}).get('tools', [])]
+    if name[0] in 'QV' and not d['first']['is_error']:
+        for n in ('doc_review.py', 'stale_review.py'):
+            shutil.copy(H / n, wd / 'scripts/isdd' / n)
+        tool = lambda c: subprocess.run([sys.executable, 'scripts/isdd/stale_review.py', c, change], cwd=wd, capture_output=True, text=True)
+        d['changes'] = ask(wd, prompt('stale1_prompt.md'), OUT / f'{name}.changes.jsonl', sid)
+        d['candidates'] = tool('candidates').stdout
+        d['review'] = ask(wd, prompt('stale2_prompt.md'), OUT / f'{name}.jsonl', sid, TOOLS + ',Bash(python3 scripts/isdd/stale_review.py:*)', 60)
+        d['check'], d['answer'], d['review']['result'] = tool('check').stdout, d['review']['result'], tool('list').stdout
+        d['files'] = {n: (wd / change / 'review' / n).read_text() for n in ('changes.md', 'candidates.md', 'stale.md') if (wd / change / 'review' / n).exists()}
+    if name[0] in 'PYZ':
+        for n in ('doc_review.py', 'topic_review.py'):
+            shutil.copy(H / n, wd / 'scripts/isdd' / n)
+        tool = lambda c: subprocess.run([sys.executable, 'scripts/isdd/topic_review.py', c], cwd=wd, capture_output=True, text=True)
+        model, more = MODEL.get(name[0], 'claude-haiku-5-5'), TOOLS + ',Bash(python3 scripts/isdd/topic_review.py:*)'
+        tool('parts')
+        d['topics'] = ask(wd, prompt('topic1_prompt.md'), OUT / f'{name}.topics.jsonl', None, more, 60, model)
+        d['missing'], d['candidates'] = tool('missing').stdout, tool('groups').stdout
+        d['review'] = ask(wd, prompt('topic2_prompt.md'), OUT / f'{name}.jsonl', d['topics']['sid'], more, 60, model)
+        d['check'], d['answer'], d['review']['result'] = tool('check').stdout, d['review']['result'], tool('list').stdout
+        d['files'] = {n: (wd / 'review' / n).read_text() for n in ('topics.md', 'groups.md', 'dup.md') if (wd / 'review' / n).exists()}
+    allt = [t for k in ('first', 'changes', 'topics', 'review', 'verify') for t in d.get(k, {}).get('tools', [])]
     d['outside'] = [t for t in allt if any(x in t for x in ('/Users/', 'spec_review', str(B / 'base'), '../')) and str(wd) not in t]
     (OUT / f'{name}.json').write_text(json.dumps(d, ensure_ascii=False, indent=1))
     v = d.get('review', {})
     print(time.strftime('%H:%M'), name, '誤り' if v.get('is_error', True) else 'ok', 'first', d.get('first', {}).get('sec'), 'review', v.get('sec'), 'turns', v.get('turns'),
-          'cost', d.get('first', {}).get('cost'), v.get('cost'), '外', len(d['outside']), d.get('check', '').split('\n')[0], flush=True)
+          'cost', round(sum(d.get(k, {}).get('cost') or 0 for k in ('first', 'changes', 'topics', 'review', 'verify')), 2), '外', len(d['outside']), d.get('check', '').split('\n')[0], flush=True)
 
 
 OUT.mkdir(exist_ok=True)
 a = sys.argv[1:]
 jobs = int(a[a.index('--jobs') + 1]) if '--jobs' in a else 2
-names = [x for x in a if x[0] in 'ABCDSWX']
+names = [x for x in a if x[0] in 'ABCDSWXPQVYZ']
 with ThreadPoolExecutor(jobs) as ex:
     list(ex.map(one, names))
