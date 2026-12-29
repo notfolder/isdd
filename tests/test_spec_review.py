@@ -154,7 +154,7 @@ class SpecReviewTest(TempDirMixin, unittest.TestCase):
         """同じ文の行が何行かあっても、判断した行だけを直す。行の数が変わっていれば、直さずに報告する"""
         same = '- 札の色は赤・白・黄の 3 色から選べる'
         rq = f'# 要件定義書\n## 3. 機能\n{same}\n- 名札の文字を変えられる\n{same}\n- 名札は動かせる\n{same}\n'
-        judge = lambda *n: ''.join(A.replace('R3', f'R{i}') for i in n) + ''.join(f'| R{i} | 全部 | 2 | | |\n' for i in (3, 5, 7) if i not in n)
+        judge = lambda *n: ''.join(A.replace('R3', f'R{i}') for i in n) + ''.join(f'| R{i} | 全部 | 2 | | 3 色: 塗れる数の約束 |\n' for i in (3, 5, 7) if i not in n)
         for picked in ((5,), (3, 7), (3, 5, 7)):
             self.put(rq, DS)
             (self.tmp / DIR / 'review/applied.md').unlink(missing_ok=True)
@@ -246,6 +246,52 @@ class SpecReviewTest(TempDirMixin, unittest.TestCase):
 
     def test_value_not_in_design(self):
         self.bad(A.replace('D4', 'D13') + B + C, '消える言葉')
+
+    def test_kept_count_needs_a_reason(self):
+        """上限・期限・範囲の付かない数を段 2 で残すなら理由を書く。上限の数と、テストのシナリオの数には要らない"""
+        keep = A.replace('| 4 | 札の色を選べる | D4 |', '| 2 | | |')
+        self.bad(keep + B + C, 'R3: 残す数「3 色」に理由が無い')
+        self.ok('check', keep.replace('| 2 | | |', '| 2 | | 3 色: 遊びの決まりが 3 色で成り立つ |') + B + C)
+        self.put(rq=RQ.replace('## 8.', '## 7. テスト用利用シナリオ\n- 札を 4 枚置いて 2 枚を消す\n\n## 8.'))
+        self.ok('check', A + B + C + '| R9 | 全部 | 2 | | |\n')
+
+    def test_limits_stay_in_requirements(self):
+        """上限・期限・範囲の数は、境目ではない理由を書かなければ要件から外せない。外したものは応答の表の先頭に出す"""
+        cases = (('5 秒以内に開けなければ知らせる', '開けなければ知らせる'), ('間隔を広げ、最大 30 分待つ', '間隔を広げて待つ'),
+                 ('文字は 11pt 以上にする', '文字は読める大きさにする'), ('高さは 0〜200cm で選べる', '高さを選べる'))
+        for old, new in cases:
+            self.put(RQ.replace('名札の文字を変えられる', old), DS)
+            (self.tmp / DIR / 'review/applied.md').unlink(missing_ok=True)
+            row = f'| R6 | {old} | 4 | {new} | 足す: 種類と値: {old} |\n'
+            code, out = self.go('check', A + B + C + row)
+            self.assertEqual(code, 1, old)
+            self.assertIn('が要件から消える', out)
+            self.ok('check', A + B + C + row.replace(' |\n', '（境目ではない: 内部の数） |\n'))
+            out = self.ok('shown')
+            self.assertIn('要件から外した上限・期限 1 件', out)
+            self.assertLess(out.index('境目ではない'), out.index('札の色を選べる'))
+        self.ok('apply')
+        self.assertNotIn('境目ではない', self.doc('detail_design.md'))
+
+    def test_same_value_placed_in_two_rows(self):
+        """同じ値の置き場所が 2 行に分かれたら、片方だけに値を残させる。両方から消すことはできない"""
+        rq = RQ.replace('名札の文字を変えられる', '並べる画面で、札の色は赤・白・黄の 3 色が出る')
+        ds = DS.replace('- 保存はまとめて行う', '- 並べる画面: 札の色は赤・白・黄の 3 色が出る')
+        level = A + B + C.replace('6. 保存:', '5. クラス設計:') + '| R6 | 札の色は赤・白・黄の 3 色が出る | 4 | 札の色が出る | D13 |\n'
+        self.put(rq, ds)
+        self.ok('check', level)
+        self.ok('copies')
+        rest = F.replace('V1', 'V2')
+        keep = '| D4 | このまま | 値を決めている行 |\n'
+        code, out = self.go('check2', fix=rest + keep + '| D13 | このまま | 値を決めている行 |\n')
+        self.assertEqual(code, 1, out)
+        self.assertIn('D13: 同じ値の置き場所が 2 つある', out)
+        fix13, fix4 = '| D13 | 赤・白・黄の 3 色が出る | 選べる色が出る | V1 |\n', '| D4 | 赤・白・黄の 3 色 | 選べる色 | V2 |\n'
+        code, out = self.go('check2', fix=rest + fix4 + fix13)
+        self.assertEqual(code, 1, out)
+        self.assertIn('どちらにも残らない', out)
+        self.ok('check2', fix=rest + '| D4 | このまま | 別の物: 札 |\n| D13 | このまま | 別の物: 画面 |\n')
+        self.ok('check2', fix=F + keep + fix13)
 
     def test_no_judgement(self):
         self.bad(A + C, 'R4: 判断の無い手掛かり: 2 つ')
