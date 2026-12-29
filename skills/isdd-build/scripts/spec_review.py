@@ -13,6 +13,8 @@
   shown       要件の確認の応答に出す「設計へ移したもの」の表を出す
   copies      設計へ移す値と同じ値が書いてある設計書の行を copies.md に並べる
   check2      copies_fix.md に、その行の判断があり、消える言葉が値を置いた行にあるかを確かめる
+  stale       変更のあとに間違いになりそうな、元の要件定義書の行を stale/requirements.md に並べる（先に changes.md を書く）
+  stale2      同じことを、元の設計書の行で行い、stale/detail_design.md に並べる。判断はどちらも stale.md に書き、check と check2 が確かめる
   apply       合格した直し（tidy.json）を正本に書く。変更を正本へ反映したあとに、1 回だけ実行する
   remain      反映したあとの設計書に、移した値の写しが残っていないかを出す（残っていても終了コード 0）
 
@@ -30,7 +32,7 @@ from pathlib import Path
 
 DOCS = {'R': Path('docs/requirements.md'), 'D': Path('docs/detail_design.md')}
 SIZE, HOME, TOP, NEAR, SHOW = 120, '種類と値', 3, 0.12, 30
-OUT = LEVEL = FIX = Path('review')  # main で、変更のディレクトリの下に決める
+OUT = LEVEL = FIX = STALE = Path('review')  # main で、変更のディレクトリの下に決める
 # 見直さない節。用語の説明、承認の記録、選んだ理由、変更の前の困りごとは、書いてある値が決まりではない
 SKIP = re.compile(r'用語|確認の記録|業務の問題|業務課題|経営効果|技術制約|自分で決めた|対象業務|CRUD')
 WORD = re.compile(r'\d+(?:[.:]\d+)*(?:[一-龥ァ-ヶー%]{1,3})?|[A-Za-z][A-Za-z0-9_./-]*|[ァ-ヶー]{2,}|[一-龥]+|だけ|のみ|または|以外|ただし|すべて|まで|ごと|ない|せず')
@@ -289,7 +291,7 @@ def report(head, bad):
 
 def save(e1, add, moved, e2):
     """合格した直しを、直す前の行と直した後の行の組にして tidy.json に残す。apply は行の文で探すので、正本の行番号が動いてもよい"""
-    text = {(k, n): t for k in DOCS for n, _, t in rows(k)}
+    text = {(k, n): t for k, p in DOCS.items() for n, _, t in units(p)}
     raw = {k: p.read_text(encoding='utf-8').split('\n') for k, p in DOCS.items()}
     new, bad = {k: list(v) for k, v in raw.items()}, []
     for k, a, b, to in sorted(e1 + e2, key=lambda x: (x[0], -x[1])):
@@ -315,9 +317,11 @@ def check():
         done = sum(part(n).exists() for n in range(1, count + 1))
         return report('判断がそろっていない', [f'元の要件定義書の {count} 個のうち {done} 個しか書き出していない。parts を実行して、1 個ずつ判断を書く'])
     edits, add, moved, bad = level()
+    old, wrong = outdated('R', edits, LEVEL)
+    bad += wrong
     if not bad:
-        bad = save(edits, add, moved, [])
-    code = report(f'判断 {len(cells(LEVEL))}。設計へ移す {len(edits)}（段 4 は {len(moved)}）、設計に書き足す文 {len(add)}', bad)
+        bad = save(edits, add, moved, old)
+    code = report(f'判断 {len(cells(LEVEL))}。設計へ移す {len(edits)}（段 4 は {len(moved)}）、設計に書き足す文 {len(add)}、変更に合わせて直す {len(old)}', bad)
     if not code and (OUT.parent / 'value_change.md').exists():  # 設計だけの変更には要件の整合チェックが無いので、応答に出す表をここで出す
         print('\n承認を求める応答に、次の見出しと中身をそのまま写す（「無し」のときも書く）:\n\n### 設計へ移したもの\n')
         shown()
@@ -341,15 +345,18 @@ def shown():
     s = f'要件から消す文 {len(top)} 件（先頭に並べた）、' + (f'要件から外した上限・期限 {len(edges)} 件（その次に並べた）、' if edges else '') + f'設計へ移す値 {len(rest)} 件\n\n' + head + '\n'.join(both)
     if ask:
         s += '\n\n要件に残したが、どちらに書くか決められなかったもの\n\n| 要件定義書の行 | 言葉 | 理由 |\n|---|---|---|\n' + '\n'.join(ask)
-    (OUT / 'moved.md').write_text('# 設計へ移したもの\n\n' + s + '\n', encoding='utf-8')
+    old = [f'| {k[1]} | {was} | {new} | {why} |' for k, (v, was, new, why), _, _ in cells(STALE) if k[0] == 'R' and v == '古くなる']
+    more = '変更に合わせて直す、元の要件定義書の言葉（今回の変更のあとに間違いになるもの）\n\n| 要件定義書の行 | 元の言葉 | 直したあと | 根拠 |\n|---|---|---|---|\n'
+    (OUT / 'moved.md').write_text('# 設計へ移したもの\n\n' + s + '\n' + ('\n' + more + '\n'.join(old) + '\n' if old else ''), encoding='utf-8')
+    p = (OUT / 'moved.md').resolve()
+    rest = lambda n: f'\n\nほか {n} 件: [{OUT / "moved.md"}]({str(p).replace(" ", "%20")})'
     if not both and not ask:
-        print('設計へ移したもの: 無し')
-        return 0
-    if len(both) > SHOW:
-        s = s.replace('\n'.join(both), '\n'.join(both[:max(SHOW, first)]))
-        p = (OUT / 'moved.md').resolve()
-        s += f'\n\nほか {len(both) - max(SHOW, first)} 件: [{OUT / "moved.md"}]({str(p).replace(" ", "%20")})'
+        s = '設計へ移したもの: 無し'
+    elif len(both) > SHOW:
+        s = s.replace('\n'.join(both), '\n'.join(both[:max(SHOW, first)])) + rest(len(both) - max(SHOW, first))
     print(s)
+    if old:
+        print('\n' + more + '\n'.join(old[:SHOW]) + (rest(len(old) - SHOW) if len(old) > SHOW else ''))
     return 0
 
 
@@ -449,13 +456,16 @@ def fixes():
 
 def check2():
     e1, add, moved, bad = level()
-    if bad:
+    old, wrong = outdated('R', e1, LEVEL)
+    if bad or wrong:
         print('先に、要件の判断を check で 0 件にする')
         return 1
     edits, bad = fixes()
+    late, wrong = outdated('D', edits, FIX)
+    bad += wrong
     if not bad:
-        bad = save(e1, add, moved, edits)
-    return report(f'設計の写しの行 {len(found()[0])}。直す {len(edits)}', bad)
+        bad = save(e1, add, moved, old + edits + late)
+    return report(f'設計の写しの行 {len(found()[0])}。直す {len(edits)}、変更に合わせて直す {len(late)}', bad)
 
 
 def insert(lines, head, sentence):
@@ -508,12 +518,13 @@ def apply():
             places.append((x['doc'], n[nth], x['after']))
             done.append(x)
     for doc, i, after in sorted(places, reverse=True):
-        raw[doc][i:i + 1] = [] if doc == 'R' and re.fullmatch(r'\s*-?\s*', after) else [after]
+        raw[doc][i:i + 1] = [] if re.fullmatch(r'\s*-?\s*', after) else [after]
     show = lambda v: ''.join(f"\n{DOCS[x['doc']]}\n直す前: {x['before']}\n直した後: {x['after']}\n" for x in v)
     for k, p in DOCS.items():
         p.write_text('\n'.join(raw[k]), encoding='utf-8')
     log.write_text('# 反映した直し\n' + show(done) + '\n# 設計に書き足した文\n' + ''.join(f'- {h}: {t}\n' for h, t in d['add']) + '\n# 反映できなかった直し\n' + show(left), encoding='utf-8')
-    shutil.rmtree(OUT / 'level', ignore_errors=True)  # 正本の写しなので、記録に残さない
+    for name in ('level', 'stale'):  # 正本の写しなので、記録に残さない
+        shutil.rmtree(OUT / name, ignore_errors=True)
     print(f'{len(done)} 行を直し、設計に {len(d["add"])} 文を足した。直す前と後は {log}')
     if left:
         print(f'反映できなかった直し {len(left)} 件。この変更か、先に入った変更で行の文が変わっている。今の行を読み、同じ直しが要るなら手で直す' + show(left))
@@ -575,11 +586,200 @@ def near_check():
     return report(f'足す行 {len(added())}', bad)
 
 
-COMMANDS = {'near': near, 'near-check': near_check, 'parts': parts, 'check': check, 'shown': shown, 'copies': copies, 'check2': check2, 'apply': apply, 'remain': remain}
+# 直し漏れ（変更のあとに間違いになるのに、変更の文書が直していない、元の文書の行）を探す
+STALE_TOP, STALE_MANY, STALE_FEW = 10, 12, 5
+STALE_SKIP = re.compile(r'業務の問題|業務課題|経営効果|確認の記録|自分で決めた')  # 変更の前の困りごとと、承認の記録は、変更のあとも書き換えない
+STALE_FORM = '| R40 | 古くなる | 間違いになる言葉 | 直したあとの言葉 | C01 か、変更の文書のファイル名と行番号 | か | R41 | 合っている | 理由 | か | R42 | 直し済み | 変更の文書の行番号 |'
+MARK = re.compile(r'\\?\[(?:追加|削除)\\?\]')
+
+
+def change_units(name=None):
+    """変更の文書の (ファイル名, 行番号, 見出し, 本文)"""
+    names = [name] if name else ['change_requirements.md', 'change_detail_design.md', 'value_change.md']
+    return [(f, n, h, t) for f in names if (OUT.parent / f).exists() for n, h, t in units(OUT.parent / f)]
+
+
+def rules():
+    """changes.md の [(番号, 変更のあとの決まり)]。書いていなければ None、「無し」なら空"""
+    f = OUT / 'changes.md'
+    text = f.read_text(encoding='utf-8') if f.exists() else ''
+    got = re.findall(r'^\| *(C\d+) *\| *(.+?) *\|', text, re.M)
+    return got if got or re.search(r'^無し', text, re.M) else None
+
+
+def section(h):
+    return re.sub(r'（.*', '', h)
+
+
+def names(text):
+    """表の行か箇条書きの、先頭の列の ` ` の中の名前（引数は除く）と、先頭の 2 列の文。段落は名前を持たない"""
+    if not re.match(r'\||\s*- ', text):
+        return set(), ('', '')
+    text = re.sub(r'\[(削除|追加)\] *\|? *|（既存の行を置き換える）', '', text)
+    c = [x.strip() for x in text.strip('| ').split('|')] + ['']
+    ticks = {re.split(r' *[<\[?=]| \.\.\.', t)[0].strip() for t in re.findall(r'`([^`]+)`', c[0])}
+    return {t for t in ticks if ' ' in t or re.match(r'(RQ|DS)-|[A-Z_]{4,}$|/', t)}, tuple(re.sub(r'\s', '', x) for x in c[:2])
+
+
+def swapped(path, says):
+    """「〜を次の表に置き換える」の文に、直前の段落がいちばん近い元の表の、行の番号（半分も重ならなければ空）"""
+    out, lines = set(), path.read_text(encoding='utf-8').split('\n')
+    for t in says:
+        best, last = (sum(grams(t).values()) / 2, []), None
+        for n, _, x in units(path):
+            if not x.startswith('|'):
+                last = x
+            elif last is not None and not lines[n - 2].startswith('|'):
+                end = n
+                while end < len(lines) and lines[end].startswith('|'):
+                    end += 1
+                best = max(best, (sum((grams(last) & grams(t)).values()), list(range(n, end + 1))))
+        out |= set(best[1])
+    return out
+
+
+def rewritten(name):
+    """変更の文書が直している所。差し替えた行の（本文、名前、（節、先頭の 2 列））、中身を書いた（節、先頭の列）、図、表の置き換えの文、直している節"""
+    text, ids, heads, first, figures, says, touched = set(), set(), set(), set(), set(), [], set()
+    for _, _, h, t in change_units(name):
+        h, swap = section(h), '（既存の行を置き換える）' in t
+        if any(c.strip(' -').startswith('[削除]') for c in t.strip('| ').split('|')[:3]) or swap:
+            text.add(re.sub(r'[\s|`]|\[(追加|削除)\]', '', t))
+            mine, pair = names(t)
+            ids |= mine
+            heads.add((h, (pair[0], '既存のとおり') if swap else pair))
+        if MARK.search(t):
+            touched.add(h)
+        if t.lstrip().startswith('```'):
+            figures.add((h, ' '.join(t.split('\n')[:2])))
+        elif t.startswith('|'):
+            c = re.sub(r'^\| *\\?\[(追加|削除)\\?\] *\|?', '|', t).strip('| ').split('|')
+            first.add((h, re.sub(r'\s', '', c[0])))
+        elif re.search(r'表[にを]置き換え', t):
+            says += [x for x in re.split(r'(?<=。)', t) if re.search(r'表[にを]置き換え', x)]
+    return text, ids, heads, first, figures, says, touched
+
+
+def rare_names():
+    """変更の文書の ` ` の中の名前（ID は除く）のうち、元の文書の少しの行にしか出ないもの。{名前: [変更の文書の行]}
+    [削除] の行にある名前は、値や書き方が変わる見込みが高いので、STALE_MANY 行まで見る。ほかは STALE_FEW 行まで"""
+    got, cut = collections.defaultdict(list), set()
+    for f, n, _, t in change_units():
+        if t.lstrip().startswith('```') or '変更なし' in t[:40]:
+            continue
+        for x in {w.strip('/.-') for tick in re.findall(r'`([^`]+)`', t) if not re.match(r'(RQ|DS)-', tick) for w in re.findall(r'\{\w+\}|[A-Za-z_][\w./-]{4,}', tick)}:
+            got[x].append((f'{f} {n} 行', t))
+            if '[削除]' in t[:120]:
+                cut.add(x)
+    text = [t for p in DOCS.values() for _, _, t in units(p)]
+    return {x: v for x, v in got.items() if len(x) > 4 and 0 < sum(x in t for t in text) <= (STALE_MANY if x in cut else STALE_FEW)}
+
+
+def stale_file(k):
+    return OUT / 'stale' / DOCS[k].name
+
+
+def stale(k):
+    """変更の決まりに似た行、変更の文書にある名前を持つ行、変更した節の文、物の数が書いてある行を並べる。変更の文書が差し替えた行は除く"""
+    cs = rules()
+    if cs is None:
+        print(f'先に {OUT / "changes.md"} に、この変更で変わる今の決まりを「| C01 | 変更のあとの決まり | 変更の文書のファイル名と行番号 |」の形で書く。1 つも無ければ「無し」と書く')
+        return 1
+    text, ids, heads, first, figures, says, touched = rewritten('change_' + DOCS[k].name)
+    gone, lines, dropped = swapped(DOCS[k], says), [], 0
+    for n, h, t in units(DOCS[k]):
+        if len(t.strip('` \n')) < 8 or STALE_SKIP.search(h):
+            continue
+        (mine, (a, b)), head = names(t), section(h)
+        same = a and any((head, (a, x)) in heads for x in (b, '既存のとおり', '既存の表のとおり'))
+        new = t.startswith('|') and n in gone or (head, ' '.join(t.split('\n')[:2])) in figures
+        if re.sub(r'[\s|`]', '', t) in text or mine & ids or same or new or any(o.startswith(i + ' ') for o in mine for i in ids if i.count(' ') == 1):
+            dropped += 1
+        else:
+            lines.append((n, h, t))
+    g = [grams(h + t) for _, h, t in lines]
+    df = collections.Counter(x for y in g for x in y)
+    idf = {x: math.log(len(g) / c) for x, c in df.items()}
+    size = [math.sqrt(sum(idf[x] ** 2 for x in y)) or 1 for y in g]
+    hit, why = collections.defaultdict(list), collections.defaultdict(list)
+    for c, rule in cs:
+        q = grams(rule)
+        for score, i in sorted(((sum(idf[x] ** 2 for x in q if x in y) / z, i) for i, (y, z) in enumerate(zip(g, size))), reverse=True)[:STALE_TOP]:
+            if score > 0:
+                hit[i].append(f'{c} {rule}')
+    rare = rare_names()
+    for i, (_, h, t) in enumerate(lines):
+        head, line = section(h), '\n' not in t
+        for x in sorted((x for x in rare if x in t), key=lambda x: len(rare[x]))[:3]:
+            why[i].append(f'変更の文書にある名前 {x}: ' + ' / '.join(f'{w}: {l.replace("|", " ")[:160]}' for w, l in rare[x][:2]))
+        if head in touched and line and not t.startswith('|'):
+            why[i].append('変更の文書が直している節の、表の外の文')
+        if t.startswith('|') and (head, re.sub(r'\s', '', t.strip('| ').split('|')[0])) in first:
+            why[i].append('変更の文書に、同じ節で先頭の列が同じ行がある')
+        if line and re.search(r'(?<![\d.\-])\d{1,2} ?(つの|つを|つで|画面|種類|本の|個の)', t):
+            why[i].append('物の数が書いてある')
+    out, last, picked = '', None, sorted(set(hit) | set(why))
+    for i in picked:
+        n, h, t = lines[i]
+        out, last = out + (f'\n## {h}\n\n' if h != last else ''), h
+        out += f'{k}{n}: {t}\n' + (f'  比べる決まり: {" / ".join(hit[i])}\n' if hit[i] else '') + ''.join(f'  選んだ理由: {w}\n' for w in why[i])
+    stale_file(k).parent.mkdir(parents=True, exist_ok=True)
+    stale_file(k).write_text(out, encoding='utf-8')
+    print(f'変わる決まり {len(cs)} 件。{stale_file(k)} に {len(picked)} 行を並べた（変更の文書が差し替えた {dropped} 行は除いた）。1 行ずつの判断を {STALE} に書く')
+    return 0
+
+
+def outdated(k, others, source):
+    """(変更に合わせる直しの一覧, 問題)。others は、同じ文書のほかの直し（source に書いたもの）"""
+    if not (OUT.parent / ('change_' + DOCS[k].name)).exists():
+        return [], []
+    command = {'R': 'stale', 'D': 'stale2'}[k]
+    if not stale_file(k).exists():
+        return [], [f'変更のあとに間違いになる元の行を、まだ探していない。{OUT / "changes.md"} を書き、{command} を実行して、並んだ行の判断を {STALE} に書く（spec-review.md の「変更のあとに間違いになる行を直す」）']
+    text = {n: t for n, _, t in units(DOCS[k])}
+    todo = [int(n) for n in re.findall(rf'^{k}(\d+): ', stale_file(k).read_text(encoding='utf-8'), re.M)]
+    edits, bad, done = [], [], set()
+    for (doc, n), (kind, old, new, why), wide, _ in cells(STALE):
+        if doc != k:
+            continue
+        say = lambda m: bad.append(f'{k}{n}: {m}')
+        if n not in text or wide or kind not in ('古くなる', '直し済み', '合っている'):
+            say(f'形が違うか、無い行。言葉の中に表の区切りの縦棒を入れない。形: {STALE_FORM}')
+            continue
+        done.add(n)
+        if kind != '古くなる':
+            if not old:
+                say('理由を書く')
+            continue
+        s = spots(text[n], old)
+        if len(s) != 1:
+            say(f'間違いになる言葉「{old[:40]}」が' + ('原文に無い。一字一句写す' if not s else '行の中に 2 回以上ある。前後も入れて 1 か所に決める'))
+            continue
+        if not new or not re.search(r'C\d+|change_|行', why):
+            say(f'直したあとの言葉か、根拠（変更の文書のファイル名と行番号）が無い。形: {STALE_FORM}')
+            continue
+        cut = re.fullmatch(r'（消す[:：]\s*.+?）', new)
+        if not cut and norm(old) in norm(new):
+            say(f'「{old[:60]}」が、直したあとの言葉にもそのまま残っている。間違いを直さずに、書き足しているだけ。変更のあとも間違いにならないなら「合っている」にする。間違いになるなら、間違いになる部分だけを取り上げて書き換える')
+            continue
+        if any(x[0] == (k, n) and x[1] < s[0][1] and s[0][0] < x[2] for x in others):
+            say(f'{source.name} でも同じ言葉を直している。{source.name} の直したあとの言葉を、変更のあとも正しい文にして、この行は「直し済み」にする')
+            continue
+        if any(x[0] == (k, n) and x[1] < s[0][1] and s[0][0] < x[2] for x in edits):
+            say('同じ言葉を 2 回直している')
+            continue
+        edits.append(((k, n), *s[0], '' if cut else new))
+    left = [f'{k}{n}' for n in todo if n not in done]
+    if left:
+        bad.append(f'{STALE} に判断の無い行 {len(left)} 行: {" ".join(left[:60])}' + (' …' if len(left) > 60 else ''))
+    return edits, bad
+
+
+COMMANDS = {'near': near, 'near-check': near_check, 'parts': parts, 'check': check, 'shown': shown, 'copies': copies, 'check2': check2, 'stale': lambda: stale('R'), 'stale2': lambda: stale('D'), 'apply': apply, 'remain': remain}
 
 
 def main():
-    global OUT, LEVEL, FIX
+    global OUT, LEVEL, FIX, STALE
     if len(sys.argv) != 3 or sys.argv[1] not in COMMANDS or not Path(sys.argv[2]).is_dir():
         print(__doc__)
         return 1
@@ -588,7 +788,7 @@ def main():
         print(f'正本が無い: {"、".join(missing)}。プロジェクトの直下で実行する')
         return 1
     OUT = Path(sys.argv[2]) / 'review'
-    LEVEL, FIX = OUT / 'level.md', OUT / 'copies_fix.md'
+    LEVEL, FIX, STALE = OUT / 'level.md', OUT / 'copies_fix.md', OUT / 'stale.md'
     OUT.mkdir(exist_ok=True)
     return COMMANDS[sys.argv[1]]()
 

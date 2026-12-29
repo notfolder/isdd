@@ -1,6 +1,7 @@
 """spec_review.py の単体テスト（spec-review.md）"""
 
 import json
+import re
 import unittest
 
 from helpers import TempDirMixin, run_script, write
@@ -87,6 +88,7 @@ class SpecReviewTest(TempDirMixin, unittest.TestCase):
         self.assertNotIn('応答に出すお願い', out)
         near = self.tmp / DIR / 'review/near_decided.md'
         near.write_text('| RQ-NF-SHARE | 新しく足す | 似た行は無い |\n', encoding='utf-8')
+        self.stale()
         (self.tmp / DIR / 'review/level.md').write_text(A + B, encoding='utf-8')
         code, out = check(change + record)  # C の行の判断が無い
         self.assertEqual(code, 1, out)
@@ -187,6 +189,7 @@ class SpecReviewTest(TempDirMixin, unittest.TestCase):
         self.put(rq=RQ + '\n## 3-2. 表\n| ID | 要件 |\n|---|---|\n| `RQ-FT-OLD` | 一度に 7 件まで送れる |\n')
         self.assertEqual(self.go('check', A + B + C)[0], 1)
         write(self.tmp, DIR + '/change_requirements.md', '| 区分 | ID | 要件 |\n|---|---|---|\n| [削除] | `RQ-FT-OLD` | 使わない |\n')
+        self.stale()
         self.ok('check', A + B + C)
 
     def test_all(self):
@@ -358,6 +361,84 @@ class SpecReviewTest(TempDirMixin, unittest.TestCase):
         self.ok('near-check')
         write(self.tmp, DIR + '/review/near_decided.md', '| `RQ-FT-NOTICE` | 既存を直す | RQ-FT-SEND-MAIL に取消を足す |\n')
         self.assertIn('[削除] と [追加] で書き直し', self.go('near-check')[1])
+
+    def stale(self, command='stale', rules='無し\n', judged=None):
+        """決まりを書いて候補を並べ、judged に無い行はすべて「合っている」にする。並んだ行の番号を返す"""
+        write(self.tmp, DIR + '/review/changes.md', rules)
+        self.ok(command)
+        name, kind = {'stale': ('requirements', 'R'), 'stale2': ('detail_design', 'D')}[command]
+        text = (self.tmp / DIR / f'review/stale/{name}.md').read_text(encoding='utf-8')
+        found = re.findall(rf'^({kind}\d+): ', text, re.M)
+        judged = judged or {}
+        with (self.tmp / DIR / 'review/stale.md').open('a', encoding='utf-8') as f:
+            f.write(''.join(f'| {n} | {judged.get(n, "合っている | 変わらない")} |\n' for n in dict.fromkeys(found + list(judged))))
+        return found
+
+    def renamed(self):
+        write(self.tmp, DIR + '/change_requirements.md', '# 変更要件定義書\n\n## 3. 機能\n\n- [追加] 名札は文字の代わりに絵を選ぶ\n')
+
+    RULE = '| C01 | 名札の文字は変えられなくなり、絵を選ぶ | change_requirements.md 5 行 |\n'
+
+    def test_stale_lines_are_listed_and_judged(self):
+        self.renamed()
+        self.assertIn('まだ探していない', self.go('check', A + B + C)[1])
+        code, out = self.go('stale')
+        self.assertEqual(code, 1, out)
+        self.assertIn('changes.md', out)
+        found = self.stale(rules=self.RULE, judged={'R6': '古くなる | 名札の文字を変えられる | 名札の絵を選べる | change_requirements.md 5 行'})
+        self.assertIn('R6', found)
+        self.assertIn('変更に合わせて直す 1', self.ok('check'))
+        self.assertIn('| 6 | 名札の文字を変えられる | 名札の絵を選べる |', self.ok('shown'))
+        self.ok('apply')
+        self.assertIn('- 名札の絵を選べる\n', self.doc('requirements.md'))
+        self.assertIn('- 札の色を選べる\n', self.doc('requirements.md'))
+        self.assertFalse((self.tmp / DIR / 'review/stale').exists())
+
+    def test_stale_line_without_judgement(self):
+        self.renamed()
+        self.stale(rules=self.RULE)
+        write(self.tmp, DIR + '/review/stale.md', '| R4 | 合っている | 変わらない |\n')
+        code, out = self.go('check', A + B + C)
+        self.assertEqual(code, 1, out)
+        self.assertRegex(out, r'判断の無い行 \d+ 行: .*R6')
+
+    def test_stale_skips_lines_replaced_by_the_change(self):
+        self.put(rq=RQ + '\n## 3-2. 表\n| ID | 要件 |\n|---|---|\n| `RQ-FT-SEND-MAIL` | 予約の確定を利用者へメールで知らせる |\n')
+        rule = '| C01 | 予約の確定を利用者へ画面で知らせる | change_requirements.md 5 行 |\n'
+        write(self.tmp, DIR + '/change_requirements.md', '# 変更要件定義書\n')
+        self.assertIn('R14', self.stale(rules=rule))
+        write(self.tmp, DIR + '/change_requirements.md', '## 3-2. 表\n\n| 区分 | ID | 要件 |\n|---|---|---|\n| [削除] | `RQ-FT-SEND-MAIL` | 予約の確定を利用者へメールで知らせる |\n')
+        self.assertNotIn('R14', self.stale(rules=rule))
+
+    def test_stale_design_is_checked_by_check2(self):
+        self.ok('check', A + B + C)
+        write(self.tmp, DIR + '/change_detail_design.md', '# 変更設計書\n\n## 6. 保存\n\n- [追加] 保存は 1 件ずつ行う\n')
+        self.assertIn('まだ探していない', self.go('check2', fix=F)[1])
+        self.stale('stale2', '| C01 | 保存は 1 件ずつ行う | change_detail_design.md 5 行 |\n',
+                   {'D13': '古くなる | 保存はまとめて行う | （消す: 1 件ずつの行に置き換わる） | C01'})
+        self.assertIn('変更に合わせて直す 1', self.ok('check2'))
+        self.ok('apply')
+        self.assertNotIn('まとめて', self.doc('detail_design.md'))
+        self.assertIn('札の色の全部を', self.doc('detail_design.md'))
+
+    def test_stale_fix_that_only_adds_words_is_rejected(self):
+        self.renamed()
+        for old, new, want in (('名札の文字を変えられる', '名札の文字を変えられる。絵も選べる', 1), ('変えられる', '変えられず、絵を選ぶ', 0)):
+            (self.tmp / DIR / 'review/stale.md').unlink(missing_ok=True)
+            self.stale(rules=self.RULE, judged={'R6': f'古くなる | {old} | {new} | C01'})
+            code, out = self.go('check', A + B + C)
+            self.assertEqual(code, want, out)
+            self.assertEqual('書き足しているだけ' in out, want == 1, out)
+
+    def test_stale_fix_needs_words_reason_and_no_overlap(self):
+        self.renamed()
+        for row, line, word in (('名札の字 | 名札の絵 | C01', 'R6', '原文に無い'), ('名札の文字 | 名札の絵 | 変わるため', 'R6', '根拠'),
+                                ('札の色 | 札の絵 | C01', 'R3', 'level.md でも同じ言葉を直している')):
+            (self.tmp / DIR / 'review/stale.md').unlink(missing_ok=True)
+            self.stale(rules=self.RULE, judged={line: f'古くなる | {row}'})
+            code, out = self.go('check', A + B + C)
+            self.assertEqual(code, 1, out)
+            self.assertIn(word, out)
 
     def test_no_canonical_documents(self):
         (self.tmp / 'docs/detail_design.md').unlink()

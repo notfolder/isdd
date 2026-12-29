@@ -133,7 +133,7 @@ python3 .agents/skills/isdd-spec/scripts/isdd_settings.py
 - `rq_integrity_checker.py` が問題 0 件（応答には結果の行を載せる。問題が出た回は、その部分の出力を載せる）
 - 外部連携がある場合、整合確認レポートで未解消の不整合が無い
 - 変更フローでは、`parallel_change_checker.py others --change-dir <変更のディレクトリ>` を実行し直した（「重なり」の行があれば、1 回目の確認の応答の `### 要約` に写す）
-- 変更フローでは、元の要件定義書の全体を見直し、`spec_review.py near-check <変更のディレクトリ>` と `spec_review.py check <変更のディレクトリ>` が問題 0 件（`references/spec-review.md` の 1 と 2）
+- 変更フローでは、元の要件定義書の全体を見直し、`spec_review.py near-check <変更のディレクトリ>` と `spec_review.py check <変更のディレクトリ>` が問題 0 件（`references/spec-review.md` の 1・2・5）
 - 網羅性チェックとレビューが終わっている
 
 条件を満たしたら、要件定義書の確認と、設計の判断の承認を、この順に 2 回の応答に分けて求める。同じ応答に並べない（要件定義書を読む前に設計の案を選ばせない。要件が直ると、設計の案の調査がやり直しになるため）。
@@ -209,7 +209,7 @@ python3 .agents/skills/isdd-spec/scripts/isdd_settings.py
 
 - `rq_ds_link_checker.py` が問題 0 件（変更フローは `--base docs/requirements.md` 付きで、変更要件定義書と変更設計書に対して実行。応答には結果の行を載せる。問題が出た回は、その部分の出力を載せる）
 - `design_carryover.md` があれば、`python3 .agents/skills/isdd-spec/scripts/design_carryover_checker.py <そのファイル> --design <設計書>` が問題 0 件（変更フローは、変更設計書と `docs/detail_design.md` の両方を渡す）
-- 変更フローでは、元の設計書を見直し、`spec_review.py near-check <変更のディレクトリ>` と `spec_review.py check2 <変更のディレクトリ>` が問題 0 件（`references/spec-review.md` の 1 と 3）
+- 変更フローでは、元の設計書を見直し、`spec_review.py near-check <変更のディレクトリ>` と `spec_review.py check2 <変更のディレクトリ>` が問題 0 件（`references/spec-review.md` の 1・3・5）
 - 変更フローでは、`parallel_change_checker.py others --change-dir <変更のディレクトリ>` を実行し直した（前の実行に無かった「重なり」の行があれば、報告の `### 決めてほしいこと` に書く）
 - 網羅性チェックとレビューが終わっている
 
