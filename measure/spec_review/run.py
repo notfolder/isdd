@@ -9,10 +9,10 @@ TOOLS = 'Read,Grep,Glob,Write,Edit,Bash(grep:*),Bash(sed -n:*),Bash(ls:*),Bash(w
 CHANGE = '.history/20261130-production-environment'
 STALE_CHANGE = '.history/20261103-opencode-model-name-rule'
 PUSH_CHANGE = '.history/20261130-app-folder-clone-and-push-gate'
-MODEL = {'W': 'claude-opus-5-5', 'P': 'claude-opus-5-5', 'Y': 'claude-opus-5-5', 'J': 'claude-opus-5-5', 'L': 'claude-opus-5-5'}  # ほかの回はすべて claude-haiku-5-5
+MODEL = {'W': 'claude-opus-5-5', 'P': 'claude-opus-5-5', 'Y': 'claude-opus-5-5', 'J': 'claude-opus-5-5', 'N': 'claude-opus-5-5', 'L': 'claude-opus-5-5'}  # ほかの回はすべて claude-haiku-5-5
 # 17 回の評価: P・Y・Z は題目ごとに無駄を探す手順、Q・V は直し漏れを探す手順（直したあと）
 BASE = {'S': 'base_stale', 'Q': 'base_stale', 'V': 'base_push', 'Y': 'base_feed', 'Z': 'base_feed',
-        'H': 'base_feed', 'J': 'base_feed', 'G': 'base_graph'}  # H・J・G は、写した言葉を確かめる手順
+        'H': 'base_feed', 'J': 'base_feed', 'G': 'base_graph', 'M': 'base_samon', 'N': 'base_samon'}  # H・J・G は、写した言葉を確かめる手順
 DENY = 'Agent,Task,WebFetch,WebSearch,Skill,Workflow'
 stopped = False
 
@@ -128,6 +128,17 @@ def one(name):
         d['check'] = '反映した' if d['applied'] else '反映していない'
         d['files'] = {n: (wd / 'review' / n).read_text() for n in ('dup.md', 'findings.md', 'fix.md', 'applied.md') if (wd / 'review' / n).exists()}
         d['docs'] = {n: (wd / 'docs' / n).read_text() for n in ('requirements.md', 'detail_design.md')}
+    if name[0] in 'MN':  # 要件に書くか設計に書くかの見直し。samon の要件の整理の前の文書
+        for n in ('doc_review.py', 'topic_review.py', 'topic_fix.py', 'level_review.py'):
+            shutil.copy(H / n, wd / 'scripts/isdd' / n)
+        (wd / 'review').mkdir()
+        (wd / 'review/range').write_text('586 760')
+        more = TOOLS + ''.join(f',Bash(python3 {i}{w}scripts/isdd/level_review.py:*)' for i in ('', '-I ') for w in ('', f'{wd}/'))
+        d['review'] = ask(wd, prompt('level_prompt.md'), OUT / f'{name}.jsonl', None, more, 90, MODEL.get(name[0], 'claude-haiku-5-5'))
+        d['answer'], d['applied'] = d['review']['result'], (wd / 'review/level_applied.md').exists()
+        d['check'] = '反映した' if d['applied'] else '反映していない'
+        d['files'] = {p.name: p.read_text() for p in sorted((wd / 'review').glob('*.md'))}
+        d['docs'] = {n: (wd / 'docs' / n).read_text() for n in ('requirements.md', 'detail_design.md')}
     allt = [t for k in ('first', 'changes', 'topics', 'review', 'verify') for t in d.get(k, {}).get('tools', [])]
     d['outside'] = [t for t in allt if any(x in t for x in ('/Users/', 'spec_review', str(B / 'base'), '../')) and str(wd) not in t]
     (OUT / f'{name}.json').write_text(json.dumps(d, ensure_ascii=False, indent=1))
@@ -139,6 +150,6 @@ def one(name):
 OUT.mkdir(exist_ok=True)
 a = sys.argv[1:]
 jobs = int(a[a.index('--jobs') + 1]) if '--jobs' in a else 2
-names = [x for x in a if x[0] in 'ABCDSWXPQVYZHJGKL']
+names = [x for x in a if x[0] in 'ABCDSWXPQVYZHJGKLMN']
 with ThreadPoolExecutor(jobs) as ex:
     list(ex.map(one, names))
