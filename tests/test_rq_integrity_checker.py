@@ -132,15 +132,18 @@ class RqIntegrityCheckerTest(TempDirMixin, unittest.TestCase):
     def test_review_prompts_are_written_to_a_file_while_unchecked(self):
         unchecked = "\n## 確認の記録\n\n- [ ] この要件定義書を読み、内容を確認した（確認日: 、確認の方法: ）\n"
         checked = "\n## 確認の記録\n\n- [x] この要件定義書を読み、内容を確認した（確認日: 2026-12-13）\n"
-        label = "点検の案内（次の 1 行を"
+        label, end = "応答に出すお願い（次の行から", "\n応答に出すお願いはここまで"
         prompts, instructions = self.tmp / "review_prompts.md", self.tmp / "review_instructions.md"
 
         # 新しく書いた要件定義書: 4 本（点検、抜けの確認、シナリオの確認、承認）。正本と比べる文と、変えていない要件の文は書かない
         path = write(self.tmp, "req.md", GOOD + unchecked)
         code, out = run_script("rq_integrity_checker.py", [str(path)])
         self.assertEqual(code, 0, out)
-        # 応答に写すのはリンクの 1 行だけで、プロンプトの文は出力に出さない
-        line = out[out.index(label):].splitlines()[1]
+        # 応答に写すのはお願いの行だけで、プロンプトの文は出力に出さない。画面も表の行も無いので、読む依頼と点検の案内の 2 行
+        request = out[out.index(label):out.index(end)].splitlines()[1:]
+        self.assertEqual(len(request), 2, out)
+        self.assertIn("末尾の「確認の記録」にチェックを入れてから、確認したとお答えください。", request[0])
+        line = request[-1]
         self.assertIn("新しいセッションで [", line)
         self.assertIn(f"review_prompts.md]({prompts.resolve()})", line.replace(str(prompts), str(prompts.resolve())))
         self.assertIn("のプロンプトを 1 から順に貼ってください。", line)
@@ -789,6 +792,34 @@ class ScreenImageTest(TempDirMixin, unittest.TestCase):
         self.assertNotIn("RQ-UI-TODO-OLD-SCREEN\n", out.split("画面イメージ欠落")[1])
         code, out = self.check(head + SCREEN_IMAGE + SCREEN_TAIL)
         self.assertEqual(code, 0, out)
+
+    def test_request_lists_the_screens_to_look_at(self):
+        """確認を求める応答の「お願い」に、画面イメージを見る画面の ID と名前を全部出す"""
+        def request(text):
+            code, out = self.check(text)
+            self.assertEqual(code, 0, out)
+            return out.split("応答に出すお願い（")[1].split("\n応答に出すお願いはここまで")[0].splitlines()[1:]
+        want = "画面イメージ（4-5）も見てください: RQ-UI-TODO-LIST-SCREEN 一覧画面"
+        self.assertIn(want, request(SCREEN_HEAD + SCREEN_IMAGE + SCREEN_TAIL))
+        # 変更要件定義書: 見出しの印は画面名に入れず、[削除] の画面は出さない
+        row = "| `RQ-UI-TODO-LIST-SCREEN` | 一覧画面 |"
+        head = SCREEN_HEAD.replace(row, "| `RQ-UI-TODO-OLD-SCREEN` | [削除] 旧一覧画面 | やること:検索 | 置き換える | `RQ-BK-TRACK-TODO` |\n"
+                                   + row.replace("| 一覧", "| [追加] 一覧"))
+        for heading in ("#### [追加] `RQ-UI-TODO-LIST-SCREEN` 一覧画面", "#### RQ-UI-TODO-LIST-SCREEN: 一覧画面 [追加]"):
+            image = SCREEN_IMAGE.replace("#### RQ-UI-TODO-LIST-SCREEN 一覧画面", heading)
+            self.assertIn(want, request(head + image + SCREEN_TAIL))
+        # 区分の列が先頭にある表でも、画面を見つける
+        first = SCREEN_HEAD.replace(row, "| [追加] " + row).replace("| RQ-ID | 画面名", "| 区分 | RQ-ID | 画面名")
+        self.assertIn(want, request(first + SCREEN_IMAGE + SCREEN_TAIL))
+        self.assertEqual(self.check(first + SCREEN_TAIL)[0], 1)
+
+    def test_reverse_shows_only_the_review_line(self):
+        """逆引きは確認を求める応答のひな形を使わないので、完了の報告に写す点検の案内の 1 行だけを出す"""
+        path = write(self.tmp, "req.md", SCREEN_HEAD + SCREEN_IMAGE + SCREEN_TAIL)
+        code, out = run_script("rq_integrity_checker.py", [str(path), "--reverse"])
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("応答に出すお願い", out)
+        self.assertIn("review_prompts.md", out.split("点検の案内（")[1].splitlines()[1])
 
     def test_no_screens_is_not_checked(self):
         text = SCREEN_HEAD.split("| RQ-ID | 画面名")[0] + "画面は無い。\n" + SCREEN_TAIL.replace(

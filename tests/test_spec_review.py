@@ -84,7 +84,7 @@ class SpecReviewTest(TempDirMixin, unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertIn('見直しが終わっていない', out)
         self.assertIn(f'spec_review.py parts {DIR}', out)
-        self.assertNotIn('点検の案内', out)
+        self.assertNotIn('応答に出すお願い', out)
         near = self.tmp / DIR / 'review/near_decided.md'
         near.write_text('| RQ-NF-SHARE | 新しく足す | 似た行は無い |\n', encoding='utf-8')
         (self.tmp / DIR / 'review/level.md').write_text(A + B, encoding='utf-8')

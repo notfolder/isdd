@@ -182,7 +182,9 @@ VAGUE_WORDS = ("適切", "適宜", "なるべく", "できるだけ", "可能な
                "スムーズ", "使いやす", "分かりやす", "わかりやす", "ある程度", "十分な", "十分に", "すばやく", "素早く")
 VAGUE_CATEGORIES = {'FT', 'UI', 'EX', 'DT', 'NF', 'TS', 'OP'}
 WARNING_LINES_MAX = 20
-REVIEW_LINE_LABEL = "点検の案内（次の 1 行を、確認を求める応答の「### お願い」の最後にそのまま写す）:"
+REVIEW_LINE_LABEL = "点検の案内（次の 1 行を、完了の報告にそのまま写す）:"
+REQUEST_BEGIN = "応答に出すお願い（次の行から「応答に出すお願いはここまで」の手前までを、確認を求める応答の「### お願い」にそのまま写す）:"
+REQUEST_END = "応答に出すお願いはここまで"
 SHOWN_ITEMS_BEGIN = "応答に出す自分で決めた項目（ここから「応答に出す自分で決めた項目はここまで」の手前までを、確認を求める応答の「### 自分で決めた項目（1-2 の表）」にそのまま写す）:"
 SHOWN_ITEMS_END = "応答に出す自分で決めた項目はここまで"
 MOVED_ITEMS_BEGIN = "応答に出す設計へ移したもの（次の行から「応答に出す設計へ移したものはここまで」の手前までを、確認を求める応答の「### 設計へ移したもの」にそのまま写す。「無し」のときも見出しごと書く）:"
@@ -771,7 +773,7 @@ class RQIntegrityChecker:
         return " ".join(shlex.quote(word) for word in words + ["--review-prompts", shown_path(prompts)])
 
     def print_review_prompts(self):
-        """問題が 0 件で「確認の記録」が未チェックのとき、点検のプロンプトをファイルに書き、応答に写す 1 行を出す"""
+        """問題が 0 件で「確認の記録」が未チェックのとき、点検のプロンプトをファイルに書き、応答に写す行を出す"""
         if self.is_bug_report or self.require_confirmed or self.confirmation_state != "未チェック":
             return
         flow = "change" if self.is_change_doc else ("reverse" if self.reverse else "new")
@@ -787,8 +789,20 @@ class RQIntegrityChecker:
             print(f"点検のプロンプトを書けませんでした: {target}（{error}）。--review-prompts <書ける場所のファイル> を付けて実行し直す")
             return
         self.write_review_diff(target.parent)
-        print(REVIEW_LINE_LABEL)
-        print(f"文書を AI に点検させてから確認するときは、新しいセッションで {file_link(target)} のプロンプトを 1 から順に貼ってください。")
+        review_line = f"文書を AI に点検させてから確認するときは、新しいセッションで {file_link(target)} のプロンプトを 1 から順に貼ってください。"
+        if self.reverse:  # 逆引きは、確認を求める応答でなく完了の報告に写す
+            print(REVIEW_LINE_LABEL)
+            print(review_line)
+            return
+        print(REQUEST_BEGIN)
+        print(f"{file_link(self.rq_file)} を開いて読み、末尾の「確認の記録」にチェックを入れてから、確認したとお答えください。"
+              "開くのが難しければ「全文を出して」とお答えください。")
+        if self.screens:
+            print("画面イメージ（4-5）も見てください: " + "、".join(self.screens))
+        if self.decided_rows:
+            print("表で直したい行は、番号と直し方で答えてください（例: 「3 は空行をエラーにする」）。")
+        print(review_line)
+        print(REQUEST_END)
 
     def write_review_diff(self, folder: Path):
         """点検を始める前の文書の写しと、写しから変わった所の一覧を書く（差分の確かめが読む）"""
@@ -950,6 +964,7 @@ class RQIntegrityChecker:
         requirements-chapters.md の 4-5 の規則。変更要件定義書では [追加] の画面だけ。
         「確認の記録」の節が無い文書（この規則より前の版で作った文書）と不具合の記録は確かめない。
         """
+        self.screens: List[str] = []  # 「RQ-ID 画面名」。確認を求める応答のお願いに出す
         if self.is_bug_report or self.confirmation_state == "節なし":
             return
         start = None
@@ -984,7 +999,7 @@ class RQIntegrityChecker:
             if self.is_change_doc and ('[追加]' not in line or '[削除]' in line):
                 continue
             cells = self._split_cells(stripped)
-            own = self._extract_ids_from_text(cells[0]) if cells else []
+            own = self._extract_ids_from_text(' '.join(cells[:2]))  # 先頭の列が区分のことがある
             if own and own[0].startswith('RQ-UI-') and own[0] not in screens:
                 screens.append(own[0])
         if not screens:
@@ -1000,6 +1015,8 @@ class RQIntegrityChecker:
             if pos is None:
                 no_heading.append(screen)
                 continue
+            name = re.sub(r'\[(追加|削除)\]|`|^\s*#+', '', section[pos][1]).replace(screen, '')
+            self.screens.append(f"{screen} {name.strip(' :：-—―')}".strip())
             has_fence = False
             for _, line, fenced in section[pos + 1:]:
                 if not fenced and HEADING_PATTERN.match(line):
