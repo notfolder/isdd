@@ -150,6 +150,27 @@ class SpecReviewTest(TempDirMixin, unittest.TestCase):
         self.assertEqual(made(), ['01.md', '02.md', '03.md'])
         self.ok('check')
 
+    def test_apply_finds_the_right_one_of_identical_lines(self):
+        """同じ文の行が何行かあっても、判断した行だけを直す。行の数が変わっていれば、直さずに報告する"""
+        same = '- 札の色は赤・白・黄の 3 色から選べる'
+        rq = f'# 要件定義書\n## 3. 機能\n{same}\n- 名札の文字を変えられる\n{same}\n- 名札は動かせる\n{same}\n'
+        judge = lambda *n: ''.join(A.replace('R3', f'R{i}') for i in n) + ''.join(f'| R{i} | 全部 | 2 | | |\n' for i in (3, 5, 7) if i not in n)
+        for picked in ((5,), (3, 7), (3, 5, 7)):
+            self.put(rq, DS)
+            (self.tmp / DIR / 'review/applied.md').unlink(missing_ok=True)
+            self.ok('check', judge(*picked))
+            self.ok('apply')
+            got = self.doc('requirements.md').split('\n')
+            self.assertEqual([i for i in (3, 5, 7) if got[i - 1] == '- 札の色を選べる'], list(picked))
+            self.assertEqual(sum(l == same for l in got), 3 - len(picked))
+        self.put(rq, DS)
+        (self.tmp / DIR / 'review/applied.md').unlink()
+        self.ok('check', judge(5))
+        self.put(rq + same + '\n')
+        code, out = self.go('apply')
+        self.assertEqual(code, 1, out)
+        self.assertIn('反映できなかった直し 1 件', out)
+
     def test_parts_marks_lines_and_skips_glossary(self):
         self.assertIn('★（判断を書く行）は 3 行', self.ok('parts'))
         self.assertIn('判断の無い手掛かり', self.go('parts', A)[1])

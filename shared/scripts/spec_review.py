@@ -275,7 +275,8 @@ def save(e1, add, moved, e2):
         else:
             bad.append(f'{k[0]}{k[1]}: 行をまたぐ言葉なので反映できない。1 行の中の言葉に分ける')
     if not bad:
-        lines = [{'doc': k, 'before': a, 'after': b} for k in DOCS for a, b in zip(raw[k], new[k]) if a != b]
+        # nth は、同じ文の行が何行かあるときに、その何番目かと全部の数
+        lines = [{'doc': k, 'before': a, 'after': b, 'nth': [raw[k][:i].count(a), raw[k].count(a)]} for k in DOCS for i, (a, b) in enumerate(zip(raw[k], new[k])) if a != b]
         homes = [(r, o, text[('D', int(t[1:]))] if re.fullmatch(r'D\d+', t) else t) for r, o, t in moved]
         stay = [text[k] for k, (old, *_), _, _ in cells(FIX) if old == 'このまま' and k in text]
         (OUT / 'tidy.json').write_text(json.dumps({'lines': lines, 'add': add, 'moved': homes, 'stay': stay}, ensure_ascii=False, indent=1), encoding='utf-8')
@@ -445,14 +446,17 @@ def apply():
         if not insert(raw['D'], *x):
             print(f'設計書に「{x[0]}」の節を作れない（4-2 の見出しが無い）。正本は変えていない')
             return 1
-    for x in d['lines']:
+    places = []
+    for x in d['lines']:  # 直す行を全部決めてから、後ろの行から直す（行を消しても、ほかの行の番号がずれないように）
         n = [i for i, l in enumerate(raw[x['doc']]) if l == x['before']]
-        if len(n) != 1:
+        nth, total = x.get('nth', [0, 1])
+        if len(n) != total:
             left.append(x)
         else:
-            empty = x['doc'] == 'R' and re.fullmatch(r'\s*-?\s*', x['after'])
-            raw[x['doc']][n[0]:n[0] + 1] = [] if empty else [x['after']]
+            places.append((x['doc'], n[nth], x['after']))
             done.append(x)
+    for doc, i, after in sorted(places, reverse=True):
+        raw[doc][i:i + 1] = [] if doc == 'R' and re.fullmatch(r'\s*-?\s*', after) else [after]
     show = lambda v: ''.join(f"\n{DOCS[x['doc']]}\n直す前: {x['before']}\n直した後: {x['after']}\n" for x in v)
     for k, p in DOCS.items():
         p.write_text('\n'.join(raw[k]), encoding='utf-8')
