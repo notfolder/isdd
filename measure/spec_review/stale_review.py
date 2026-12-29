@@ -87,19 +87,21 @@ def replaced(change, name):
 
 
 def candidates(change):
-    rows, dropped = [], 0
+    rows, dropped, touched, firsts = [], 0, {}, {}
     for d in DOCS:
         text, ids, heads = replaced(change, 'change_' + d.name)
+        touched[str(d)] = {re.sub(r'（.*', '', h) for _, h, t in units(change / ('change_' + d.name)) if re.search(r'\[(追加|削除)\]', t)}
+        firsts[str(d)] = given(change, 'change_' + d.name)[0]
         first, says, figures = given(change, 'change_' + d.name)
         gone = swapped(d, says)
         for n, h, t in units(d):
-            if len(t.strip('` \n')) < 15 or re.search(r'業務の問題|業務課題|経営効果', h):  # 変更の前の困りごとと効果は、変更のあとも書き換えない
+            if len(t.strip('` \n')) < 8 or re.search(r'業務の問題|業務課題|経営効果', h):  # 変更の前の困りごとと効果は、変更のあとも書き換えない
                 continue
             own, (a, b) = names(t)
             head = re.sub(r'（.*', '', h)
             same = a and any((head, (a, x)) in heads for x in (b, '既存のとおり', '既存の表のとおり'))
             cell = re.sub(r'\s', '', t.strip('| ').split('|')[0])
-            new = t.startswith('|') and ((head, cell) in first or n in gone) or (head, ' '.join(t.split('\n')[:2])) in figures
+            new = t.startswith('|') and n in gone or (head, ' '.join(t.split('\n')[:2])) in figures
             if key(t) in text or own & ids or same or new or any(o.startswith(i + ' ') for o in own for i in ids if i.count(' ') == 1):
                 dropped += 1
             else:
@@ -122,6 +124,17 @@ def candidates(change):
             if x in r[3]:
                 by[i].append(x)
                 hit[i]
+    why = collections.defaultdict(list)
+    for i, (d, n, h, t) in enumerate(rows):
+        head, line = re.sub(r'（.*', '', h), '\n' not in t
+        if head in touched[d] and line and not t.startswith('|'):
+            why[i].append('変更の文書が直している節の、表の外の文')
+        if t.startswith('|') and (head, re.sub(r'\s', '', t.strip('| ').split('|')[0])) in firsts[d]:
+            why[i].append('変更の文書に、同じ節で先頭の列が同じ行がある')
+        if line and re.search(r'(?<![\d.\-])\d{1,2} ?(つの|つを|つで|画面|種類|本の|個の)', t):
+            why[i].append('物の数が書いてある')
+        if why[i]:
+            hit[i]
     out, last = [], None
     for k, i in enumerate(sorted(hit), 1):
         d, n, h, t = rows[i]
@@ -131,6 +144,8 @@ def candidates(change):
         out.append(f'R{k:03} {n} 行: {t}')
         if hit[i]:
             out.append('  比べる決まり: ' + ' / '.join(f'{c} {rule[c]}' for c in hit[i]))
+        if why[i]:
+            out.append('  選んだ理由: ' + ' / '.join(why[i]))
         for x in sorted(by[i], key=lambda x: len(rare[x]))[:3]:
             out.append(f'  変更の文書にある名前 {x}: ' + ' / '.join(f'{w}: {re.sub(r"[|]", " ", l)[:160]}' for w, l in rare[x][:2]))
     (change / 'review/candidates.md').write_text('\n'.join(out) + '\n', encoding='utf-8')
