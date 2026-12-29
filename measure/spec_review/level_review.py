@@ -18,6 +18,7 @@ PLAIN = re.compile(r'(?:1|\d+(?:\.\d+)*) ?(?:節|章|版)|1 ?(?:つ|件|回|人|
 CODE = re.compile(r'`[^`]+`|\b[A-Z][a-z]+(?:[A-Z][a-z0-9]+)+\b')
 MSG = re.compile(r'「[^」]{8,}」')
 DROP = re.compile(r'`?(?:RQ|DS)-[A-Z0-9-]+`?|<br>|\d{4}-\d\d-\d\d|^\s*\d+[.)] ')
+VAGUE = re.compile(r'決まった|決められた|一定の?|いくつか|いくらか|少しの|しばらく|短い|数個|数件|複数ある|ある程度|適切|適度|小さけれ|程度の')
 KEEP, MOVE = ('2', '3', '5'), ('1', '4')
 FORM = '| R40 | 色は赤・青・緑の 3 色から選べる | 4 | 色を選べる | D120 か、足す: 節の名前: 書き足す文 |'
 
@@ -61,11 +62,20 @@ def values(s):
     return list(dict.fromkeys(w for w in WORD.findall(norm(s))))
 
 
+def already(old, fresh, flat):
+    """移そうとした値と、同じ対象の語がもう書いてある設計書の行（テストのシナリオは除く）"""
+    gone = [w for w in values(old) if w not in norm(fresh)]
+    subject = {x for x in re.findall(r'[一-龥]{2,}|[ァ-ヶー]{3,}|[一-龥](?=[はがを])', norm(NUM.sub(' ', old)))}
+    hit = [(sum(x in f for x in subject), n) for n, f in flat if gone and all(w in f for w in gone) and any(x in f for x in subject)]
+    return [n for _, n in sorted(hit, key=lambda x: (-x[0], x[1]))[:3]]
+
+
 def level():
     """(直しの一覧, 設計に足す文 [(節, 文)], 移した値 [(行, 言葉, 置き場所)], 問題)"""
     text = {(k, n): t for k in DOCS for n, _, t in rows(k)}
     heads = {h for n, h, _ in rows('D')}
     edits, add, moved, bad, seen = [], [], [], [], {}
+    flat = [(n, norm(t)) for n, _, t in rows('D') if 'DS-TS-' not in t]
     for k, (old, step, new, to), wide, raw in cells(LEVEL):
         at = f'{k[0]}{k[1]}'
         say = lambda m: bad.append(f'{at}: {m}')
@@ -90,18 +100,29 @@ def level():
             say('段は 1〜5 のどれか')
             continue
         if not new:
-            say('直したあとの言葉が空。文ごと要らないときは（消す）と書く')
+            say('直したあとの言葉が空')
             continue
-        fresh = '' if new == '（消す）' else new
+        if len([x for x in re.split(r'。', old) if x.strip()]) > 1:
+            say('1 つの判断で取り上げるのは 1 文まで。文ごとに行を分け、見える動きが残るように 1 文ずつ決める')
+        cut = re.fullmatch(r'（消す(?:[:：]\s*(.+))?）', new)
+        if cut and not cut[1]:
+            say('（消す: 理由）の形で、この言葉が消えても、利用者にも運営者にも何も変わって見えない理由を書く。見える動きがあるなら、内部の名前だけを言い換えて残す')
+        fresh = '' if cut else new
+        vague = [x for x in VAGUE.findall(fresh) if x not in old]
+        if vague:
+            say(f'ぼかした言い方「{"、".join(vague)}」になっている。上限・範囲・文字数・間隔・条件の境目なら、段 2 にして値を残す。中身の数や程度なら、できることだけを書く')
         if step == '4' and not fresh:
             say('段 4 は、できることを要件に残す。（消す）にできるのは段 1 だけ')
-        m, a = re.fullmatch(r'D(\d+)', to), re.fullmatch(r'足す[:：]\s*(.+?)[:：]\s*(.+)', to)
+        m, a = re.fullmatch(r'D(\d+)', to), re.fullmatch(r'足す(?:（別物[:：].+?）)?[:：]\s*(.+?)[:：]\s*(.+)', to)
         home = text.get(('D', int(m[1])), '') if m else a[2] if a else ''
         if not home:
             say('最後の列に、値がすでに書いてある設計書の行（D120）か、「足す: 節の名前: 書き足す文」を書く')
             continue
         if a and a[1] not in heads:
             say(f'設計書に「{a[1]}」という見出しが無い。見出しの文字をそのまま写す')
+        same = already(old, fresh, flat) if a and '（別物' not in to else []
+        if same:
+            say('同じ値が、設計書にもう書いてある。書き足さずに、値を決めている行を置き場所にする（D120 の形）。どれも別の物の値なら「足す（別物: 理由）: 見出し: 文」と書く\n' + '\n'.join(f"    D{n}: {text[('D', n)][:260]}" for n in same))
         gone = lost(old, fresh, home)
         if gone:
             say(f'消える言葉: {"、".join(gone)}\n    直す前: {old}\n    直した後: {new}\n    設計: {home[:300]}')
@@ -240,6 +261,8 @@ def apply():
             j -= 1
         raw['D'][j:j] = ([''] if j > i + 1 and not raw['D'][j - 1].startswith('- ') or j == i + 1 else []) + [f'- {t}']
     log.write_text('# 反映した直し\n' + ''.join(f'\n{k[0]}{k[1]}\n直す前: {text[k]}\n直した後: {done[k]}\n' for k in sorted(done)) + '\n# 設計に書き足した文\n' + ''.join(f'- {h}: {t}\n' for h, t in add), encoding='utf-8')
+    changed = {k[1] for k, *_ in e1}
+    raw['R'] = [l for n, l in enumerate(raw['R'], 1) if not (n in changed and re.fullmatch(r'\s*-?\s*', l))]  # 文が全部無くなった行
     for k, p in DOCS.items():
         p.write_text('\n'.join(raw[k]), encoding='utf-8')
     print(f'要件 {len(e1)} か所、設計の写し {len(e2)} か所を直し、設計に {len(add)} 文を足した。直す前と後は review/level_applied.md')

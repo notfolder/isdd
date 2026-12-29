@@ -81,6 +81,27 @@ class T(unittest.TestCase):
     def test_no_judgement(self):
         self.bad(A + C, 'R4: 判断の無い手掛かり: 2 つ')
 
+    def test_vague_words(self):
+        self.bad(A + '| R4 | 2 つまで選べる | 4 | いくつか選べる | 足す: 6. 保存: 言葉は 2 つまで |\n' + C, 'ぼかした言い方「いくつか」')
+
+    def test_one_sentence_and_reason_to_delete(self):
+        rq = RQ.replace('名札の文字を変えられる', '庭の `key_a` を読む。庭の `key_b` を書く')
+        (self.d / 'docs/requirements.md').write_text(rq)
+        go = lambda x: self.go('check', A + B + C + x)[1]
+        self.assertIn('1 文まで', go('| R6 | 庭の `key_a` を読む。庭の `key_b` を書く | 1 | （消す: 内部の名前だけ） | 足す: 6. 保存: `key_a` を読み `key_b` を書く |'))
+        self.assertIn('（消す: 理由）の形で', go('| R6 | 庭の `key_a` を読む。 | 1 | （消す） | 足す: 6. 保存: 庭の `key_a` を読む |'))
+        t = ''.join(f'| R6 | {x} | 1 | （消す: 画面に出ない） | 足す: 6. 保存: {x} |\n' for x in ('庭の `key_a` を読む。', '庭の `key_b` を書く'))
+        self.assertEqual(self.go('check', A + B + C + t)[0], 0)
+        self.go('copies')
+        self.assertEqual(self.go('apply', fix=F)[0], 0)
+        self.assertNotIn('key_', (self.d / 'docs/requirements.md').read_text())
+        self.assertFalse((self.d / 'docs/requirements.md').read_text().rstrip().endswith('-'))
+
+    def test_value_already_in_design(self):
+        t = A.replace('D3', '足す: 6. 保存: 花の色は赤・白・黄の 3 色')
+        self.bad(t + B + C, '    D3: - 花の色は赤・白・黄の 3 色')
+        self.assertEqual(self.go('check', t.replace('足す:', '足す（別物: 別の画面の花）:') + B + C)[0], 0)
+
     def test_count_is_kept_by_a_list_of_the_same_length(self):
         d = DS.replace('の 3 色。既定', '。既定')
         (self.d / 'docs/detail_design.md').write_text(d)
