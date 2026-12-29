@@ -44,7 +44,13 @@ def one(a):
     # why の文に引用符や ``` が入ると JSON として読めないので、行ごとに読む
     tail = r['result'][r['result'].rindex('"rows"'):]
     d = {'rows': {m[1]: {'ok': m[2] == 'true', 'why': m[3]} for m in re.finditer(r'"(\d+)"\s*:\s*\{\s*"ok"\s*:\s*(true|false)\s*,\s*"why"\s*:\s*"(.*?)"\s*\}', tail, re.S)}}
-    assert set(d['rows']) == set(ids), set(ids) ^ set(d['rows'])
+    if set(d['rows']) != set(ids):  # 判定の書き落とし。元の出力を残し、同じ指示で、その 1 人だけやり直す
+        k = len(list((H / 'grade').glob(f'{name}-{n}.missing*.txt'))) + 1
+        f.with_suffix('.txt').rename(H / 'grade' / f'{name}-{n}.missing{k}.txt')
+        print(f'採点 {name}-{n}: 判定の無い行 {sorted(set(ids) ^ set(d["rows"]))}。やり直し {k} 回目', flush=True)
+        if k >= 3:
+            raise SystemExit(f'採点 {name}-{n}: 3 回とも判定がそろわない')
+        return one(a)
     d['cost'] = r.get('total_cost_usd')
     f.write_text(json.dumps(d, ensure_ascii=False, indent=1))
     return d

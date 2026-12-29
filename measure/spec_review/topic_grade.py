@@ -1,4 +1,4 @@
-"""題目ごとに無駄を探した回（P・Y・Z）の採点。python3 topic_grade.py P1 Y1 …  または  python3 topic_grade.py calib
+"""題目ごとに無駄を探した回（P・Y・Z・H・J・G）の採点。python3 topic_grade.py P1 Y1 …  または  python3 topic_grade.py calib
 見つけた数と、まとめてはいけない組への提案は、行番号で機械的に数える（正解の表は truth_final.json）。
 不要な指摘は、30 行（少なければ全部）を抜き取り、claude-opus-5-5 の 3 人が 1 行ずつ原文を開いて確かめ、多数決で決める。"""
 import json, random, re, sys
@@ -47,7 +47,7 @@ def hit(lines, entry):
 
 def grade(name):
     d, rows = table(name)
-    t = T['W' if name[0] == 'P' else 'Y']
+    t = T['W' if name[0] == 'P' else 'Y'] if name[0] != 'G' else {'base': 'base_graph', 'find': {}, 'keep_apart': {}}  # G は正解の表を使わない
     where = {num(l): {(k, int(n)) for k, n in re.findall(r'([RD])(\d+)', l.split('|')[3])} for l in rows}
     kinds = {num(l): l.split('|')[2].strip() for l in rows}
     print('\n##', name, d['missing'].split('\n')[0], '|', d['candidates'].strip(), '|', d['check'].split('\n')[0], '| 指摘', len(rows), '| 外', len(d['outside']))

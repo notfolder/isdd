@@ -9,9 +9,10 @@ TOOLS = 'Read,Grep,Glob,Write,Edit,Bash(grep:*),Bash(sed -n:*),Bash(ls:*),Bash(w
 CHANGE = '.history/20261130-production-environment'
 STALE_CHANGE = '.history/20261103-opencode-model-name-rule'
 PUSH_CHANGE = '.history/20261130-app-folder-clone-and-push-gate'
-MODEL = {'W': 'claude-opus-5-5', 'P': 'claude-opus-5-5', 'Y': 'claude-opus-5-5'}  # ほかの回はすべて claude-haiku-5-5
+MODEL = {'W': 'claude-opus-5-5', 'P': 'claude-opus-5-5', 'Y': 'claude-opus-5-5', 'J': 'claude-opus-5-5'}  # ほかの回はすべて claude-haiku-5-5
 # 17 回の評価: P・Y・Z は題目ごとに無駄を探す手順、Q・V は直し漏れを探す手順（直したあと）
-BASE = {'S': 'base_stale', 'Q': 'base_stale', 'V': 'base_push', 'Y': 'base_feed', 'Z': 'base_feed'}
+BASE = {'S': 'base_stale', 'Q': 'base_stale', 'V': 'base_push', 'Y': 'base_feed', 'Z': 'base_feed',
+        'H': 'base_feed', 'J': 'base_feed', 'G': 'base_graph'}  # H・J・G は、写した言葉を確かめる手順
 DENY = 'Agent,Task,WebFetch,WebSearch,Skill,Workflow'
 stopped = False
 
@@ -103,7 +104,7 @@ def one(name):
         d['review'] = ask(wd, prompt('stale2_prompt.md'), OUT / f'{name}.jsonl', sid, TOOLS + ',Bash(python3 scripts/isdd/stale_review.py:*)', 60)
         d['check'], d['answer'], d['review']['result'] = tool('check').stdout, d['review']['result'], tool('list').stdout
         d['files'] = {n: (wd / change / 'review' / n).read_text() for n in ('changes.md', 'candidates.md', 'stale.md') if (wd / change / 'review' / n).exists()}
-    if name[0] in 'PYZ':
+    if name[0] in 'PYZHJG':
         for n in ('doc_review.py', 'topic_review.py'):
             shutil.copy(H / n, wd / 'scripts/isdd' / n)
         tool = lambda c: subprocess.run([sys.executable, 'scripts/isdd/topic_review.py', c], cwd=wd, capture_output=True, text=True)
@@ -125,6 +126,6 @@ def one(name):
 OUT.mkdir(exist_ok=True)
 a = sys.argv[1:]
 jobs = int(a[a.index('--jobs') + 1]) if '--jobs' in a else 2
-names = [x for x in a if x[0] in 'ABCDSWXPQVYZ']
+names = [x for x in a if x[0] in 'ABCDSWXPQVYZHJG']
 with ThreadPoolExecutor(jobs) as ex:
     list(ex.map(one, names))

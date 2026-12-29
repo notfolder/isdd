@@ -3,8 +3,8 @@ parts    2 つの文書を、行番号を付けて review/parts/NN.md に分け�
 missing  review/topics.md のどの題目にも入っていない行を出す
 names    今ある題目の名前と、行の数を出す
 groups   同じ文書の 2 行以上に出た題目を、原文を付けて review/groups.md に並べる
-check    review/dup.md に、すべての題目の判断があるかを確かめる（無ければ終了コード 1）
-list     「1 か所にする」「食い違い」の指摘だけを表にする"""
+check    review/dup.md に、すべての題目の判断があり、写した言葉がその行の原文にあるかを確かめる（無ければ終了コード 1）
+list     「1 か所にする」「食い違い」の指摘だけを表にする。写した言葉が原文に無い指摘は出さない"""
 import collections, re, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -108,32 +108,51 @@ def groups():
     print(f'review/groups.md に題目 {len(g)} 件を書いた（{len(t)} 字）')
 
 
+def norm(text):
+    return re.sub(r'[\s`*]', '', text)
+
+
 def judged():
+    """(題目の番号, 判断, {行: 写した言葉}, 決まり, 直し方)。写した言葉は「」で囲み、次の行の番号か列の終わりまでを 1 つと読む"""
     f = OUT / 'dup.md'
     r = re.findall(r'^\| *G(\d+) *\| *([^|]+?) *\| *([^|]*?) *\| *([^|]*?) *\| *(.*?) *\|? *$', f.read_text(encoding='utf-8') if f.exists() else '', re.M)
-    return [(int(g), v, [(k, int(n)) for k, n in re.findall(r'([RD])(\d+)', ls)], rule, how) for g, v, ls, rule, how in r]
+    out = []
+    for g, v, ls, rule, how in r:
+        q = re.split(r'(?:^|(?<=」)[、,\s]*|(?<=\d)[、,\s]+)([RD]\d+)(?=「|[、,\s]|$)', ls)
+        out.append((int(g), v, {(k[0], int(k[1:])): re.sub(r'^「|」[、,\s]*$', '', w.strip()) for k, w in zip(q[1::2], q[2::2])}, rule, how))
+    return out
+
+
+def misquoted(ls):
+    """写した言葉が、その行の原文に無い行。4 字より短い言葉も、決まりを写したとはみなさない"""
+    text = {(k, n): norm(t) for k in DOCS for n, _, t in rows(k)}
+    return [f'{k}{n}' for (k, n), w in ls.items() if len(norm(w)) < 4 or norm(w) not in text.get((k, n), '')]
 
 
 def check():
     n, j = len(grouped()), judged()
-    done = {g for g, v, ls, rule, how in j if v == 'このまま' or v in KINDS and len(set(ls)) >= 2 and rule and how}
+    done = {g for g, v, ls, rule, how in j if v == 'このまま' or v in KINDS and len(ls) >= 2 and rule and how}
     bad = [f'G{i:03}' for i in range(1, n + 1) if i not in done]
     print(f'判断のある題目 {n - len(bad)} / {n}')
     if bad:
         print('判断が無いか、形が違う題目:', ' '.join(bad[:80]))
-        print('直し方: 「| G001 | 1 か所にする | R12, R40 | 重なっている決まり | 残す行と、ほかの行の直し方 |」か「| G001 | このまま | | | 理由 |」')
-    return 1 if bad else 0
+        print('直し方: 「| G001 | 1 か所にする | R12「写した言葉」, R40「写した言葉」 | 重なっている決まり | 残す行と、ほかの行の直し方 |」か「| G001 | このまま | | | 理由 |」')
+    miss = [(g, m) for g, v, ls, _, _ in j if v in KINDS[:2] for m in [misquoted(ls)] if m]
+    if miss:
+        print('写した言葉が、その行の原文に無い指摘:', '、'.join(f'G{g:03} の {" ".join(m)}' for g, m in miss[:60]))
+        print('直し方: 原文を開き、その決まりを書いた言葉を一字一句そのまま写す。その行に決まりが書いていなければ、その行を外す。残りが 1 行なら「このまま」に変える')
+    return 1 if bad or miss else 0
 
 
 def show():
     print('| # | 判断 | 行 | 決まり | 直し方 |\n|---|---|---|---|---|')
     n, seen = 0, set()
     for g, v, ls, rule, how in judged():
-        key = (v, tuple(sorted(set(ls))))
-        if v in KINDS[:2] and len(key[1]) >= 2 and key not in seen:  # 同じ行の組を別の題目で挙げたものは 1 つに数える
+        key = (v, tuple(sorted(ls)))
+        if v in KINDS[:2] and len(ls) >= 2 and key not in seen and not misquoted(ls):  # 同じ行の組を別の題目で挙げたものは 1 つに数える
             seen.add(key)
             n += 1
-            print(f'| {n} | {v} | {", ".join(k + str(x) for k, x in key[1])} | {rule} | {how.replace("|", "/")} |')
+            print(f'| {n} | {v} | {", ".join(k + str(x) for k, x in key[1])} | {rule}（{"、".join(k + str(x) + "「" + ls[k, x] + "」" for k, x in key[1])}） | {how.replace("|", "/")} |')
 
 
 if __name__ == '__main__':
