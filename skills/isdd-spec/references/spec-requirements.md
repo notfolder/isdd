@@ -114,7 +114,7 @@ python3 .agents/skills/isdd-spec/scripts/rq_integrity_checker.py .history/[YYYYM
 
 問題があれば直して再実行し、0 件になってからレビューへ進む。応答には結果の行を載せ、問題が出た回は、その部分の出力を載せる。
 
-変更フローでは、続けて spec-review.md の「2. 元の要件定義書の見直し」を行い、次の 2 つに合格させる。前の変更で見直してあっても、毎回、元の要件定義書の全体を最初から見直す。
+変更フローでは、続けて spec-review.md の「2. 元の要件定義書の見直し」を行い、次の 2 つに合格させる。前の変更で見直してあっても、毎回、元の要件定義書の全体を最初から見直す。見直しが終わるまで、`rq_integrity_checker.py` は合格しない。
 
 ```bash
 python3 .agents/skills/isdd-spec/scripts/spec_review.py near-check <変更のディレクトリ>

@@ -62,6 +62,13 @@ graders:
       args:
         - "-c"
         - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" checker rq_integrity_checker.py '.history/*/change_requirements.md'"
+  - name: "whole_requirements_reviewed"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" match '.history/*/review/tidy.json' --re 'lines'"
   - name: "canonical_requirements_unchanged"
     type: "program"
     config:

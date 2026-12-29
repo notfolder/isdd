@@ -40,6 +40,11 @@ RQ Integrity Checker Script
   あることを確かめる。コードブロックの言語は問わない。「確認の記録」の節が無い文書（以前の版で作った文書）
   と不具合の記録は確かめない。
 
+元の要件の見直し（spec-review.md の 1 と 2）:
+  change_requirements.md で「確認の記録」が未チェックのとき、ほかの問題が 0 件になったら、同じフォルダの spec_review.py の
+  near-check と check を実行し、合格しなければ問題にして、次に実行するコマンドを出す。確認を求める前に見直しを終わらせるため。
+  「確認の記録」がチェック済みか節の無い文書、spec_review.py か正本が無いときは確かめない。
+
 自分で決めた項目の承認（requirements-chapters.md の 1-2）:
   「1-2. 依頼に無く自分で決めた項目」の表に「承認」の列があれば、行の数と「未確認」の行の数を出力に書く。
   「確認の記録」がチェック済みなのに、承認の列が「承認済」で始まらない行があれば問題にする。
@@ -84,6 +89,7 @@ import difflib
 import os
 import re
 import shlex
+import subprocess
 import sys
 from pathlib import Path
 from collections import defaultdict
@@ -1113,6 +1119,31 @@ class RQIntegrityChecker:
             + "".join(f"  - {i}\n" for i in sorted(missing))
         )
 
+    def check_spec_review(self):
+        """確認を求める前の変更要件定義書で、元の要件定義書の全体の見直しが終わっているかを確かめる（spec-review.md の 1 と 2）"""
+        script = Path(os.path.abspath(__file__)).parent / 'spec_review.py'
+        folder = Path(os.path.abspath(str(self.rq_file))).parent
+        root = folder.parent.parent  # <プロジェクト>/.history/<変更>/change_requirements.md
+        docs = [root / 'docs' / name for name in ('requirements.md', 'detail_design.md')]
+        if (self.rq_file.name != CHANGE_FILE or self.confirmation_state != "未チェック"
+                or not script.exists() or not all(p.exists() for p in docs)):
+            return
+        change = os.path.relpath(str(folder), str(root))
+        command = lambda name: " ".join(shlex.quote(w) for w in ("python3", shown_path(script), name, change))
+        if not (folder / 'review' / 'level.md').exists():
+            self.issues.append(
+                "✗ 元の要件定義書の見直しが終わっていない: 確認を求める前に、この応答の中で続けて行う（spec-review.md の 1 と 2）\n"
+                f"   1) {command('near')} を実行し、足す行ごとの判断を {change}/review/near_decided.md に書く\n"
+                f"   2) {command('parts')} を実行し、分けて書かれた元の要件を全部読んで、判断を {change}/review/level.md に書く\n"
+                "   3) このチェックを実行し直す")
+            return
+        for name in ('near-check', 'check'):
+            done = subprocess.run([sys.executable, str(script), name, change], cwd=str(root),
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf-8',
+                                  env=dict(os.environ, PYTHONIOENCODING='utf-8'))
+            if done.returncode:
+                self.issues.append(f"✗ 元の要件定義書の見直しに直すものがある（{command(name)}）\n{done.stdout.strip()}")
+
     def run(self) -> bool:
         """全チェックを実行する"""
         print("RQ Integrity Checker\n" + "=" * 50)
@@ -1148,6 +1179,8 @@ class RQIntegrityChecker:
         self.check_bk_mapping()
         self.check_undefined_verify_refs()
         self.check_scenario_coverage()
+        if not self.issues:
+            self.check_spec_review()
 
         return True
 

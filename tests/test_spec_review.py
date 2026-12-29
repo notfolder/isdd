@@ -69,6 +69,39 @@ class SpecReviewTest(TempDirMixin, unittest.TestCase):
         self.ok('apply')
         self.assertEqual((self.doc('requirements.md'), self.doc('detail_design.md')), (RQ, DS))
 
+    def test_integrity_check_waits_for_the_review(self):
+        """確認待ちの変更要件定義書は、元の要件の見直しが終わるまで整合チェックに合格しない"""
+        change = ('# 変更要件定義書\n\n### 1-2. 依頼に無く自分で決めた項目\n\n無し\n\n## 2. 業務\n\n'
+                  '| `RQ-BK-SHARE` [追加] | 共有する |\n| `RQ-NF-SHARE` [追加] | 1 分で送る | `RQ-BK-SHARE` |\n\n')
+        record = '## 確認の記録\n\n- [ ] 内容を確認した（確認日: 、確認の方法: ）\n'
+        rel = DIR + '/change_requirements.md'
+
+        def check(text):
+            write(self.tmp, rel, text)
+            return run_script('rq_integrity_checker.py', [rel], cwd=self.tmp)
+
+        code, out = check(change + record)
+        self.assertEqual(code, 1, out)
+        self.assertIn('見直しが終わっていない', out)
+        self.assertIn(f'spec_review.py parts {DIR}', out)
+        self.assertNotIn('点検の案内', out)
+        near = self.tmp / DIR / 'review/near_decided.md'
+        near.write_text('| RQ-NF-SHARE | 新しく足す | 似た行は無い |\n', encoding='utf-8')
+        (self.tmp / DIR / 'review/level.md').write_text(A + B, encoding='utf-8')
+        code, out = check(change + record)  # C の行の判断が無い
+        self.assertEqual(code, 1, out)
+        self.assertIn('見直しに直すものがある', out)
+        (self.tmp / DIR / 'review/level.md').write_text(A + B + C, encoding='utf-8')
+        code, out = check(change + record)
+        self.assertEqual(code, 0, out)
+        near.unlink()  # 足す行の判断が無い
+        self.assertEqual(check(change + record)[0], 1)
+        # 確認が済んだ文書と、確認の記録の節が無い以前の版の文書は確かめない
+        for text in (change + record.replace('[ ]', '[x]'), change):
+            code, out = check(text)
+            self.assertEqual(code, 0, out)
+        self.assertEqual((self.doc('requirements.md'), self.doc('detail_design.md')), (RQ, DS))
+
     def test_parts_marks_lines_and_skips_glossary(self):
         self.assertIn('★（判断を書く行）は 3 行', self.ok('parts'))
         text = (self.tmp / DIR / 'review/level/01.md').read_text(encoding='utf-8')
