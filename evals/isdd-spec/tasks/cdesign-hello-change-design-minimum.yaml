@@ -62,9 +62,9 @@ graders:
       content_patterns:
         - path: ".history/20260508-add-timestamp-to-hello-world/change_detail_design.md"
           must_match:
-            - "DS-[A-Z]{2}-[A-Z0-9-]*GET-CURRENT-TIME"
-            - "DS-[A-Z]{2}-[A-Z0-9-]*BUILD-TIMESTAMPED-MESSAGE"
-            - "DS-[A-Z]{2}-[A-Z0-9-]*PRINT-TIMESTAMPED-OUTPUT"
+            - "DS-[A-Z]{2}-[^\\n]*RQ-FT-GET-CURRENT-TIME[^\\n]*\\[追加\\]"
+            - "DS-[A-Z]{2}-[^\\n]*RQ-FT-BUILD-TIMESTAMPED-MESSAGE[^\\n]*\\[追加\\]"
+            - "DS-[A-Z]{2}-[^\\n]*RQ-FT-PRINT-TIMESTAMPED-OUTPUT[^\\n]*\\[追加\\]"
             - "\\[追加\\]"
             - "\\[削除\\]"
   - name: "change_req_rq_integrity_pass"
