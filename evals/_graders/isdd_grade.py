@@ -144,9 +144,9 @@ def cmd_unchanged(args: List[str]) -> None:
 
 
 def cmd_absent(args: List[str]) -> None:
-    path = workspace() / args[0]
-    if path.exists():
-        fail(f"{args[0]} が残っています")
+    found = sorted(str(p.relative_to(workspace())) for p in workspace().glob(args[0]))  # .history/*/ のような指定も読む
+    if found:
+        fail(f"{', '.join(found)} が残っています")
     ok(f"{args[0]} は無い")
 
 

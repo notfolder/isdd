@@ -6,6 +6,7 @@
         "spec-requirements.md",
         "spec-external.md",
         "spec-bugfix.md",
+        "spec-review.md",
         "spec-design.md",
         "hearing-rules.md",
         "requirements-hearing.md",
@@ -27,6 +28,7 @@
         "doc_index.py",
         "rq_ds_link_checker.py",
         "design_carryover_checker.py",
+        "spec_review.py",
         "parallel_change_checker.py",
         "isdd_ext_list.py",
         "isdd_settings.py",
@@ -51,6 +53,7 @@
         "rq_integrity_checker.py",
         "rq_ds_link_checker.py",
         "design_carryover_checker.py",
+        "spec_review.py",
         "parallel_change_checker.py",
         "isdd_ext_list.py",
         "isdd_settings.py"

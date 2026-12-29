@@ -265,11 +265,11 @@ class RqIntegrityCheckerTest(TempDirMixin, unittest.TestCase):
         """1 本目と差分の確かめに、要件の範囲（spec-requirements.md の「設計へ回す事項」の表と同じ中身）と、直す案の決まりがある"""
         sys.path.insert(0, str(SCRIPTS))
         try:
-            from rq_integrity_checker import SCOPE_IN, SCOPE_OUT, review_instructions
+            from rq_integrity_checker import SCOPE_IN, SCOPE_OUT, SCOPE_VALUES, review_instructions
         finally:
             sys.path.pop(0)
         table = (SCRIPTS.parent / "references" / "spec-requirements.md").read_text(encoding="utf-8")
-        for words in (SCOPE_IN, SCOPE_OUT):
+        for words in (SCOPE_IN, SCOPE_OUT, SCOPE_VALUES):
             for word in words.split("、"):
                 self.assertIn(word.replace("技術制約", "「1-1. 技術制約」"), table)
         for flow in ("new", "change", "reverse"):
@@ -280,6 +280,7 @@ class RqIntegrityCheckerTest(TempDirMixin, unittest.TestCase):
                 self.assertIn("`整合チェックのコマンド`", text)
                 self.assertIn(SCOPE_IN, text)
                 self.assertIn(SCOPE_OUT, text)
+                self.assertIn(SCOPE_VALUES, text)
                 self.assertIn("「設計で決めること」として件数と題だけを出してください。", text)
                 self.assertIn("利用者に見える動きについて章どうしが食い違う、のどれか", text)
                 # 高の指摘は案の表で聞き、選ばれるまで文書に書かない。正しい側が決まる食い違いは聞かずに直す

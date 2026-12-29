@@ -1,0 +1,515 @@
+#!/usr/bin/env python3
+"""変更のたびに、元の要件定義書と設計書を見直す（spec-review.md）。プロジェクトの直下で実行する。
+
+使用方法:
+  python3 spec_review.py <コマンド> <変更のディレクトリ>
+
+コマンド（読み書きするのは <変更のディレクトリ>/review/ の下。正本を書き換えるのは apply だけ）:
+  near        変更の文書の [追加] の行ごとに、似た既存の要件・設計を near.md に並べる
+  near-check  near_decided.md に、「既存を直す」か「新しく足す」かの判断が全部あるかを確かめる
+  parts       元の要件定義書を、行番号と手掛かり（数、名前の並び、作り方の名前、文言）を付けて level/NN.md に分けて書く
+  check       level.md に、手掛かりのある行の判断があり、消える値が設計のどこかに入るかを確かめる
+  shown       要件の確認の応答に出す「設計へ移したもの」の表を出す
+  copies      設計へ移す値と同じ値が書いてある設計書の行を copies.md に並べる
+  check2      copies_fix.md に、その行の判断があり、消える言葉が値を置いた行にあるかを確かめる
+  apply       合格した直し（tidy.json）を正本に書く。変更を正本へ反映したあとに、1 回だけ実行する
+  remain      反映したあとの設計書に、移した値の写しが残っていないかを出す（残っていても終了コード 0）
+
+終了コード:
+  0: 問題なし
+  1: 直すものが残っている、または使い方の誤り
+"""
+import collections
+import json
+import math
+import re
+import shutil
+import sys
+from pathlib import Path
+
+DOCS = {'R': Path('docs/requirements.md'), 'D': Path('docs/detail_design.md')}
+SIZE, HOME, TOP, NEAR, SHOW = 120, '種類と値', 3, 0.12, 30
+OUT = LEVEL = FIX = Path('review')  # main で、変更のディレクトリの下に決める
+# 見直さない節。用語の説明、承認の記録、選んだ理由、変更の前の困りごとは、書いてある値が決まりではない
+SKIP = re.compile(r'用語|確認の記録|業務の問題|業務課題|経営効果|技術制約|自分で決めた|対象業務|CRUD')
+WORD = re.compile(r'\d+(?:[.:]\d+)*(?:[一-龥ァ-ヶー%]{1,3})?|[A-Za-z][A-Za-z0-9_./-]*|[ァ-ヶー]{2,}|[一-龥]+|だけ|のみ|または|以外|ただし|すべて|まで|ごと|ない|せず')
+NUM = re.compile(r'(?<![\w.\-#/])\d[\d.,/〜:×]*\s?(?:つ|[一-龥ァ-ヶー%³]{1,3}|[a-zA-Z]{1,4}\b)?')
+ITEM = r'[^\s、・|（）()「」。`:/<>*はがをにへ]{1,12}'
+LIST = re.compile(rf'(?:{ITEM}[、・]){{2,}}{ITEM}')
+PLAIN = re.compile(r'(?:1|\d+(?:\.\d+)*) ?(?:節|章|版)|1 ?(?:つ|件|回|人|行|度|個|枚|本|段|種)?$|\d+$')  # 値ではない数
+CODE = re.compile(r'`[^`]+`|\b[A-Z][a-z]+(?:[A-Z][a-z0-9]+)+\b')
+MSG = re.compile(r'「[^」]{8,}」')
+DROP = re.compile(r'`?(?:RQ|DS)-[A-Z0-9-]+`?|<br>|\d{4}-\d\d-\d\d|^\s*\d+[.)] ')
+VAGUE = re.compile(r'決まった|決められた|一定の?|いくつか|いくらか|少しの|しばらく|短い|数個|数件|複数ある|ある程度|適切|適度|小さけれ|程度の')
+KEEP, MOVE = ('2', '3', '5'), ('1', '4')
+FORM = '| R40 | 色は赤・青・緑の 3 色から選べる | 4 | 色を選べる | D120 か、足す: 種類と値: 書き足す文 |'
+
+
+def units(path):
+    """(開始行, 見出し, 本文) を、表の行・箇条書き・段落ごとに返す。空白の並びは 1 つに縮める。"""
+    out, buf, start, head, code = [], [], 0, '', False
+
+    def flush():
+        if buf:
+            out.append((start, head, '\n'.join(buf)))
+            buf.clear()
+    for n, line in enumerate(path.read_text(encoding='utf-8').split('\n'), 1):
+        line = re.sub(r'(?<=\S) {2,}', ' ', line.rstrip())
+        if line.startswith('```'):
+            code = not code
+        if not code and re.match(r'#{1,6} ', line):
+            flush()
+            head = line.strip('# ')
+            continue
+        if not code and (not line or line.startswith('|') or re.match(r'\s*([-*]|\d+\.) ', line)):
+            flush()
+        if not line or re.match(r'^\|[\s:|-]+\|$', line):
+            continue
+        if not buf:
+            start = n
+        buf.append(line)
+    flush()
+    return out
+
+
+def grams(text):
+    text = re.sub(r'(RQ|DS)-[A-Z0-9-]+|[\s|`*、。（）()「」:：,.\-\[\]]|追加|変更なし', '', text)
+    return collections.Counter(text[i:i + 2] for i in range(len(text) - 1))
+
+
+def norm(s):
+    return re.sub(r'[\s`*]', '', s)
+
+
+def plain(text):
+    return re.sub(r'`?(RQ|DS)-[A-Z0-9-]+`?|[\s|`*、。,:：-]', '', text)
+
+
+def own(text):
+    m = re.match(r'(?:\||-)? *`?((?:RQ|DS)-[A-Z0-9-]+)`?', text.strip())
+    return m[1] if m else None
+
+
+def rows(k):
+    """(行番号, 見出し, 本文)。表の見出しの行、図とコード、要件と設計の対応だけを並べた行は除く"""
+    lines = DOCS[k].read_text(encoding='utf-8').split('\n')
+    header = {n for n, l in enumerate(lines, 1) if n < len(lines) and l.startswith('|') and re.match(r'^\|[\s:|-]+\|$', lines[n])}
+    return [u for u in units(DOCS[k]) if u[0] not in header and not u[2].lstrip().startswith('```') and len(plain(u[2])) >= 8]
+
+
+def spots(body, phrase):
+    """原文の中の位置。空白と ` と * の違いは見ない"""
+    at = [i for i, ch in enumerate(body) if norm(ch)]
+    flat, p = ''.join(body[i] for i in at), norm(phrase)
+    return [(at[m.start()], at[m.start() + len(p) - 1] + 1) for m in re.finditer(f'(?={re.escape(p)})', flat)] if p else []
+
+
+def hints(t):
+    t = DROP.sub(' ', t)
+    return [x.strip() for p in (NUM, LIST, CODE, MSG) for x in p.findall(t) if not (p is NUM and PLAIN.match(x.strip()))]
+
+
+def scope():
+    """見直す要件の行。この変更が消す要件の行は除く"""
+    f, gone = OUT.parent / 'change_requirements.md', set()
+    if f.exists():
+        text = f.read_text(encoding='utf-8').split('\n')
+        ids = lambda mark: {x for l in text if mark in l for x in re.findall(r'RQ(?:-[A-Z0-9][A-Z0-9_]*)+', l.split('|')[1] + (l.split('|') + ['', ''])[2] if l.startswith('|') else l)[:1]}
+        gone = ids('[削除]')
+    return [r for r in rows('R') if not SKIP.search(r[1]) and own(r[2]) not in gone]
+
+
+def parts():
+    d, n, r = OUT / 'level', 0, scope()
+    d.mkdir(parents=True, exist_ok=True)
+    for i in range(0, len(r), SIZE):
+        n, head, s = n + 1, None, ''
+        for line, h, text in r[i:i + SIZE]:
+            if h != head:
+                s, head = s + f'\n## {h}\n', h
+            s += f'{"★" if hints(text) else ""}R{line}: {text}\n'
+        (d / f'{n:02}.md').write_text(s, encoding='utf-8')
+    print(f'{d}/01.md〜{n:02}.md に {len(r)} 行を書いた。★（判断を書く行）は {sum(bool(hints(x[2])) for x in r)} 行')
+    return 0
+
+
+def cells(path):
+    out = []
+    for l in (path.read_text(encoding='utf-8') if path.exists() else '').split('\n'):
+        m = re.match(r'\| *([RD])(\d+) *\|', l)
+        if m:
+            c = [x.strip() for x in l.strip().strip('|').split('|')]
+            out.append(((m[1], int(m[2])), c[1:] + [''] * (5 - len(c)), len(c) > 5, l))
+    return out
+
+
+def values(s):
+    return list(dict.fromkeys(w for w in WORD.findall(norm(s))))
+
+
+def already(old, fresh, flat):
+    """移そうとした値と、同じ対象の語がもう書いてある設計書の行（テストのシナリオは除く）"""
+    gone = [w for w in values(old) if w not in norm(fresh)]
+    subject = {x for x in re.findall(r'[一-龥]{2,}|[ァ-ヶー]{3,}|[一-龥](?=[はがを])', norm(NUM.sub(' ', old)))}
+    hit = [(sum(x in f for x in subject), n) for n, f in flat if gone and all(w in f for w in gone) and any(x in f for x in subject)]
+    return [n for _, n in sorted(hit, key=lambda x: (-x[0], x[1]))[:3]]
+
+
+def level():
+    """(直しの一覧, 設計に足す文 [(節, 文)], 移した値 [(行, 言葉, 置き場所)], 問題)"""
+    text = {(k, n): t for k in DOCS for n, _, t in rows(k)}
+    heads = {h for n, h, _ in rows('D')}
+    edits, add, moved, bad, seen = [], [], [], [], {}
+    flat = [(n, norm(t)) for n, _, t in rows('D') if 'DS-TS-' not in t]
+    for k, (old, step, new, to), wide, raw in cells(LEVEL):
+        at = f'{k[0]}{k[1]}'
+        say = lambda m: bad.append(f'{at}: {m}')
+        if k[0] != 'R' or k not in text or wide:
+            say(f'形が違うか、無い行。形: {FORM}')
+            continue
+        if old == '全部' and step in KEEP:
+            seen.setdefault(k, []).append((0, len(text[k])))
+            if step != '2' and not to:
+                say('段 3 と 5 は、最後の列に理由を書く')
+            continue
+        s = spots(text[k], old)
+        if len(s) != 1:
+            say(f'「{old[:40]}」が' + ('原文に無い。一字一句写す' if not s else '行の中に 2 回以上ある。前後も入れて 1 か所に決める'))
+            continue
+        seen.setdefault(k, []).append(s[0])
+        if step in KEEP:
+            if step != '2' and not to:
+                say('段 3 と 5 は、最後の列に理由を書く')
+            continue
+        if step not in MOVE:
+            say('段は 1〜5 のどれか')
+            continue
+        if not new:
+            say('直したあとの言葉が空')
+            continue
+        if len([x for x in re.split(r'。', old) if x.strip()]) > 1:
+            say('1 つの判断で取り上げるのは 1 文まで。文ごとに行を分け、見える動きが残るように 1 文ずつ決める')
+        cut = re.fullmatch(r'（消す(?:[:：]\s*(.+))?）', new)
+        if cut and not cut[1]:
+            say('（消す: 理由）の形で、この言葉が消えても、利用者にも運営者にも何も変わって見えない理由を書く。見える動きがあるなら、内部の名前だけを言い換えて残す')
+        fresh = '' if cut else new
+        vague = [x for x in VAGUE.findall(fresh) if x not in old]
+        if vague:
+            say(f'ぼかした言い方「{"、".join(vague)}」になっている。上限・範囲・文字数・間隔・条件の境目なら、段 2 にして値を残す。中身の数や程度なら、できることだけを書く')
+        if step == '4' and not fresh:
+            say('段 4 は、できることを要件に残す。（消す）にできるのは段 1 だけ')
+        m, a = re.fullmatch(r'D(\d+)', to), re.fullmatch(r'足す(?:（(?:別物|写しだけ)[:：].+?）)?[:：]\s*(.+?)[:：]\s*(.+)', to)
+        home = text.get(('D', int(m[1])), '') if m else a[2] if a else ''
+        if not home:
+            say('最後の列に、値がすでに書いてある設計書の行（D120）か、「足す: 種類と値: 書き足す文」を書く')
+            continue
+        if a and step == '4' and a[1] != HOME:
+            say(f'要件から移す値は「足す: {HOME}: 文」の形で、設計書の「{HOME}」の節に書く（反映のときに、無ければ 4-2 の中に作る）')
+        elif a and a[1] not in heads and a[1] != HOME:
+            say(f'設計書に「{a[1]}」という見出しが無い。見出しの文字をそのまま写す')
+        same = already(old, fresh, flat) if a and not re.match(r'足す（(?:別物|写しだけ)[:：]', to) else []
+        if same:
+            say('同じ値が、設計書にもう書いてある。書き足さずに、値を決めている行を置き場所にする（D120 の形）。どれも別の物の値なら「足す（別物: 理由）: 見出し: 文」、値を決めている行が無く写しだけなら「足す（写しだけ: 理由）: 見出し: 文」と書く\n' + '\n'.join(f"    D{n}: {text[('D', n)][:260]}" for n in same))
+        gone = lost(old, fresh, home)
+        if gone:
+            say(f'消える言葉: {"、".join(gone)}\n    直す前: {old}\n    直した後: {new}\n    設計: {home[:300]}')
+        edits.append((k, *s[0], fresh))
+        if a and (a[1], a[2]) not in add:
+            add.append((a[1], a[2]))
+        if step == '4':
+            moved.append((at, old, to))
+    for n, _, t in scope():
+        left = [h for h in hints(t) if not any(a <= i and j <= b for i, j in spots(t, h) for a, b in seen.get(('R', n), []))]
+        if left:
+            bad.append(f'R{n}: 判断の無い手掛かり: {"、".join(dict.fromkeys(left))}')
+    for i, x in enumerate(edits):
+        if any(x[0] == y[0] and x[1] < y[2] and y[1] < x[2] for y in edits[:i]):
+            bad.append(f'R{x[0][1]}: 同じ言葉を 2 回直している')
+    return edits, add, moved, bad
+
+
+def lost(old, new, home):
+    """直すと消える言葉。値を置いた所に、数と同じだけ名前が並んでいれば、その数は消えたことにしない"""
+    n = {x.count(c) + 1 for c in '・、' for x in re.findall(rf'[^\s、・|（）()「」。:]+(?:{c}[^\s、・|（）()「」。:]+)+', home)}
+    ok = lambda w: w in norm(new) or w in norm(home) or re.match(r'\d+(?!\d*[.:/])', w) and int(re.match(r'\d+', w)[0]) in n and not re.search(r'cm|秒|分|%|倍', w)
+    return [w for w in values(old) if not ok(w)]
+
+
+def report(head, bad):
+    print(f'{head}。確かめ直すもの {len(bad)}')
+    print('\n'.join(f'- {b}' for b in bad[:30]) + (f'\nほか {len(bad) - 30}' if len(bad) > 30 else ''))
+    if any('消える言葉' in b for b in bad):
+        print('消える言葉の直し方: 値なら、設計の行か書き足す文に入れる。約束や条件なら、段 2 に直して要件に残す')
+    return 1 if bad else 0
+
+
+def save(e1, add, moved, e2):
+    """合格した直しを、直す前の行と直した後の行の組にして tidy.json に残す。apply は行の文で探すので、正本の行番号が動いてもよい"""
+    text = {(k, n): t for k in DOCS for n, _, t in rows(k)}
+    raw = {k: p.read_text(encoding='utf-8').split('\n') for k, p in DOCS.items()}
+    new, bad = {k: list(v) for k, v in raw.items()}, []
+    for k, a, b, to in sorted(e1 + e2, key=lambda x: (x[0], -x[1])):
+        for n in range(k[1] - 1, k[1] + text[k].count('\n')):
+            s = spots(new[k[0]][n], text[k][a:b])
+            if len(s) == 1:
+                new[k[0]][n] = new[k[0]][n][:s[0][0]] + to + new[k[0]][n][s[0][1]:]
+                break
+        else:
+            bad.append(f'{k[0]}{k[1]}: 行をまたぐ言葉なので反映できない。1 行の中の言葉に分ける')
+    if not bad:
+        lines = [{'doc': k, 'before': a, 'after': b} for k in DOCS for a, b in zip(raw[k], new[k]) if a != b]
+        homes = [(r, o, text[('D', int(t[1:]))] if re.fullmatch(r'D\d+', t) else t) for r, o, t in moved]
+        stay = [text[k] for k, (old, *_), _, _ in cells(FIX) if old == 'このまま' and k in text]
+        (OUT / 'tidy.json').write_text(json.dumps({'lines': lines, 'add': add, 'moved': homes, 'stay': stay}, ensure_ascii=False, indent=1), encoding='utf-8')
+    return bad
+
+
+def check():
+    edits, add, moved, bad = level()
+    if not bad:
+        bad = save(edits, add, moved, [])
+    return report(f'判断 {len(cells(LEVEL))}。設計へ移す {len(edits)}（段 4 は {len(moved)}）、設計に書き足す文 {len(add)}', bad)
+
+
+def shown():
+    text = {n: t for n, _, t in rows('D')}
+    top, rest = [], []
+    for k, (old, step, new, to), _, _ in cells(LEVEL):
+        if step in MOVE:
+            cut = re.fullmatch(r'（消す(?:[:：]\s*(.+))?）', new)
+            m = re.fullmatch(r'D(\d+)', to)
+            place = f'{DOCS["D"]} {to[1:]} 行' if m and int(m[1]) in text else to
+            (top if cut else rest).append(f'| {k[1]} | {old} | {"消す（" + (cut[1] or "") + "）" if cut else new} | {place} |')
+    ask = [f'| {k[1]} | {old} | {to} |' for k, (old, step, _, to), _, _ in cells(LEVEL) if step == '5']
+    both, head = top + rest, '| 要件定義書の行 | 元の言葉 | 直したあと | 設計の置き場所 |\n|---|---|---|---|\n'
+    s = f'要件から消す文 {len(top)} 件（先頭に並べた）、設計へ移す値 {len(rest)} 件\n\n' + head + '\n'.join(both)
+    if ask:
+        s += '\n\n要件に残したが、どちらに書くか決められなかったもの\n\n| 要件定義書の行 | 言葉 | 理由 |\n|---|---|---|\n' + '\n'.join(ask)
+    (OUT / 'moved.md').write_text('# 設計へ移したもの\n\n' + s + '\n', encoding='utf-8')
+    if not both and not ask:
+        print('設計へ移したもの: 無し')
+        return 0
+    if len(both) > SHOW:
+        s = s.replace('\n'.join(both), '\n'.join(both[:max(SHOW, len(top))]))
+        p = (OUT / 'moved.md').resolve()
+        s += f'\n\nほか {len(both) - max(SHOW, len(top))} 件: [{OUT / "moved.md"}]({str(p).replace(" ", "%20")})'
+    print(s)
+    return 0
+
+
+def listed(s):
+    """並びの中の名前。先頭は「〜は赤」の後ろ、末尾は「黄の〜」の前だけを取る"""
+    out = set()
+    for l in LIST.findall(s):
+        w = [norm(x) for x in re.split('[、・]', l)]
+        w[0], w[-1] = re.split('[はがをにので]', w[0])[-1], re.split('[はがをにのでと]|から|まで', w[-1])[0]
+        out |= {x for x in w if x}
+    return out
+
+
+def counts(s):
+    return {re.match(r'[\d.]+', norm(x))[0] for x in NUM.findall(DROP.sub(' ', s)) if not PLAIN.match(x.strip())}
+
+
+def match(olds, homes):
+    """{設計の行: 移した値の番号}。同じ名前が 2 つ以上並んでいるか、同じ数（単位は問わない）と同じ対象の語が 2 組ある行（移した値に数か対象が 1 つしか無ければ 1 組）を、写しの候補とする"""
+    out = {}
+    lines = [(n, norm(t), listed(t), counts(t)) for n, _, t in rows('D') if n not in homes]
+    for i, old in enumerate(olds, 1):
+        w, c = listed(old), counts(old)
+        subject = {x for x in re.findall(r'[一-龥]{2,}|[ァ-ヶー]{3,}|[一-龥](?=[はがを])', norm(NUM.sub(' ', old)))} - w
+        for n, flat, lw, lc in lines:
+            same = sum(x in flat for x in subject)
+            if len(w & lw) >= 2 or same and len(c & lc) + same >= min(len(c), 2) + min(len(subject), 2) and c & lc:
+                out.setdefault(n, []).append(i)
+    return out
+
+
+def found():
+    _, _, moved, _ = level()
+    return match([o for _, o, _ in moved], {int(t[1:]) for _, _, t in moved if re.fullmatch(r'D\d+', t)}), moved
+
+
+def copies():
+    c, moved = found()
+    text = {n: (h, t) for n, h, t in rows('D')}
+    s = '# 設計へ移した値\n' + ''.join(f'V{i} {r}「{o}」 置き場所: {t}\n' for i, (r, o, t) in enumerate(moved, 1)) + '\n# 同じ値が書いてある設計書の行\n'
+    s += ''.join(f'D{n}（{text[n][0]}）{" ".join(f"V{i}" for i in v)}: {text[n][1]}\n' for n, v in sorted(c.items()))
+    (OUT / 'copies.md').write_text(s, encoding='utf-8')
+    print(f'移した値 {len(moved)}。同じ値が書いてある設計書の行 {len(c)}。{OUT / "copies.md"} に書いた')
+    return 0
+
+
+def fixes():
+    c, moved = found()
+    text = {('D', n): t for n, _, t in rows('D')}
+    edits, bad, done = [], [], set()
+    for k, (old, new, to, _), wide, raw in cells(FIX):
+        at = f'D{k[1]}'
+        if k[0] != 'D' or k[1] not in c or wide:
+            bad.append(f'{at}: copies.md に無い行か、形が違う。形: | D120 | 色は赤・青・緑の 3 色 | 色は色の表のとおり | V1 | か | D130 | このまま | 理由 |')
+            continue
+        done.add(k[1])
+        if old == 'このまま':
+            if not new:
+                bad.append(f'{at}: このままにする理由を書く')
+            continue
+        s, m = spots(text[k], old), re.fullmatch(r'V(\d+)', to)
+        if len(s) != 1 or not new or not m or not 0 < int(m[1]) <= len(moved):
+            bad.append(f'{at}: 直す言葉を原文から 1 か所に決まるように写し、直したあとの言葉と、値の番号（V1）を書く')
+            continue
+        t = moved[int(m[1]) - 1][2]
+        home = text.get(('D', int(t[1:])), '') if re.fullmatch(r'D\d+', t) else t
+        gone = lost(old, new, home)
+        if gone:
+            bad.append(f'{at}: 消える言葉: {"、".join(gone)}\n    直す前: {old}\n    直した後: {new}\n    値を置いた所: {home[:300]}')
+        edits.append((k, *s[0], new))
+    bad += [f'D{n}: 判断が無い' for n in sorted(set(c) - done)]
+    return edits, bad
+
+
+def check2():
+    e1, add, moved, bad = level()
+    if bad:
+        print('先に、要件の判断を check で 0 件にする')
+        return 1
+    edits, bad = fixes()
+    if not bad:
+        bad = save(e1, add, moved, edits)
+    return report(f'設計の写しの行 {len(found()[0])}。直す {len(edits)}', bad)
+
+
+def insert(lines, head, sentence):
+    """節の終わり（次の見出しの前）に、文を 1 つ書き足す。「種類と値」の節が無ければ、4-2 の終わりに作る"""
+    at = lambda name: next((i for i, l in enumerate(lines) if re.match(r'#+ ', l) and re.sub(r'^[\d.\-]+ *', '', l.strip('# ')) == re.sub(r'^[\d.\-]+ *', '', name)), None)
+    i = at(head)
+    if i is None and head == HOME:
+        up = next((i for i, l in enumerate(lines) if re.match(r'#+ *4-2', l)), None)
+        if up is None:
+            return False
+        depth = len(re.match(r'#+', lines[up])[0])
+        j = next((j for j in range(up + 1, len(lines)) if re.match(rf'#{{1,{depth}}} ', lines[j])), len(lines))
+        while j > up + 1 and not lines[j - 1].strip():
+            j -= 1
+        lines[j:j] = ['', '#' * (depth + 1) + ' ' + HOME]
+        i = j + 1
+    if i is None:
+        return False
+    j = next((j for j in range(i + 1, len(lines)) if re.match(r'#+ ', lines[j])), len(lines))
+    while j > i + 1 and not lines[j - 1].strip():
+        j -= 1
+    lines[j:j] = ([''] if j == i + 1 or not lines[j - 1].startswith('- ') else []) + [f'- {sentence}']
+    return True
+
+
+def apply():
+    f, log = OUT / 'tidy.json', OUT / 'applied.md'
+    if log.exists():
+        print('もう反映してある。2 回は反映しない')
+        return 1
+    if not f.exists():
+        print('見直しの直しは無い（tidy.json が無い）')
+        return 0
+    d = json.loads(f.read_text(encoding='utf-8'))
+    raw = {k: p.read_text(encoding='utf-8').split('\n') for k, p in DOCS.items()}
+    left, done = [], []
+    for x in d['add']:  # 値を先に置く。置けなければ、要件から消さない
+        if any(x[1] in l for l in raw['D']):
+            continue
+        if not insert(raw['D'], *x):
+            print(f'設計書に「{x[0]}」の節を作れない（4-2 の見出しが無い）。正本は変えていない')
+            return 1
+    for x in d['lines']:
+        n = [i for i, l in enumerate(raw[x['doc']]) if l == x['before']]
+        if len(n) != 1:
+            left.append(x)
+        else:
+            empty = x['doc'] == 'R' and re.fullmatch(r'\s*-?\s*', x['after'])
+            raw[x['doc']][n[0]:n[0] + 1] = [] if empty else [x['after']]
+            done.append(x)
+    show = lambda v: ''.join(f"\n{DOCS[x['doc']]}\n直す前: {x['before']}\n直した後: {x['after']}\n" for x in v)
+    for k, p in DOCS.items():
+        p.write_text('\n'.join(raw[k]), encoding='utf-8')
+    log.write_text('# 反映した直し\n' + show(done) + '\n# 設計に書き足した文\n' + ''.join(f'- {h}: {t}\n' for h, t in d['add']) + '\n# 反映できなかった直し\n' + show(left), encoding='utf-8')
+    shutil.rmtree(OUT / 'level', ignore_errors=True)  # 正本の写しなので、記録に残さない
+    print(f'{len(done)} 行を直し、設計に {len(d["add"])} 文を足した。直す前と後は {log}')
+    if left:
+        print(f'反映できなかった直し {len(left)} 件。この変更か、先に入った変更で行の文が変わっている。今の行を読み、同じ直しが要るなら手で直す' + show(left))
+        return 1
+    return 0
+
+
+def remain():
+    f = OUT / 'tidy.json'
+    d = json.loads(f.read_text(encoding='utf-8')) if f.exists() else {'moved': [], 'stay': [], 'lines': []}
+    skip = [norm(x) for x in d['stay']] + [norm(re.sub(r'^足す(?:（.*?）)?[:：].*?[:：]\s*', '', h)) for _, _, h in d['moved']]
+    left = [n for n in match([o for _, o, _ in d['moved']], set()) if not any(norm(t) in s or s in norm(t) for m, _, t in rows('D') if m == n for s in skip)]
+    text = {n: t for n, _, t in rows('D')}
+    print(f'設計書に残っている値の写し: {len(left)} 行' + ('（次の変更の見直しで直す）' if left else ''))
+    print('\n'.join(f'- {DOCS["D"]} {n} 行: {text[n][:160]}' for n in left[:30]))
+    return 0
+
+
+def added():
+    """変更の文書の [追加] の行。[(種類, ID, 本文)]。[削除] にもある ID（置き換え）は除く"""
+    out = []
+    for k, name in (('R', 'change_requirements.md'), ('D', 'change_detail_design.md')):
+        f = OUT.parent / name
+        if not f.exists():
+            continue
+        u, seen = units(f), set()
+        ident = lambda t: (re.findall(r'(?:RQ|DS)(?:-[A-Z0-9][A-Z0-9_]*)+', t) or [None])[0]
+        old = {ident(t) for _, _, t in u if '[削除]' in t}
+        for _, h, t in u:
+            i = ident(t)
+            if '[追加]' in t and i and i not in old and i not in seen and i.startswith('RQ-' if k == 'R' else 'DS-') and '対応表' not in h and not re.match(r'(RQ-(BK|BZ|EF|TS)|DS-(TS|MD))-', i):
+                seen.add(i)
+                out.append((k, i, t))
+    return out
+
+
+def near():
+    a, s = added(), '# 足す行と、似た既存の行\n'
+    for k in DOCS:
+        base = [(n, h, t) for n, h, t in rows(k) if not re.search(r'対応表|用語|確認の記録', h)]
+        g = [grams(t) for _, _, t in base]
+        df = collections.Counter(x for y in g for x in y)
+        idf = lambda x: math.log((len(g) + 1) / (df.get(x, 0) + 1)) + 0.1
+        size = lambda y: math.sqrt(sum((c * idf(x)) ** 2 for x, c in y.items())) or 1
+        for _, i, t in (x for x in a if x[0] == k):
+            q = grams(t)
+            hit = sorted(((sum(c * y[x] * idf(x) ** 2 for x, c in q.items() if x in y) / size(q) / size(y), j) for j, y in enumerate(g)), reverse=True)[:TOP]
+            s += f'\n## {i}\n足す行: {t}\n' + (''.join(f'似た行 {k}{base[j][0]}（{base[j][1]}）: {base[j][2]}\n' for c, j in hit if c >= NEAR) or '似た行は無い\n')
+    (OUT / 'near.md').write_text(s, encoding='utf-8')
+    print(f'足す行 {len(a)} 件に、似た既存の行を並べた。{OUT / "near.md"}')
+    return 0
+
+
+def near_check():
+    f = OUT / 'near_decided.md'
+    got = {m[1]: (m[2], m[3]) for m in re.finditer(r'^\| *`?((?:RQ|DS)-[A-Z0-9_-]+)`? *\| *(新しく足す|既存を直す) *\| *(.+?) *\|? *$', f.read_text(encoding='utf-8') if f.exists() else '', re.M)}
+    bad = [f'{i}: 判断が無い。「| {i} | 新しく足す | 既存の行では足りない理由 |」を書く' for _, i, _ in added() if i not in got]
+    bad += [f'{i}: 既存を直すと決めたのに、変更の文書にまだ [追加] がある。既存の ID の行を [削除] と [追加] で書き直し、この行を消す' for _, i, _ in added() if got.get(i, ('',))[0] == '既存を直す']
+    return report(f'足す行 {len(added())}', bad)
+
+
+COMMANDS = {'near': near, 'near-check': near_check, 'parts': parts, 'check': check, 'shown': shown, 'copies': copies, 'check2': check2, 'apply': apply, 'remain': remain}
+
+
+def main():
+    global OUT, LEVEL, FIX
+    if len(sys.argv) != 3 or sys.argv[1] not in COMMANDS or not Path(sys.argv[2]).is_dir():
+        print(__doc__)
+        return 1
+    missing = [str(p) for p in DOCS.values() if not p.exists()]
+    if missing:
+        print(f'正本が無い: {"、".join(missing)}。プロジェクトの直下で実行する')
+        return 1
+    OUT = Path(sys.argv[2]) / 'review'
+    LEVEL, FIX = OUT / 'level.md', OUT / 'copies_fix.md'
+    OUT.mkdir(exist_ok=True)
+    return COMMANDS[sys.argv[1]]()
+
+
+if __name__ == '__main__':
+    sys.exit(main())

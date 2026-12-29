@@ -49,6 +49,23 @@
 | 設計 ID を付けない事項は設計書の節の名前を書く。節の名前だけの行は問題にせず、一覧に出す（実装後レビューが 1 行ずつコードで確かめる） | design_carryover_checker | `test_filled_rows_pass_and_section_only_rows_are_listed` |
 | 表の列は「番号・事項・出どころ（問いと回答）・設計の場所」。「設計の場所」の列が無い表は問題にする | design_carryover_checker | `test_table_without_place_column_fails` |
 
+## 元の要件と設計の見直し（isdd-spec の spec-review.md、requirements-hearing.md「要件に書くか、設計に書くか」）
+
+| 規則 | チェッカー | テスト |
+|---|---|---|
+| 手掛かりのある行に判断が無ければ問題にする。用語の節と、この変更が消す要件は対象にしない | spec_review | `test_no_judgement`、`test_parts_marks_lines_and_skips_glossary`、`test_requirement_deleted_by_this_change_is_skipped` |
+| 要件から消える値が設計に無ければ問題にする。値を置けなければ正本を変えない | spec_review | `test_value_not_in_design`、`test_value_is_not_removed_when_it_cannot_be_placed` |
+| 上限・範囲などをぼかした言い方に変えない | spec_review | `test_vague_words` |
+| 1 つの判断は 1 文まで。文を消せるのは段 1 だけで、理由を書く。段 3 と 5 も理由を書く | spec_review | `test_one_sentence_and_reason_to_delete`、`test_level4_cannot_be_deleted`、`test_no_destination_or_reason` |
+| 移した値は設計書の「種類と値」に置く。無ければ 4-2 に作る。設計に値を決めている行がもうあれば、その行を使う | spec_review | `test_values_section_is_made_in_4_2`、`test_moved_value_goes_to_the_values_section`、`test_value_already_in_design` |
+| 設計書の写しは 1 行ずつ判断する | spec_review | `test_copy_without_judgement_or_losing_words` |
+| 正本への反映は実装後に 1 回だけ。変更で行の文が変わっていれば、直さずに報告する | spec_review | `test_all`、`test_apply_after_the_change_moved_or_rewrote_lines`、`test_apply_reports_a_line_rewritten_by_the_change` |
+| 反映のあとに残っている値の写しを報告する | spec_review | `test_remaining_copy_is_reported` |
+| 確認の応答に、消す文を先頭にして「設計へ移したもの」の表を出す | spec_review | `test_shown_puts_deleted_sentences_first` |
+| 足す行ごとに、似た既存の行を示し、「既存を直す」か「新しく足す」かの判断を求める | spec_review | `test_near` |
+| 中身が変わっただけの ID は、同じ ID の [削除] と [追加] で書く。設計 ID は対応表に残せて、変更の文書どうしの対応も合格する | trace_map_checker・rq_ds_link_checker・parallel_change_checker | `test_same_id_is_replaced`（test_value_change.py） |
+| 設計だけの変更は `value_change.md` と変更設計書だけで検査を通る | rq_ds_link_checker・trace_map_checker・parallel_change_checker・acceptance_checker | `test_checkers_run_without_change_requirements`（test_value_change.py） |
+
 ## 並行作業（isdd-build の build-review.md の手順 5 と手順 10、isdd-spec の SKILL.md「開始の判定」の 1）
 
 見本は、2026-12-13 の並行作業の試し（21 組）の種類ごとに 1 つ。先の変更を既定のブランチに入れ、後の変更のブランチへ取り込んだリポジトリを、テストが一時フォルダに作る。

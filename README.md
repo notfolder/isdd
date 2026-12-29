@@ -170,11 +170,12 @@ graph LR
 |---|---|---|
 | spec-requirements.md / spec-external.md / spec-design.md | isdd-spec の段階ごとの手順（要件、外部連携、設計） | spec |
 | spec-bugfix.md | 不具合の依頼の切り分けと、要件を変えない直しの記録（`bug_report.md`） | spec |
+| spec-review.md | 変更のたびに元の要件と設計の全体を見直す手順と、要件を変えない設計だけの変更（`value_change.md`） | spec |
 | build-implement.md / build-review.md | isdd-build の段階ごとの手順（実装、実装後レビュー） | build |
 | id-definitions.md | 要件 ID と設計 ID の定義（設計 ID は `DS-[種類]-[要素名]`） | spec・build・逆引き |
 | document-rules.md | 仕様書・設計書の書き方と、作成後のレビュー | spec・build・逆引き |
 | hearing-rules.md | 質問の出し方（問いのまとめ方、選択肢の表）と、読み手に合わせた説明 | spec・build・逆引き・extension・settings |
-| requirements-hearing.md | 要件の聞き取りで決めること（聞かずに決めてよいこと、依頼文に無い決め事、用語の確定、形態ごとの確認項目、推奨以外の案が選ばれたときの記録） | spec・逆引き |
+| requirements-hearing.md | 要件の聞き取りで決めること（聞かずに決めてよいこと、依頼文に無い決め事、用語の確定、形態ごとの確認項目、要件に書くか設計に書くかの基準、推奨以外の案が選ばれたときの記録） | spec・逆引き |
 | requirements-chapters.md | 要件定義書の章構成 | spec・逆引き |
 | design-chapters.md | 詳細設計書の章構成と技術選定の手順。要件との対応は第 11 章だけに書く | spec・逆引き |
 | design-completeness.md | 設計網羅性のチェックリスト | spec・逆引き |
@@ -192,6 +193,7 @@ graph LR
 | --- | --- | --- |
 | rq_integrity_checker.py | 要件定義書の RQ-* 内部整合性を検証（BK マッピング・フォーマット） | spec・逆引き。各スキルの同梱版を実行する |
 | rq_ds_link_checker.py | 要件 ID（RQ-*）と設計 ID（DS-*）の対応を、設計書の「要件と設計の対応表」の章だけから検証。問題があれば終了コード 1 | spec・build・逆引き。各スキルの同梱版を実行する |
+| spec_review.py | 変更のたびの、元の要件と設計の見直し。似た既存の要件・設計を出し、見直しの判断の抜け、設計に無いまま要件から消える値、ぼかした言い方を止める。実装後レビューが、決まった直しを正本に書く | spec・build。各スキルの同梱版を実行する |
 | design_carryover_checker.py | 設計へ回す事項（`design_carryover.md`。要件の聞き取りでユーザーが答えた作り方）の「設計の場所」の空欄と、設計書に無い設計 ID を止める。ファイルだけを渡すと、件数とリンクの行を出す | spec・build。各スキルの同梱版を実行する |
 | parallel_change_checker.py | 別のブランチで同時に進んだ変更との食い違いを調べる。`others` は、既定のブランチに入っていないほかの変更の一覧と、この変更との重なりを出す。`check` は、既定のブランチを取り込んだあと、正本へ反映する前に、先に入った変更が触れた ID の書き換え、正本に既にある ID の [追加]、正本に無い ID の [削除] と引用、取り込みでできた同じ行と同じ定義を止め、要件定義書で変わった行を一覧にする。git のブランチだけを読む | spec・build。各スキルの同梱版を実行する |
 | trace_map_checker.py | 詳細設計書・対応表・コードの 3 者を突合し、壊れた参照（エラー）と未登録（警告）を検出。第 7 章の「実現する設計 ID」と 8-2 の E2E シナリオ（`DS-TS` → テスト関数）も確かめる。粒度は `function` / `class`。プログラム言語ではない製品のファイルは、第 7 章で決めた範囲をファイル単位で確かめる | isdd-setup がプロジェクトの `scripts/isdd/` に複製し、`check.sh` から実行する |

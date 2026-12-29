@@ -31,6 +31,8 @@ isdd-spec の設計の段階が作る `tasks.md` のルール。isdd-build は�
    - `docs/active_change` の 1 行目が、この tasks.md のある変更のディレクトリを指していることを確認する
    - 完了条件: `bash scripts/isdd/check.sh` の出力に「進行中の変更」の行があり、`rq_ds_link_checker.py [変更のディレクトリ]/change_requirements.md [変更のディレクトリ]/change_detail_design.md --base docs/requirements.md`（isdd-build に同梱）が合格すること。登録が無ければ実装を始めず `isdd-spec` に戻る
 
+設計だけの変更（変更のディレクトリに `value_change.md` がある。spec-review.md の 4）では、0-2 の `change_requirements.md` を `value_change.md` に読み替える。
+
 不具合修正（変更のディレクトリに `bug_report.md` がある。spec-bugfix.md）では、0-2 の完了条件の整合チェックを次に読み替える。原因が設計のとき: `rq_ds_link_checker.py [変更のディレクトリ]/bug_report.md [変更のディレクトリ]/change_detail_design.md --base docs/requirements.md` が合格。原因がコードのとき: 変更設計書が無いので、このチェックは行わない。続けて次を含める。
 
 0-3. **再現するテストのタスク**

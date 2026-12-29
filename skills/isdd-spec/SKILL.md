@@ -30,8 +30,9 @@ metadata:
 | `references/spec-external.md` | 段階 2: 外部連携のヒアリング、接続テスト、調査、要件との突き合わせ |
 | `references/spec-design.md` | 段階 4・5: 技術選定、外部連携の設計、設計の書き方、保存と tasks.md |
 | `references/spec-bugfix.md` | 変更フローで依頼が不具合の報告のとき: 切り分け、不具合の記録（`bug_report.md`）、要件を変えない直し |
+| `references/spec-review.md` | 変更フローで、元の要件定義書と設計書の全体を見直すとき。見た目や値だけの変更（設計だけの変更）のとき |
 | `references/hearing-rules.md` | すべての質問（まとめ方、選択肢の表、読み手に合わせた説明） |
-| `references/requirements-hearing.md` | 要件の聞き取り（聞かずに決めてよいこと、依頼文に無い決め事、用語の確定、形態ごとの確認項目、推奨以外の案が選ばれたときの記録） |
+| `references/requirements-hearing.md` | 要件の聞き取り（聞かずに決めてよいこと、依頼文に無い決め事、用語の確定、形態ごとの確認項目、要件に書くか設計に書くかの基準、推奨以外の案が選ばれたときの記録） |
 | `references/requirements-chapters.md` | 要件定義書の章立て |
 | `references/design-chapters.md` | 詳細設計書の章立てと技術選定の手順 |
 | `references/design-completeness.md` | 設計の網羅性チェック |
@@ -48,6 +49,7 @@ metadata:
 | `scripts/doc_index.py` | 不具合の切り分けで、要件定義書・設計書・対応表の読む行の範囲を出す |
 | `scripts/rq_ds_link_checker.py` | 要件 ID と設計 ID の対応チェック |
 | `scripts/parallel_change_checker.py` | 別のブランチで進んでいるほかの変更の一覧と、この変更との重なり |
+| `scripts/spec_review.py` | 変更フローで、元の要件と設計の見直しの判断を確かめ、似た既存の要件・設計を出す |
 | `scripts/isdd_ext_list.py` | 追加スキル（`isdd-ext-*`）を探して一覧にする |
 | `scripts/isdd_settings.py` | 設定値（組織の設定スキルとプロジェクトの `docs/isdd_settings.md`）を決めて、値と出どころを出す |
 | `scripts/tree_sitter_probe.py` | 言語の tree-sitter のパッケージが対応表チェックで使えるかを、入れる前に確かめる |
@@ -95,6 +97,7 @@ python3 .agents/skills/isdd-spec/scripts/isdd_settings.py
    - 変更フローでは `docs/active_change` を確かめる。別の変更のディレクトリを指していれば、先にその変更を `isdd-build` で実装して正本へ反映するよう案内して止まる（変更を重ねると、どの差分がどの変更のものか分からなくなるため）。今回の変更を指している（途中再開）なら進む。
    - 変更フローでは、既定のブランチにまだ入っていないほかの変更を確かめる。`python3 .agents/skills/isdd-spec/scripts/parallel_change_checker.py others`（設定値 `pr.target` に値があれば `--target <値>`、変更のディレクトリができたあとは `--change-dir <変更のディレクトリ>` を付ける。リモートに届くなら先に `git fetch`）を実行し、出力の「進行中のほかの変更」の行を応答に載せる。「重なり」の行があれば、相手のブランチと重なった ID をユーザーに示し、どちらを先に既定のブランチへ入れるかを、その応答の問いに入れる（後から入れる側が、実装後レビューで先の変更との食い違いを直すため）。「検査を飛ばした」と出たら、そのまま進む。
    - 変更フローで、依頼が不具合の報告（「バグを直して」「仕様どおりに動かない」「エラーが出る」など）なら、段階 1 に入らず、`references/spec-bugfix.md` に従う。不具合の依頼を、切り分けずに新しい要件にしない（既存の要件が満たされていなければ、要件を足さずに設計かコードを直す。要件の欠けか誤りのときだけ、通常の変更フローで段階 1 から進める）。
+   - 変更フローで、依頼の中身が全部、色・数・速さ・言い回しのように、変えてもできることと約束が同じものなら、段階 1 に入らず、`references/spec-review.md` の「4. 設計だけの変更」に従う。上限・範囲・期限・権限・業務ルールを変える依頼は当てはまらない。
 2. 途中から再開できるかを確かめる。ユーザーが段階を指定した（「変更設計から」「この変更要件定義書から設計して」など）か、成果物が既にあれば、次のとおり再開する。
    - 要件の文書（新規は `docs/requirements.md`、変更は `change_requirements.md`）があり、整合チェックに合格する → 段階 4 から。承認済みの設計の判断（`design_decisions.md`。spec-design.md の 2）が無ければ、先に設計の判断の案を示して承認を得る。ただし要件の「3-3. 外部連携」に連携先があるのに `external/[システム名]/docs/alignment_report.md` が無ければ、外部連携の確認が済んでいないので段階 2 から（業務課題は要件の文書から読む）。
    - 設計の文書もあり、整合チェックに合格する → 段階 5 から。
@@ -130,6 +133,7 @@ python3 .agents/skills/isdd-spec/scripts/isdd_settings.py
 - `rq_integrity_checker.py` が問題 0 件（応答には結果の行を載せる。問題が出た回は、その部分の出力を載せる）
 - 外部連携がある場合、整合確認レポートで未解消の不整合が無い
 - 変更フローでは、`parallel_change_checker.py others --change-dir <変更のディレクトリ>` を実行し直した（「重なり」の行があれば、1 回目の確認の応答の `### 要約` に写す）
+- 変更フローでは、元の要件定義書の全体を見直し、`spec_review.py near-check <変更のディレクトリ>` と `spec_review.py check <変更のディレクトリ>` が問題 0 件（`references/spec-review.md` の 1 と 2）
 - 網羅性チェックとレビューが終わっている
 
 条件を満たしたら、要件定義書の確認と、設計の判断の承認を、この順に 2 回の応答に分けて求める。同じ応答に並べない（要件定義書を読む前に設計の案を選ばせない。要件が直ると、設計の案の調査がやり直しになるため）。
@@ -151,6 +155,10 @@ python3 .agents/skills/isdd-spec/scripts/isdd_settings.py
 
 （`rq_integrity_checker.py` の出力の「応答に出す自分で決めた項目」の部分。番号付きの表と、その下の 1 行）
 
+### 設計へ移したもの
+
+（変更フローだけ。`spec_review.py shown <変更のディレクトリ>` の出力。新規フローではこの見出しごと書かない）
+
 ### 答えをもらえていないこと
 
 - （問いを出したが答えが無く、文書に「未回答」と書いたもの。無ければこの見出しごと書かない）
@@ -167,6 +175,7 @@ python3 .agents/skills/isdd-spec/scripts/isdd_settings.py
 - 1 行目: 変更フローでは変更要件定義書のリンクを書き、正本（`docs/requirements.md`）は変えていないと添える。チェッカーの出力の全文は貼らない（問題 0 件になるまで直してから、この応答を出すため）。
 - `### 要約`: 3 行程度。変更フローでは、足す要件と消す要件の ID を書く。「設計へ回す事項:」の行は、`python3 .agents/skills/isdd-spec/scripts/design_carryover_checker.py .history/[YYYYMMDD]-[タスク名]/design_carryover.md` の出力の「設計へ回す事項:」の行をそのまま写す（ユーザーが答えた作り方の記録。承認は求めない）。
 - `### 自分で決めた項目（1-2 の表）`: `rq_integrity_checker.py` の出力の「応答に出す自分で決めた項目」の行の次から「応答に出す自分で決めた項目はここまで」の前までを、省略も言い換えもせずに写す（出す行はスクリプトが重さの列から選ぶ。番号は文書の表での行の順番で、ユーザーが「3 は B」のように行を指して承認・修正する）。
+- `### 設計へ移したもの`: 今回の変更とは別に、元の要件定義書から設計へ移す値と、消す文。出力を省略も言い換えもせずに写す（ユーザーが、見える動きが消えていないかを確かめるため）。ユーザーが「戻す」と答えた行は、`review/level.md` のその行を段 2 に直して `check` をやり直す。
 - `### 答えをもらえていないこと`: 問いを出して答えが無かった項目だけを書く。問いにしていない項目はここに書かない（`references/spec-requirements.md` の「2. ヒアリング」）。
 - 画面イメージの行: 4-5 の表に画面があるときは必ず書き、画面の RQ-ID と画面名を全部並べる（変更フローでは [追加] の画面）。画面が無ければこの行を書かない。
 - `### お願い` の最後の行: `rq_integrity_checker.py` の出力の「点検の案内」の次の 1 行をそのまま写す（点検のプロンプトはスクリプトが `review_prompts.md` に書くので、応答には文を出さない）。
@@ -204,6 +213,7 @@ python3 .agents/skills/isdd-spec/scripts/isdd_settings.py
 
 - `rq_ds_link_checker.py` が問題 0 件（変更フローは `--base docs/requirements.md` 付きで、変更要件定義書と変更設計書に対して実行。応答には結果の行を載せる。問題が出た回は、その部分の出力を載せる）
 - `design_carryover.md` があれば、`python3 .agents/skills/isdd-spec/scripts/design_carryover_checker.py <そのファイル> --design <設計書>` が問題 0 件（変更フローは、変更設計書と `docs/detail_design.md` の両方を渡す）
+- 変更フローでは、元の設計書を見直し、`spec_review.py near-check <変更のディレクトリ>` と `spec_review.py check2 <変更のディレクトリ>` が問題 0 件（`references/spec-review.md` の 1 と 3）
 - 変更フローでは、`parallel_change_checker.py others --change-dir <変更のディレクトリ>` を実行し直した（前の実行に無かった「重なり」の行があれば、報告の `### 決めてほしいこと` に書く）
 - 網羅性チェックとレビューが終わっている
 
@@ -251,6 +261,7 @@ python3 .agents/skills/isdd-spec/scripts/isdd_settings.py
 - 範囲の指定が無ければ、`isdd-build` の完了条件（実装と実装後レビュー）も満たした
 - 新規フロー: `docs/requirements.md`、`docs/detail_design.md`、`.history/[YYYYMMDD]-[タスク名]/tasks.md` がある
 - 変更フロー: `change_requirements.md`、`change_detail_design.md`、`tasks.md` があり、`docs/active_change` に変更のディレクトリが書いてあり、正本を書き換えていない
+- 設計だけの変更（段階 1〜3 の代わりに `references/spec-review.md` の 4）: `value_change.md`、`change_detail_design.md`、`tasks.md` があり、`change_requirements.md` を作っておらず、`docs/active_change` に変更のディレクトリが書いてあり、正本を書き換えていない
 - 不具合修正（既存の要件が満たされていない場合。段階 1〜5 の代わりに `references/spec-bugfix.md` の 1〜4）: `bug_report.md` と `tasks.md` があり（原因が設計なら `change_detail_design.md` も）、`change_requirements.md` を作っておらず、`docs/active_change` に変更のディレクトリが書いてあり、正本を書き換えていない。`rq_integrity_checker.py bug_report.md --base docs/requirements.md` が問題 0 件
 - 設計書の第 7 章に、対応表の粒度と依存の規則（無ければ「無い」）が書いてある
 - 外部連携がある場合: `references/spec-external.md` の「5. 成果物」のファイルがあり、接続情報の値が `.env` 以外に書かれていない

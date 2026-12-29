@@ -1,0 +1,215 @@
+"""spec_review.py の単体テスト（spec-review.md）"""
+
+import json
+import unittest
+
+from helpers import TempDirMixin, run_script, write
+
+DIR = '.history/20250115-add-share'
+RQ = '''# 要件定義書
+## 3. 機能
+- 札の色は赤・白・黄の 3 色から選べる
+- 言葉は 2 つまで選べる
+- 保存は `save.tmp` へ書いてから置き換えるので、途中で止まっても元の内容が残る
+- 名札の文字を変えられる
+
+## 8. 用語集
+- 色は赤・白・黄の 3 色のこと
+'''
+DS = '''# 詳細設計書
+## 4. アーキテクチャ設計
+### 4-2. 内部設計
+- 札の色は赤・白・黄の 3 色。既定は赤
+
+## 5. クラス設計
+| 名前 | 説明 |
+|---|---|
+| ColorCheck | 札の色 3 色（赤・白・黄）を確かめる検査 |
+| ColorTest | 期待する結果: 赤・白・黄が出る |
+
+## 6. 保存
+- 保存はまとめて行う
+'''
+A = '| R3 | 札の色は赤・白・黄の 3 色から選べる | 4 | 札の色を選べる | D4 |\n'
+B = '| R4 | 言葉は 2 つまで選べる | 2 | | |\n'
+C = '| R5 | 保存は `save.tmp` へ書いてから置き換えるので、途中で止まっても元の内容が残る | 1 | 保存の途中で止まっても元の内容が残る | 足す: 6. 保存: 保存は `save.tmp` へ書いてから置き換える |\n'
+F = '| D9 | 札の色 3 色（赤・白・黄）を確かめる | 札の色の全部を確かめる | V1 |\n| D10 | このまま | テストの期待する値 |\n'
+
+
+class SpecReviewTest(TempDirMixin, unittest.TestCase):
+    def setUp(self):
+        super().setUp()
+        self.put(RQ, DS)
+        (self.tmp / DIR / 'review').mkdir(parents=True)
+
+    def put(self, rq=None, ds=None):
+        for name, text in (('requirements.md', rq), ('detail_design.md', ds)):
+            if text is not None:
+                (self.tmp / 'docs').mkdir(exist_ok=True)
+                (self.tmp / 'docs' / name).write_text(text, encoding='utf-8')
+
+    def doc(self, name):
+        return (self.tmp / 'docs' / name).read_text(encoding='utf-8')
+
+    def go(self, command, level=None, fix=None):
+        for name, text in (('level.md', level), ('copies_fix.md', fix)):
+            if text is not None:
+                (self.tmp / DIR / 'review' / name).write_text(text, encoding='utf-8')
+        return run_script('spec_review.py', [command, DIR], cwd=self.tmp)
+
+    def ok(self, command, level=None, fix=None):
+        code, out = self.go(command, level, fix)
+        self.assertEqual(code, 0, out)
+        return out
+
+    def bad(self, level, word):
+        code, out = self.go('check', level)
+        self.assertEqual(code, 1, out)
+        self.assertIn(word, out)
+        self.ok('apply')
+        self.assertEqual((self.doc('requirements.md'), self.doc('detail_design.md')), (RQ, DS))
+
+    def test_parts_marks_lines_and_skips_glossary(self):
+        self.assertIn('★（判断を書く行）は 3 行', self.ok('parts'))
+        text = (self.tmp / DIR / 'review/level/01.md').read_text(encoding='utf-8')
+        self.assertIn('★R3', text)
+        self.assertIn('\nR6', text)
+        self.assertNotIn('のこと', text)
+
+    def test_requirement_deleted_by_this_change_is_skipped(self):
+        self.put(rq=RQ + '\n## 3-2. 表\n| ID | 要件 |\n|---|---|\n| `RQ-FT-OLD` | 一度に 7 件まで送れる |\n')
+        self.assertEqual(self.go('check', A + B + C)[0], 1)
+        write(self.tmp, DIR + '/change_requirements.md', '| 区分 | ID | 要件 |\n|---|---|---|\n| [削除] | `RQ-FT-OLD` | 使わない |\n')
+        self.ok('check', A + B + C)
+
+    def test_all(self):
+        self.ok('check', A + B + C)
+        self.assertEqual(self.doc('requirements.md'), RQ)
+        self.assertIn('設計書の行 2', self.ok('copies'))
+        self.ok('check2', fix=F)
+        self.ok('apply')
+        self.assertEqual(self.doc('requirements.md'), RQ.replace('札の色は赤・白・黄の 3 色から選べる', '札の色を選べる')
+                         .replace('保存は `save.tmp` へ書いてから置き換えるので、途中', '保存の途中'))
+        self.assertEqual(self.doc('detail_design.md'), DS.replace('札の色 3 色（赤・白・黄）を', '札の色の全部を').rstrip('\n')
+                         + '\n- 保存は `save.tmp` へ書いてから置き換える\n')
+        self.assertIn('値の写し: 0 行', self.ok('remain'))
+        self.assertEqual(self.go('apply')[0], 1)
+
+    def test_apply_after_the_change_moved_or_rewrote_lines(self):
+        self.ok('check', A + B + C)
+        self.put(rq='前書き\n\n' + RQ)
+        self.ok('apply')
+        self.assertIn('- 札の色を選べる\n', self.doc('requirements.md'))
+
+    def test_apply_reports_a_line_rewritten_by_the_change(self):
+        self.ok('check', A + B + C)
+        self.put(rq=RQ.replace('から選べる', 'から 1 つ選べる'))
+        code, out = self.go('apply')
+        self.assertEqual(code, 1)
+        self.assertIn('反映できなかった直し 1 件', out)
+        self.assertIn('3 色から 1 つ選べる', self.doc('requirements.md'))
+        self.assertIn('保存の途中で止まっても', self.doc('requirements.md'))
+
+    def test_values_section_is_made_in_4_2(self):
+        self.put(ds=DS.replace('- 札の色は赤・白・黄の 3 色。既定は赤\n', '- 札を並べる\n'))
+        moved = A.replace('D4', '足す（写しだけ: 検査の説明）: 種類と値: 札の色は赤・白・黄の 3 色')
+        self.ok('check', moved + B + C)
+        self.ok('apply')
+        self.assertIn('- 札を並べる\n\n#### 種類と値\n\n- 札の色は赤・白・黄の 3 色\n\n## 5.', self.doc('detail_design.md'))
+
+    def test_moved_value_goes_to_the_values_section(self):
+        self.bad(A.replace('D4', '足す: 6. 保存: 札の色は赤・白・黄の 3 色') + B + C, '4-2 の中に作る')
+
+    def test_value_is_not_removed_when_it_cannot_be_placed(self):
+        self.put(ds='# 詳細設計書\n## 1. 概要\n- 保存はまとめて行う\n')
+        self.ok('check', A.replace('D4', '足す: 種類と値: 札の色は赤・白・黄の 3 色') + B + C.replace('6. 保存', '1. 概要'))
+        self.assertEqual(self.go('apply')[0], 1)
+        self.assertEqual(self.doc('requirements.md'), RQ)
+
+    def test_remaining_copy_is_reported(self):
+        self.ok('check', A + B + C)
+        self.ok('apply')
+        self.assertIn('値の写し: 2 行', self.ok('remain'))
+
+    def test_shown_puts_deleted_sentences_first(self):
+        self.go('check', A + B + '| R5 | 途中 | 1 | （消す: 画面に出ない） | D4 |\n| R6 | 名札の文字 | 5 | | 分からない |\n')
+        out = self.ok('shown')
+        self.assertIn('要件から消す文 1 件', out)
+        self.assertLess(out.index('消す（画面に出ない）'), out.index('札の色を選べる'))
+        self.assertIn('決められなかったもの', out)
+        self.assertIn('設計へ移したもの: 無し', self.go('shown', '')[1])
+
+    def test_value_not_in_design(self):
+        self.bad(A.replace('D4', 'D13') + B + C, '消える言葉')
+
+    def test_no_judgement(self):
+        self.bad(A + C, 'R4: 判断の無い手掛かり: 2 つ')
+
+    def test_vague_words(self):
+        self.bad(A + '| R4 | 2 つまで選べる | 4 | いくつか選べる | 足す: 種類と値: 言葉は 2 つまで |\n' + C, 'ぼかした言い方「いくつか」')
+
+    def test_one_sentence_and_reason_to_delete(self):
+        self.put(rq=RQ.replace('名札の文字を変えられる', '札の `key_a` を読む。札の `key_b` を書く'))
+        go = lambda x: self.go('check', A + B + C + x)[1]
+        self.assertIn('1 文まで', go('| R6 | 札の `key_a` を読む。札の `key_b` を書く | 1 | （消す: 内部の名前だけ） | 足す: 6. 保存: `key_a` を読み `key_b` を書く |'))
+        self.assertIn('（消す: 理由）の形で', go('| R6 | 札の `key_a` を読む。 | 1 | （消す） | 足す: 6. 保存: 札の `key_a` を読む |'))
+        self.ok('check', A + B + C + ''.join(f'| R6 | {x} | 1 | （消す: 画面に出ない） | 足す: 6. 保存: {x} |\n' for x in ('札の `key_a` を読む。', '札の `key_b` を書く')))
+        self.ok('apply')
+        self.assertNotIn('key_', self.doc('requirements.md'))
+        self.assertNotIn('\n- \n', self.doc('requirements.md'))
+
+    def test_value_already_in_design(self):
+        moved = A.replace('D4', '足す: 種類と値: 札の色は赤・白・黄の 3 色')
+        self.bad(moved + B + C, '    D4: - 札の色は赤・白・黄の 3 色')
+        self.ok('check', moved.replace('足す:', '足す（別物: 別の画面の札）:') + B + C)
+
+    def test_count_is_kept_by_a_list_of_the_same_length(self):
+        design = DS.replace('の 3 色。既定', '。既定')
+        self.put(ds=design)
+        self.ok('check', A + B + C)
+        self.put(ds=design.replace('赤・白・黄。既定', '赤・白・黄・青。既定'))
+        self.assertIn('消える言葉: 3色', self.go('check', A + B + C)[1])
+
+    def test_no_destination_or_reason(self):
+        self.bad(A.replace('D4', '') + B + C, '最後の列に')
+        self.bad(A + '| R4 | 言葉は 2 つまで選べる | 3 | | |\n' + C, '理由を書く')
+
+    def test_level4_cannot_be_deleted(self):
+        self.bad(A.replace('札の色を選べる', '（消す）') + B + C, '（消す）にできるのは段 1 だけ')
+
+    def test_unknown_heading(self):
+        self.bad(A + B + C.replace('6. 保存', '7. 保存'), '見出しが無い')
+
+    def test_copy_without_judgement_or_losing_words(self):
+        self.ok('check', A + B + C)
+        self.assertIn('D9: 判断が無い', self.go('check2', fix='| D10 | このまま | テストの期待する値 |\n')[1])
+        code, out = self.go('check2', fix='| D9 | 札の色 3 色（赤・白・黄）を確かめる検査 | 札の色の全部 | V1 |\n| D10 | このまま | x |\n')
+        self.assertEqual(code, 1)
+        self.assertIn('消える言葉: 確、検査', out)
+
+    def test_near(self):
+        self.put(rq=RQ + '\n## 3-2. 表\n| ID | 要件 |\n|---|---|\n| `RQ-FT-SEND-MAIL` | 予約の確定を利用者へメールで知らせる |\n')
+        write(self.tmp, DIR + '/change_requirements.md', '''
+            | 区分 | ID | 要件 |
+            |---|---|---|
+            | [追加] | `RQ-FT-NOTICE` | 予約の取消を利用者へメールで知らせる |
+            | [削除] | `RQ-FT-SWAP` | 前の文 |
+            | [追加] | `RQ-FT-SWAP` | 後の文 |
+            ''')
+        self.assertIn('足す行 1 件', self.ok('near'))
+        text = (self.tmp / DIR / 'review/near.md').read_text(encoding='utf-8')
+        self.assertIn('RQ-FT-SEND-MAIL', text)
+        self.assertNotIn('RQ-FT-SWAP', text)
+        self.assertIn('RQ-FT-NOTICE: 判断が無い', self.go('near-check')[1])
+        write(self.tmp, DIR + '/review/near_decided.md', '| `RQ-FT-NOTICE` | 新しく足す | 確定の知らせとは別の時点 |\n')
+        self.ok('near-check')
+        write(self.tmp, DIR + '/review/near_decided.md', '| `RQ-FT-NOTICE` | 既存を直す | RQ-FT-SEND-MAIL に取消を足す |\n')
+        self.assertIn('[削除] と [追加] で書き直し', self.go('near-check')[1])
+
+    def test_no_canonical_documents(self):
+        (self.tmp / 'docs/detail_design.md').unlink()
+        self.assertIn('正本が無い', self.go('parts')[1])
+
+
+if __name__ == '__main__':
+    unittest.main()
