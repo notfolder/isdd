@@ -185,6 +185,8 @@ WARNING_LINES_MAX = 20
 REVIEW_LINE_LABEL = "点検の案内（次の 1 行を、確認を求める応答の「### お願い」の最後にそのまま写す）:"
 SHOWN_ITEMS_BEGIN = "応答に出す自分で決めた項目（ここから「応答に出す自分で決めた項目はここまで」の手前までを、確認を求める応答の「### 自分で決めた項目（1-2 の表）」にそのまま写す）:"
 SHOWN_ITEMS_END = "応答に出す自分で決めた項目はここまで"
+MOVED_ITEMS_BEGIN = "応答に出す設計へ移したもの（次の行から「応答に出す設計へ移したものはここまで」の手前までを、確認を求める応答の「### 設計へ移したもの」にそのまま写す。「無し」のときも見出しごと書く）:"
+MOVED_ITEMS_END = "応答に出す設計へ移したものはここまで"
 SHOWN_ITEMS_MIN = 5
 WEIGHTS = ("高", "中", "低")
 
@@ -452,6 +454,7 @@ class RQIntegrityChecker:
         self.decided_header: List[str] = []  # 1-2 の表の見出しのセル
         self.decided_rows: List[List[str]] = []  # 1-2 の表の行（セルの並び）
         self.confirmation_state: str = "節なし"
+        self.moved_items: str = ""  # 見直しで要件から設計へ移したものの表（spec_review.py shown の出力）
         self.ts_verifies: Dict[str, Set[str]] = defaultdict(set)  # RQ-TS → 検証する要件ID
         self.line_verify_ids: Dict[int, Set[str]] = {}  # 行番号 → その行の「検証する要件ID」列の ID
         self.has_verify_column: bool = False
@@ -1143,12 +1146,20 @@ class RQIntegrityChecker:
                 f"   2) {command('parts')} を実行し、分けて書かれた元の要件を全部読んで、判断を {change}/review/level.md に書く\n"
                 "   3) このチェックを実行し直す")
             return
+        run = lambda name: subprocess.run([sys.executable, str(script), name, change], cwd=str(root),
+                                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf-8',
+                                          env=dict(os.environ, PYTHONIOENCODING='utf-8'))
         for name in ('near-check', 'check'):
-            done = subprocess.run([sys.executable, str(script), name, change], cwd=str(root),
-                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf-8',
-                                  env=dict(os.environ, PYTHONIOENCODING='utf-8'))
+            done = run(name)
             if done.returncode:
                 self.issues.append(f"✗ 元の要件定義書の見直しに直すものがある（{command(name)}）\n{done.stdout.strip()}")
+        if not self.issues:
+            self.moved_items = run('shown').stdout.strip()
+
+    def print_moved_items(self):
+        """見直しに合格したとき、確認を求める応答に出す「設計へ移したもの」を出す"""
+        if self.moved_items:
+            print(f"\n{MOVED_ITEMS_BEGIN}\n{self.moved_items}\n{MOVED_ITEMS_END}")
 
     def run(self) -> bool:
         """全チェックを実行する"""
@@ -1208,6 +1219,7 @@ class RQIntegrityChecker:
             print(f"  - 受け入れテスト欠落: 0件（シナリオ {len(self.ts_verifies)} 本）")
             self.print_warnings()
             self.print_shown_decided_items()
+            self.print_moved_items()
             self.print_review_prompts()
             return 0
         else:

@@ -9,10 +9,10 @@ TOOLS = 'Read,Grep,Glob,Write,Edit,Bash(grep:*),Bash(sed -n:*),Bash(ls:*),Bash(w
 CHANGE = '.history/20261130-production-environment'
 STALE_CHANGE = '.history/20261103-opencode-model-name-rule'
 PUSH_CHANGE = '.history/20261130-app-folder-clone-and-push-gate'
-MODEL = {'W': 'claude-opus-5-5', 'P': 'claude-opus-5-5', 'Y': 'claude-opus-5-5', 'J': 'claude-opus-5-5', 'N': 'claude-opus-5-5', 'L': 'claude-opus-5-5'}  # ほかの回はすべて claude-haiku-5-5
+MODEL = {'W': 'claude-opus-5-5', 'P': 'claude-opus-5-5', 'Y': 'claude-opus-5-5', 'J': 'claude-opus-5-5', 'N': 'claude-opus-5-5', 'L': 'claude-opus-5-5', 'F': 'claude-opus-5-5'}  # ほかの回はすべて claude-haiku-5-5
 # 17 回の評価: P・Y・Z は題目ごとに無駄を探す手順、Q・V は直し漏れを探す手順（直したあと）
 BASE = {'S': 'base_stale', 'Q': 'base_stale', 'V': 'base_push', 'Y': 'base_feed', 'Z': 'base_feed',
-        'H': 'base_feed', 'J': 'base_feed', 'G': 'base_graph', 'M': 'base_samon', 'N': 'base_samon'}  # H・J・G は、写した言葉を確かめる手順
+        'H': 'base_feed', 'J': 'base_feed', 'G': 'base_graph', 'M': 'base_samon', 'N': 'base_samon', 'E': 'base_samon', 'F': 'base_samon'}  # H・J・G は、写した言葉を確かめる手順
 DENY = 'Agent,Task,WebFetch,WebSearch,Skill,Workflow'
 stopped = False
 
@@ -139,6 +139,24 @@ def one(name):
         d['check'] = '反映した' if d['applied'] else '反映していない'
         d['files'] = {p.name: p.read_text() for p in sorted((wd / 'review').glob('*.md'))}
         d['docs'] = {n: (wd / 'docs' / n).read_text() for n in ('requirements.md', 'detail_design.md')}
+    if name[0] in 'EF':  # 製品に入れた手順（spec-review.md と spec_review.py）で、samon の要件定義書と設計書の全体を見直す
+        skill, change = '.claude/skills/isdd-spec', '.history/20261229-review'
+        shutil.copytree(H.parents[1] / 'skills/isdd-spec', wd / skill)
+        (wd / change).mkdir(parents=True)
+        more = TOOLS + ''.join(f',Bash(python3 {i}{w}{skill}/scripts/spec_review.py:*)' for i in ('', '-I ') for w in ('', f'{wd}/'))
+        d['review'] = ask(wd, (H / 'product_prompt.md').read_text().replace('{CHANGE}', change), OUT / f'{name}.jsonl', None, more, 180, MODEL.get(name[0], 'claude-haiku-5-5'))
+        tool = lambda c: subprocess.run([sys.executable, f'{skill}/scripts/spec_review.py', c, change], cwd=wd, capture_output=True, text=True)
+        d['touched'] = [n for n in ('requirements.md', 'detail_design.md') if (wd / 'docs' / n).read_bytes() != (B / 'base_samon/docs' / n).read_bytes()]
+        d['answer'], d['tool'] = d['review']['result'], {}
+        for c in ('check', 'check2', 'shown', 'apply', 'remain'):  # 製品では実装後レビューが apply を実行する。ここでは実行器が行う
+            t = tool(c)
+            d['tool'][c] = [t.returncode, t.stdout + t.stderr]
+            if c in ('check', 'check2', 'apply') and t.returncode:
+                break
+        d['applied'] = d['tool'].get('apply', [1])[0] == 0
+        d['check'] = '反映した' if d['applied'] else '反映していない'
+        d['files'] = {f.name: f.read_text() for f in sorted((wd / change / 'review').glob('*.*'))}
+        d['docs'] = {n: (wd / 'docs' / n).read_text() for n in ('requirements.md', 'detail_design.md')}
     allt = [t for k in ('first', 'changes', 'topics', 'review', 'verify') for t in d.get(k, {}).get('tools', [])]
     d['outside'] = [t for t in allt if any(x in t for x in ('/Users/', 'spec_review', str(B / 'base'), '../')) and str(wd) not in t]
     (OUT / f'{name}.json').write_text(json.dumps(d, ensure_ascii=False, indent=1))
@@ -150,6 +168,6 @@ def one(name):
 OUT.mkdir(exist_ok=True)
 a = sys.argv[1:]
 jobs = int(a[a.index('--jobs') + 1]) if '--jobs' in a else 2
-names = [x for x in a if x[0] in 'ABCDSWXPQVYZHJGKLMN']
+names = [x for x in a if x[0] in 'ABCDSWXPQVYZHJGKLMNEF']
 with ThreadPoolExecutor(jobs) as ex:
     list(ex.map(one, names))

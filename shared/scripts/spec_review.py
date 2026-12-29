@@ -268,7 +268,11 @@ def check():
     edits, add, moved, bad = level()
     if not bad:
         bad = save(edits, add, moved, [])
-    return report(f'判断 {len(cells(LEVEL))}。設計へ移す {len(edits)}（段 4 は {len(moved)}）、設計に書き足す文 {len(add)}', bad)
+    code = report(f'判断 {len(cells(LEVEL))}。設計へ移す {len(edits)}（段 4 は {len(moved)}）、設計に書き足す文 {len(add)}', bad)
+    if not code and (OUT.parent / 'value_change.md').exists():  # 設計だけの変更には要件の整合チェックが無いので、応答に出す表をここで出す
+        print('\n承認を求める応答に、次の見出しと中身をそのまま写す（「無し」のときも書く）:\n\n### 設計へ移したもの\n')
+        shown()
+    return code
 
 
 def shown():

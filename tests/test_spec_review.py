@@ -94,6 +94,8 @@ class SpecReviewTest(TempDirMixin, unittest.TestCase):
         (self.tmp / DIR / 'review/level.md').write_text(A + B + C, encoding='utf-8')
         code, out = check(change + record)
         self.assertEqual(code, 0, out)
+        self.assertIn('応答に出す設計へ移したもの', out)
+        self.assertIn('| 3 | 札の色は赤・白・黄の 3 色から選べる | 札の色を選べる |', out)
         near.unlink()  # 足す行の判断が無い
         self.assertEqual(check(change + record)[0], 1)
         # 確認が済んだ文書は確かめない
@@ -117,6 +119,15 @@ class SpecReviewTest(TempDirMixin, unittest.TestCase):
             code, out = run_script('rq_integrity_checker.py', [rel], cwd=self.tmp)
             self.assertEqual(code, want, out)
             self.assertEqual('「確認の記録」の節が無い' in out, want == 1, out)
+
+    def test_value_change_shows_what_moved(self):
+        """設計だけの変更では、見直しに合格したときに、応答に写す「設計へ移したもの」を出す"""
+        self.assertNotIn('### 設計へ移したもの', self.ok('check', A + B + C))
+        write(self.tmp, DIR + '/value_change.md', '# 設計だけの変更の記録\n')
+        out = self.ok('check', A + B + C)
+        self.assertIn('### 設計へ移したもの', out)
+        self.assertIn('札の色を選べる', out)
+        self.assertNotIn('### 設計へ移したもの', self.go('check', A)[1])
 
     def test_parts_marks_lines_and_skips_glossary(self):
         self.assertIn('★（判断を書く行）は 3 行', self.ok('parts'))

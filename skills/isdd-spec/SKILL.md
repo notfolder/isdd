@@ -157,7 +157,7 @@ python3 .agents/skills/isdd-spec/scripts/isdd_settings.py
 
 ### 設計へ移したもの
 
-（変更フローだけ。`spec_review.py shown <変更のディレクトリ>` の出力。新規フローではこの見出しごと書かない）
+（変更フローだけ。`rq_integrity_checker.py` の出力の「応答に出す設計へ移したもの」の部分。「無し」のときも書く。新規フローではこの見出しごと書かない）
 
 ### 答えをもらえていないこと
 
