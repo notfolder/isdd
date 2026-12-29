@@ -49,6 +49,7 @@ LIMIT = re.compile(r'(?:最大|最小|最長|最短|最低|少なくとも|上�
                    r'|(?<![\w.])\d[\d.,]*\s?(?:つ|[a-zA-Z%]{1,3}|(?:(?!以内|以上|以下|未満)[一-龥ァ-ヶー³]){1,3})?\s?(?:以内|以上|以下|未満|まで|を超え|を割|を過ぎ|より)'
                    r'|(?<![\w.])\d[\d.,]*\s?[a-zA-Z%]{0,3}\s?〜\s?\d[\d.,]*')
 EDGE = re.compile(r'[（(]境目ではない[:：]\s*(.+?)[）)]\s*$')
+CUT = re.compile(r'（消す(?:[:：]\s*(.+))?）|消す(?:[（(:：]\s*(.+?)[）)]?)?')  # 「（消す: 理由）」と「消す（理由）」。どちらも、言葉を消す指示として読む
 KEEP, MOVE = ('2', '3', '5'), ('1', '4')
 FORM = '| R40 | 色は赤・青・緑の 3 色から選べる | 4 | 色を選べる | D120 か、足す: 種類と値: 書き足す文 |'
 
@@ -105,11 +106,33 @@ def rows(k):
     return [u for u in units(DOCS[k]) if u[0] not in header and not u[2].lstrip().startswith('```') and len(plain(u[2])) >= 8]
 
 
+def cut_of(new):
+    """(消す指示か, 理由)"""
+    m = CUT.fullmatch(new)
+    return bool(m), (m[1] or m[2] or '').strip() if m else ''
+
+
+def join(line):
+    """言葉を消した所（\\0）の前後に残った、余分な読点と句点を除く"""
+    line = re.sub(r'[、・]\0(?=[、・。）」]|\s*(?:\||$))|(?<=[|（「。\-])(\s*)\0[、・。]|(?<=。)\0。', lambda m: m[1] or '', line)
+    return line.replace('\0', '')
+
+
 def spots(body, phrase):
     """原文の中の位置。空白と ` と * の違いは見ない"""
     at = [i for i, ch in enumerate(body) if norm(ch)]
     flat, p = ''.join(body[i] for i in at), norm(phrase)
     return [(at[m.start()], at[m.start() + len(p) - 1] + 1) for m in re.finditer(f'(?={re.escape(p)})', flat)] if p else []
+
+
+def whole(body, span, phrase):
+    """直す範囲。写した言葉の端に ` か * があれば、原文の端の同じ記号も含める（含めないと、記号が 1 つ余る）"""
+    (a, b), p = span, phrase.strip()
+    for c in re.match(r'[`*]*', p)[0][::-1]:
+        a -= a > 0 and body[a - 1] == c
+    for c in re.search(r'[`*]*$', p)[0]:
+        b += b < len(body) and body[b] == c
+    return a, b
 
 
 def hints(t):
@@ -232,8 +255,8 @@ def level():
             continue
         if len([x for x in re.split(r'。', old) if x.strip()]) > 1:
             say('1 つの判断で取り上げるのは 1 文まで。文ごとに行を分け、見える動きが残るように 1 文ずつ決める')
-        cut = re.fullmatch(r'（消す(?:[:：]\s*(.+))?）', new)
-        if cut and not cut[1]:
+        cut, reason = cut_of(new)
+        if cut and not reason:
             say('（消す: 理由）の形で、この言葉が消えても、利用者にも運営者にも何も変わって見えない理由を書く。見える動きがあるなら、内部の名前だけを言い換えて残す')
         fresh = '' if cut else new
         out = limits(old, fresh)
@@ -259,7 +282,7 @@ def level():
         gone = lost(old, fresh, home)
         if gone:
             say(f'消える言葉: {"、".join(gone)}\n    直す前: {old}\n    直した後: {new}\n    設計: {home[:300]}')
-        edits.append((k, *s[0], fresh))
+        edits.append((k, *whole(text[k], s[0], old), fresh))
         if a and (a[1], a[2]) not in add:
             add.append((a[1], a[2]))
         if step == '4':
@@ -298,10 +321,12 @@ def save(e1, add, moved, e2):
         for n in range(k[1] - 1, k[1] + text[k].count('\n')):
             s = spots(new[k[0]][n], text[k][a:b])
             if len(s) == 1:
-                new[k[0]][n] = new[k[0]][n][:s[0][0]] + to + new[k[0]][n][s[0][1]:]
+                s = [whole(new[k[0]][n], s[0], text[k][a:b])]
+                new[k[0]][n] = new[k[0]][n][:s[0][0]] + (to or '\0') + new[k[0]][n][s[0][1]:]
                 break
         else:
             bad.append(f'{k[0]}{k[1]}: 行をまたぐ言葉なので反映できない。1 行の中の言葉に分ける')
+    new = {k: [join(l) for l in v] for k, v in new.items()}
     if not bad:
         # nth は、同じ文の行が何行かあるときに、その何番目かと全部の数
         lines = [{'doc': k, 'before': a, 'after': b, 'nth': [raw[k][:i].count(a), raw[k].count(a)]} for k in DOCS for i, (a, b) in enumerate(zip(raw[k], new[k])) if a != b]
@@ -320,7 +345,7 @@ def check():
     old, wrong = outdated('R', edits, LEVEL)
     bad += wrong
     if not bad:
-        bad = save(edits, add, moved, old)
+        bad = save(edits, add, moved, old) or reread('R', old)
     code = report(f'判断 {len(cells(LEVEL))}。設計へ移す {len(edits)}（段 4 は {len(moved)}）、設計に書き足す文 {len(add)}、変更に合わせて直す {len(old)}', bad)
     if not code and (OUT.parent / 'value_change.md').exists():  # 設計だけの変更には要件の整合チェックが無いので、応答に出す表をここで出す
         print('\n承認を求める応答に、次の見出しと中身をそのまま写す（「無し」のときも書く）:\n\n### 設計へ移したもの\n')
@@ -333,12 +358,12 @@ def shown():
     top, edges, rest = [], [], []
     for k, (old, step, new, to), _, _ in cells(LEVEL):
         if step in MOVE:
-            cut = re.fullmatch(r'（消す(?:[:：]\s*(.+))?）', new)
+            cut, reason = cut_of(new)
             edge, to = EDGE.search(to), EDGE.sub('', to).strip()
             m = re.fullmatch(r'D(\d+)', to)
             place = f'{DOCS["D"]} {to[1:]} 行' if m and int(m[1]) in text else to
             place += f'（境目ではない: {edge[1]}）' if edge else ''
-            (top if cut else edges if edge else rest).append(f'| {k[1]} | {old} | {"消す（" + (cut[1] or "") + "）" if cut else new} | {place} |')
+            (top if cut else edges if edge else rest).append(f'| {k[1]} | {old} | {"消す（" + reason + "）" if cut else new} | {place} |')
     ask = [f'| {k[1]} | {old} | {to} |' for k, (old, step, _, to), _, _ in cells(LEVEL) if step == '5']
     first = len(top) + len(edges)
     both, head = top + edges + rest, '| 要件定義書の行 | 元の言葉 | 直したあと | 設計の置き場所 |\n|---|---|---|---|\n'
@@ -436,7 +461,7 @@ def fixes():
         gone = lost(old, new, home)
         if gone:
             bad.append(f'{at}: 消える言葉: {"、".join(gone)}\n    直す前: {old}\n    直した後: {new}\n    値を置いた所: {home[:300]}')
-        edits.append((k, *s[0], new))
+        edits.append((k, *whole(text[k], s[0], old), new))
         used.append((at, old, new, home_row(t)))
     after = dict(text)
     for k, a, b, new in sorted(edits, key=lambda x: (x[0], -x[1])):
@@ -464,7 +489,7 @@ def check2():
     late, wrong = outdated('D', edits, FIX)
     bad += wrong
     if not bad:
-        bad = save(e1, add, moved, old + edits + late)
+        bad = save(e1, add, moved, old + edits + late) or reread('D', late)
     return report(f'設計の写しの行 {len(found()[0])}。直す {len(edits)}、変更に合わせて直す {len(late)}', bad)
 
 
@@ -758,7 +783,10 @@ def outdated(k, others, source):
         if not new or not re.search(r'C\d+|change_|行', why):
             say(f'直したあとの言葉か、根拠（変更の文書のファイル名と行番号）が無い。形: {STALE_FORM}')
             continue
-        cut = re.fullmatch(r'（消す[:：]\s*.+?）', new)
+        cut, reason = cut_of(new)
+        if cut and not reason:
+            say('（消す: 理由）の形で、消す理由を書く')
+            continue
         if not cut and norm(old) in norm(new):
             say(f'「{old[:60]}」が、直したあとの言葉にもそのまま残っている。間違いを直さずに、書き足しているだけ。変更のあとも間違いにならないなら「合っている」にする。間違いになるなら、間違いになる部分だけを取り上げて書き換える')
             continue
@@ -768,11 +796,29 @@ def outdated(k, others, source):
         if any(x[0] == (k, n) and x[1] < s[0][1] and s[0][0] < x[2] for x in edits):
             say('同じ言葉を 2 回直している')
             continue
-        edits.append(((k, n), *s[0], '' if cut else new))
+        edits.append(((k, n), *whole(text[n], s[0], old), '' if cut else new))
     left = [f'{k}{n}' for n in todo if n not in done]
     if left:
         bad.append(f'{STALE} に判断の無い行 {len(left)} 行: {" ".join(left[:60])}' + (' …' if len(left) > 60 else ''))
     return edits, bad
+
+
+def reread(k, edits):
+    """変更に合わせて直した行の、直したあとの文を 1 回は読ませる。前に見せたときから変わっていない行は出さない"""
+    f, want = OUT / 'stale' / f'after_{k}.json', {x[0][1] for x in edits}
+    if not want:
+        return []
+    lines = {l['before']: l['after'] for l in json.loads((OUT / 'tidy.json').read_text(encoding='utf-8'))['lines'] if l['doc'] == k}
+    now = {f'{k}{n}': [(l, lines[l]) for l in t.split('\n') if l in lines] for n, _, t in units(DOCS[k]) if n in want}
+    now = {i: '\n'.join(b for _, b in v) for i, v in now.items()}
+    seen = json.loads(f.read_text(encoding='utf-8')) if f.exists() else {}
+    fresh = [i for i in now if seen.get(i) != now[i]]
+    f.write_text(json.dumps(now, ensure_ascii=False, indent=1), encoding='utf-8')
+    if not fresh:
+        return []
+    print(f'直したあとの行 {len(fresh)} 行:')
+    print('\n'.join(f'{i}: {now[i].strip() if now[i].strip(" -") else "（行ごと消える）"}' for i in fresh))
+    return [f'上の {len(fresh)} 行を 1 行ずつ読み、変更の文書と比べる。①文の途中で切れていないか ②変更のあとに間違いになる言葉が、まだ残っていないか ③変更のあとも正しい決まりまで消していないか。直すものがあれば {STALE} の判断を直す。読み終えたら、同じコマンドをもう一度実行する（直していない行は、もう出ない）']
 
 
 COMMANDS = {'near': near, 'near-check': near_check, 'parts': parts, 'check': check, 'shown': shown, 'copies': copies, 'check2': check2, 'stale': lambda: stale('R'), 'stale2': lambda: stale('D'), 'apply': apply, 'remain': remain}

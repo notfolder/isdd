@@ -387,6 +387,7 @@ class SpecReviewTest(TempDirMixin, unittest.TestCase):
         self.assertIn('changes.md', out)
         found = self.stale(rules=self.RULE, judged={'R6': '古くなる | 名札の文字を変えられる | 名札の絵を選べる | change_requirements.md 5 行'})
         self.assertIn('R6', found)
+        self.go('check')  # 1 回目は、直したあとの行を見せて止まる
         self.assertIn('変更に合わせて直す 1', self.ok('check'))
         self.assertIn('| 6 | 名札の文字を変えられる | 名札の絵を選べる |', self.ok('shown'))
         self.ok('apply')
@@ -416,6 +417,7 @@ class SpecReviewTest(TempDirMixin, unittest.TestCase):
         self.assertIn('まだ探していない', self.go('check2', fix=F)[1])
         self.stale('stale2', '| C01 | 保存は 1 件ずつ行う | change_detail_design.md 5 行 |\n',
                    {'D13': '古くなる | 保存はまとめて行う | （消す: 1 件ずつの行に置き換わる） | C01'})
+        self.assertIn('（行ごと消える）', self.go('check2')[1])
         self.assertIn('変更に合わせて直す 1', self.ok('check2'))
         self.ok('apply')
         self.assertNotIn('まとめて', self.doc('detail_design.md'))
@@ -426,9 +428,57 @@ class SpecReviewTest(TempDirMixin, unittest.TestCase):
         for old, new, want in (('名札の文字を変えられる', '名札の文字を変えられる。絵も選べる', 1), ('変えられる', '変えられず、絵を選ぶ', 0)):
             (self.tmp / DIR / 'review/stale.md').unlink(missing_ok=True)
             self.stale(rules=self.RULE, judged={'R6': f'古くなる | {old} | {new} | C01'})
-            code, out = self.go('check', A + B + C)
+            self.go('check', A + B + C)
+            code, out = self.go('check')
             self.assertEqual(code, want, out)
             self.assertEqual('書き足しているだけ' in out, want == 1, out)
+
+    def test_fixed_lines_are_shown_once(self):
+        self.renamed()
+        self.stale(rules=self.RULE, judged={'R6': '古くなる | 名札の文字 | 名札の絵 | C01'})
+        code, out = self.go('check', A + B + C)
+        self.assertEqual(code, 1, out)
+        self.assertIn('R6: - 名札の絵を変えられる', out)
+        self.assertNotIn('直したあとの行', self.ok('check'))
+        f = self.tmp / DIR / 'review/stale.md'
+        f.write_text(f.read_text(encoding='utf-8').replace('名札の絵', '名札の図'), encoding='utf-8')
+        self.assertIn('R6: - 名札の図を変えられる', self.go('check')[1])
+        self.ok('check')
+
+    def test_words_are_deleted_in_either_form(self):
+        line = '- 名札は文字、色、絵、枠、大きさを変えられる。文字は太くできる。'
+        self.put(rq=RQ.replace('- 名札の文字を変えられる', line))
+        self.renamed()
+        for old, form, want in (('色', '（消す: やめる）', '文字、絵、枠、大きさを'), ('色', '消す（やめる）', '文字、絵、枠、大きさを'),
+                                ('文字は太くできる。', '消す: やめる', '大きさを変えられる。'), ('文字は太くできる', '消す（やめる）', '大きさを変えられる。')):
+            (self.tmp / DIR / 'review/stale.md').unlink(missing_ok=True)
+            self.stale(rules=self.RULE, judged={'R6': f'古くなる | {old} | {form} | C01'})
+            self.go('check', A + B + C + '| R6 | 全部 | 2 | | |\n')
+            self.ok('check')
+            (self.tmp / DIR / 'review/applied.md').unlink(missing_ok=True)
+            before = self.doc('requirements.md'), self.doc('detail_design.md')
+            self.ok('apply')
+            got = self.doc('requirements.md').split('\n')[5]
+            self.assertIn(want, got)
+            self.assertNotRegex(got, '消す|、、|。。')
+            self.put(*before)
+        self.stale(rules=self.RULE, judged={'R6': '古くなる | 色 | （消す） | C01'})
+        self.assertIn('消す理由を書く', self.go('check')[1])
+        # 書き分けの見直しでも、指示の文字を要件に書かない
+        (self.tmp / DIR / 'change_requirements.md').unlink()
+        self.put(RQ, DS)
+        self.ok('check', A + B + '| R5 | 保存は `save.tmp` へ書いてから置き換えるので、途中で止まっても元の内容が残る | 1 | 消す（画面に出ない） | 足す: 6. 保存: 保存は `save.tmp` へ書いてから置き換えるので、途中で止まっても元の内容が残る |\n')
+        self.assertNotIn('消す（', (self.tmp / DIR / 'review/tidy.json').read_text(encoding='utf-8'))
+
+    def test_code_marks_are_not_left_behind(self):
+        self.put(rq=RQ.replace('- 名札の文字を変えられる', '- 名札は `text` と `color` を持つ'))
+        self.renamed()
+        self.stale(rules=self.RULE, judged={'R6': '古くなる | `text` と | `icon` と | C01'})
+        judge = A + B + C + '| R6 | 全部 | 2 | | |\n'
+        self.go('check', judge)
+        self.ok('check')
+        self.ok('apply')
+        self.assertIn('- 名札は `icon` と `color` を持つ\n', self.doc('requirements.md'))
 
     def test_stale_fix_needs_words_reason_and_no_overlap(self):
         self.renamed()

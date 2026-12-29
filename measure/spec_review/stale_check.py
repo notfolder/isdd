@@ -10,4 +10,4 @@ if sys.argv[1] == 'save':
     a, b = s.outdated('R', [], s.LEVEL), s.outdated('D', [], s.FIX)
     sys.exit(s.report(f'直す {len(a[0]) + len(b[0])}', a[1] + b[1] or s.save([], [], [], a[0] + b[0])))
 edits, bad = s.outdated(sys.argv[1], [], s.LEVEL)
-sys.exit(s.report(f'変更に合わせて直す {len(edits)}', bad))
+sys.exit(s.report(f'変更に合わせて直す {len(edits)}', bad or s.save([], [], [], edits) or s.reread(sys.argv[1], edits)))

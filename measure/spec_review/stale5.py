@@ -47,6 +47,8 @@ def one(g, name):
         d[step] = [r.returncode, r.stdout + r.stderr]
         if r.returncode:
             break
+    log = wd / change / 'review/applied.md'
+    d['applied'] = log.read_text() if log.exists() else ''
     d['docs'] = {k: (wd / 'docs' / f'{k}.md').read_text() for k in DOC.values()}
     d['outside'] = [t for k in 'RD' for t in d.get(k, {}).get('tools', []) if any(x in t for x in ('/Users/', 'after_', '../', 'stale4/base', 'stale4/out')) and str(wd) not in t]
     out.write_text(json.dumps(d, ensure_ascii=False, indent=1))
@@ -87,6 +89,13 @@ def score(nums, read=False):
                         print(f'\n## {v}{n} {doc} {x}\n元: {old[doc][x - 1]}')
                     for y in j:
                         print(f'  {v}{n} {doc} {x}: ' + (' | '.join(y) if read else y[0]))
+            if read:  # 正解の行の、直したあとの文
+                log = d['docs']
+                fixed = re.findall(r'^直す前: (.*)\n直した後: (.*)$', d.get('applied', ''), re.M)
+                for doc, lines in truth.items():
+                    for x in lines:
+                        after = [b for a, b in fixed if a == old[doc][x - 1]]
+                        print(f'  直した後 {v}{n} {doc} {x}: {after[0] if after else "変えていない" if old[doc][x - 1] in log[doc].splitlines() else "?"}')
             hit = [k for k, j in got.items() if any(y[0] == '古くなる' for y in j)]
             same = sum(old[k][x - 1] in new[k] for k, x in hit)
             all_, stay = all_ + len(hit), stay + same
