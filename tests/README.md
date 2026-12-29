@@ -55,6 +55,7 @@
 |---|---|---|
 | 手掛かりのある行に判断が無ければ問題にする。用語の節と、この変更が消す要件は対象にしない | spec_review | `test_no_judgement`、`test_parts_marks_lines_and_skips_glossary`、`test_requirement_deleted_by_this_change_is_skipped` |
 | 要件から消える値が設計に無ければ問題にする。値を置けなければ正本を変えない | spec_review | `test_value_not_in_design`、`test_value_is_not_removed_when_it_cannot_be_placed` |
+| 元の要件は 1 つ分ずつ書き出し、その分の判断が合格するまで次を出さない | spec_review | `test_parts_come_one_at_a_time` |
 | 上限・範囲などをぼかした言い方に変えない | spec_review | `test_vague_words` |
 | 1 つの判断は 1 文まで。文を消せるのは段 1 だけで、理由を書く。段 3 と 5 も理由を書く | spec_review | `test_one_sentence_and_reason_to_delete`、`test_level4_cannot_be_deleted`、`test_no_destination_or_reason` |
 | 移した値は設計書の「種類と値」に置く。無ければ 4-2 に作る。設計に値を決めている行がもうあれば、その行を使う | spec_review | `test_values_section_is_made_in_4_2`、`test_moved_value_goes_to_the_values_section`、`test_value_already_in_design` |

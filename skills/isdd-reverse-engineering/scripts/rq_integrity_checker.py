@@ -1143,7 +1143,7 @@ class RQIntegrityChecker:
             self.issues.append(
                 "✗ 元の要件定義書の見直しが終わっていない: 確認を求める前に、この応答の中で続けて行う（spec-review.md の 1 と 2）\n"
                 f"   1) {command('near')} を実行し、足す行ごとの判断を {change}/review/near_decided.md に書く\n"
-                f"   2) {command('parts')} を実行し、分けて書かれた元の要件を全部読んで、判断を {change}/review/level.md に書く\n"
+                f"   2) {command('parts')} を実行し、書き出された 1 つ分の判断を {change}/review/level.md に書く。「全…個の判断がそろった」と出るまで繰り返す\n"
                 "   3) このチェックを実行し直す")
             return
         run = lambda name: subprocess.run([sys.executable, str(script), name, change], cwd=str(root),

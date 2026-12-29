@@ -129,8 +129,32 @@ class SpecReviewTest(TempDirMixin, unittest.TestCase):
         self.assertIn('札の色を選べる', out)
         self.assertNotIn('### 設計へ移したもの', self.go('check', A)[1])
 
+    def test_parts_come_one_at_a_time(self):
+        """前の分の判断が合格するまで次の分を書き出さない。全部を書き出すまで check は合格しない"""
+        rq = '# 要件定義書\n## 3. 機能\n' + ''.join(f'- 機能その {i} は {i + 2} 件まで送れる\n' for i in range(250))
+        self.put(rq)
+        level = lambda a, b: ''.join(f'| R{n} | 全部 | 2 | | |\n' for n in range(a, b))
+        made = lambda: sorted(p.name for p in (self.tmp / DIR / 'review/level').glob('*.md'))
+        self.assertIn('全 3 個のうち 1 個目', self.ok('parts'))
+        self.assertEqual(made(), ['01.md'])
+        code, out = self.go('parts', level(3, 100))
+        self.assertEqual((code, made()), (1, ['01.md']), out)
+        self.assertIn('R100: 判断の無い手掛かり', out)
+        self.assertNotIn('R200', out)
+        self.assertIn('2 個目', self.ok('parts', level(3, 123)))
+        self.assertEqual(made(), ['01.md', '02.md'])
+        code, out = self.go('check', level(3, 253))
+        self.assertEqual(code, 1, out)
+        self.assertIn('3 個のうち 2 個しか書き出していない', out)
+        self.assertIn('判断がそろった', self.ok('parts'))
+        self.assertEqual(made(), ['01.md', '02.md', '03.md'])
+        self.ok('check')
+
     def test_parts_marks_lines_and_skips_glossary(self):
         self.assertIn('★（判断を書く行）は 3 行', self.ok('parts'))
+        self.assertIn('判断の無い手掛かり', self.go('parts', A)[1])
+        self.assertIn('判断がそろった', self.go('parts', A + B + C)[1])
+        self.go('parts', '')
         text = (self.tmp / DIR / 'review/level/01.md').read_text(encoding='utf-8')
         self.assertIn('★R3', text)
         self.assertIn('\nR6', text)

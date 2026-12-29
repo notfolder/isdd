@@ -7,7 +7,8 @@
 コマンド（読み書きするのは <変更のディレクトリ>/review/ の下。正本を書き換えるのは apply だけ）:
   near        変更の文書の [追加] の行ごとに、似た既存の要件・設計を near.md に並べる
   near-check  near_decided.md に、「既存を直す」か「新しく足す」かの判断が全部あるかを確かめる
-  parts       元の要件定義書を、行番号と手掛かり（数、名前の並び、作り方の名前、文言）を付けて level/NN.md に分けて書く
+  parts       元の要件定義書を、行番号と手掛かり（数、名前の並び、作り方の名前、文言）を付けて、1 つ分だけ level/NN.md に書く。
+              その分の判断を level.md に書いてもう一度実行すると、合格していれば次の分を書く
   check       level.md に、手掛かりのある行の判断があり、消える値が設計のどこかに入るかを確かめる
   shown       要件の確認の応答に出す「設計へ移したもの」の表を出す
   copies      設計へ移す値と同じ値が書いてある設計書の行を copies.md に並べる
@@ -119,17 +120,34 @@ def scope():
     return [r for r in rows('R') if not SKIP.search(r[1]) and own(r[2]) not in gone]
 
 
+def part(n):
+    return OUT / 'level' / f'{n:02}.md'
+
+
 def parts():
-    d, n, r = OUT / 'level', 0, scope()
-    d.mkdir(parents=True, exist_ok=True)
-    for i in range(0, len(r), SIZE):
-        n, head, s = n + 1, None, ''
-        for line, h, text in r[i:i + SIZE]:
+    """1 つ分（SIZE 行）ずつ書き出す。前の分の判断が合格するまで次を書かない。まとめて読んで判断すると、見落としが増えるため"""
+    r = scope()
+    groups = [r[i:i + SIZE] for i in range(0, len(r), SIZE)] or [[]]
+    part(1).parent.mkdir(parents=True, exist_ok=True)
+    known, bad, first = {x[0] for x in r}, level()[3], not cells(LEVEL)
+    line = lambda b: int(re.match(r'[RD](\d+)', b)[1])
+    for n, g in enumerate(groups, 1):
+        fresh, head, s = not part(n).exists(), None, ''
+        for at, h, text in g:
             if h != head:
                 s, head = s + f'\n## {h}\n', h
-            s += f'{"★" if hints(text) else ""}R{line}: {text}\n'
-        (d / f'{n:02}.md').write_text(s, encoding='utf-8')
-    print(f'{d}/01.md〜{n:02}.md に {len(r)} 行を書いた。★（判断を書く行）は {sum(bool(hints(x[2])) for x in r)} 行')
+            s += f'{"★" if hints(text) else ""}R{at}: {text}\n'
+        part(n).write_text(s, encoding='utf-8')
+        mine = {x[0] for x in g}
+        left = [b for b in bad if line(b) in mine or not fresh and line(b) not in known]
+        if not left:
+            continue
+        print(f'{part(n)} に {len(g)} 行を書いた（全 {len(groups)} 個のうち {n} 個目）。★（判断を書く行）は {sum(bool(hints(x[2])) for x in g)} 行')
+        if fresh or first:
+            print(f'この分だけを読んで {LEVEL} に判断を書き足し、もう一度 parts を実行する')
+            return 0
+        return report(f'{n} 個目の判断に直すものがある。直してもう一度 parts を実行する', left)
+    print(f'全 {len(groups)} 個の判断がそろった。次は check を実行する')
     return 0
 
 
@@ -265,6 +283,10 @@ def save(e1, add, moved, e2):
 
 
 def check():
+    count = math.ceil(len(scope()) / SIZE)
+    if count > 1 and not part(count).exists():
+        done = sum(part(n).exists() for n in range(1, count + 1))
+        return report('判断がそろっていない', [f'元の要件定義書の {count} 個のうち {done} 個しか書き出していない。parts を実行して、1 個ずつ判断を書く'])
     edits, add, moved, bad = level()
     if not bad:
         bad = save(edits, add, moved, [])
