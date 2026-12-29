@@ -110,8 +110,10 @@ class SpecReviewTest(TempDirMixin, unittest.TestCase):
         head = '# 変更要件定義書\n\n### 1-2. 依頼に無く自分で決めた項目\n\n'
         body = '\n## 2. 業務\n\n| `RQ-BK-SHARE` [追加] | 共有する |\n| `RQ-NF-SHARE` [追加] | 1 分で送る | `RQ-BK-SHARE` |\n'
         table = '| 項目 | 決めた内容 | 根拠 |{} 承認 |\n|---|---|---|{}---|\n| 時間 | 1 分 | 最小案 |{} 未確認 |\n'
-        cases = ((True, 1, '無し\n'), (False, 0, '無し\n'), (False, 0, table.format('', '', '')),
-                 (False, 1, table.format(' 重さ |', '---|', ' 低 |')))
+        # 以前の版で作った文書には、設計の見直しで review/ ができたあとも、節を求めない（確定済みの文書を書き換えさせないため）
+        cases = ((True, 0, '無し\n'), (False, 0, '無し\n'), (True, 0, table.format('', '', '')),
+                 (False, 0, table.format('', '', '')), (False, 1, table.format(' 重さ |', '---|', ' 低 |')),
+                 (True, 1, table.format(' 重さ |', '---|', ' 低 |')))
         for folder, want, decided in cases:
             review = self.tmp / DIR / 'review'
             review.mkdir(exist_ok=True) if folder else (review.exists() and review.rmdir())

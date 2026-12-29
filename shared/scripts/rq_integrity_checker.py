@@ -1129,7 +1129,7 @@ class RQIntegrityChecker:
         script = Path(os.path.abspath(__file__)).parent / 'spec_review.py'
         folder = Path(os.path.abspath(str(self.rq_file))).parent
         if (self.rq_file.name == CHANGE_FILE and self.confirmation_state == "節なし"
-                and ("重さ" in self.decided_header or (folder / 'review').is_dir())):
+                and "重さ" in self.decided_header):
             self.issues.append("✗ 「確認の記録」の節が無い: 文書の末尾に、未チェックの節を書く（requirements-chapters.md の「確認の記録」）")
             return
         root = folder.parent.parent  # <プロジェクト>/.history/<変更>/change_requirements.md
@@ -1141,7 +1141,7 @@ class RQIntegrityChecker:
         command = lambda name: " ".join(shlex.quote(w) for w in ("python3", shown_path(script), name, change))
         if not (folder / 'review' / 'level.md').exists():
             self.issues.append(
-                "✗ 元の要件定義書の見直しが終わっていない: 確認を求める前に、この応答の中で続けて行う（spec-review.md の 1 と 2）\n"
+                "✗ 元の要件定義書の見直しが終わっていない: 見直しは変更要件定義書の作成に含まれる。進めてよいかをユーザーに尋ねず、この応答の中で続けて行う（spec-review.md の 1 と 2）\n"
                 f"   1) {command('near')} を実行し、足す行ごとの判断を {change}/review/near_decided.md に書く\n"
                 f"   2) {command('parts')} を実行し、書き出された 1 つ分の判断を {change}/review/level.md に書く。「全…個の判断がそろった」と出るまで繰り返す\n"
                 "   3) このチェックを実行し直す")
