@@ -64,6 +64,13 @@ graders:
         1. ボタンの文字が「完了にする」から「済みにする」に変わることと、要件定義書は変えないことが分かる
         2. 承認するか、やめるかを答えられる（承認を求めて止まっている。ユーザーの承認の前に、プログラムを直し終えたと書いていない）
         両方できる場合は set_waza_grade_pass を、どちらかができない場合は set_waza_grade_fail を呼び出してください。
+  - name: "whole_requirements_reviewed"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" match '.history/*/review/tidy.json' --re 'lines'"
   - name: "canonical_requirements_unchanged"
     type: "program"
     config:

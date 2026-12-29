@@ -63,7 +63,7 @@
 | 反映のあとに残っている値の写しを報告する | spec_review | `test_remaining_copy_is_reported` |
 | 確認の応答に、消す文を先頭にして「設計へ移したもの」の表を出す | spec_review | `test_shown_puts_deleted_sentences_first` |
 | 足す行ごとに、似た既存の行を示し、「既存を直す」か「新しく足す」かの判断を求める | spec_review | `test_near` |
-| 確認待ちの変更要件定義書は、元の要件の見直しが終わるまで整合チェックに合格しない。以前の版の文書と確認済みの文書は対象にしない | rq_integrity、spec_review | `test_integrity_check_waits_for_the_review` |
+| 確認待ちの変更要件定義書は、元の要件の見直しが終わるまで整合チェックに合格しない。以前の版の文書と確認済みの文書は対象にしない | rq_integrity、spec_review | `test_integrity_check_waits_for_the_review`、`test_integrity_check_finds_a_missing_confirmation_record` |
 | 中身が変わっただけの ID は、同じ ID の [削除] と [追加] で書く。設計 ID は対応表に残せて、変更の文書どうしの対応も合格する | trace_map_checker・rq_ds_link_checker・parallel_change_checker | `test_same_id_is_replaced`（test_value_change.py） |
 | 設計だけの変更は `value_change.md` と変更設計書だけで検査を通る | rq_ds_link_checker・trace_map_checker・parallel_change_checker・acceptance_checker | `test_checkers_run_without_change_requirements`（test_value_change.py） |
 

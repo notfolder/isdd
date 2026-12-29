@@ -44,6 +44,8 @@ RQ Integrity Checker Script
   change_requirements.md で「確認の記録」が未チェックのとき、ほかの問題が 0 件になったら、同じフォルダの spec_review.py の
   near-check と check を実行し、合格しなければ問題にして、次に実行するコマンドを出す。確認を求める前に見直しを終わらせるため。
   「確認の記録」がチェック済みか節の無い文書、spec_review.py か正本が無いときは確かめない。
+  ただし、節の無い change_requirements.md に、今の版の書き方の印（1-2 の表の「重さ」の列か、review/ のフォルダ）があれば、
+  節の書き忘れとして問題にする（以前の版の文書とみなすと、見直しと画面イメージの検査を飛ばすため）。
 
 自分で決めた項目の承認（requirements-chapters.md の 1-2）:
   「1-2. 依頼に無く自分で決めた項目」の表に「承認」の列があれば、行の数と「未確認」の行の数を出力に書く。
@@ -1123,6 +1125,10 @@ class RQIntegrityChecker:
         """確認を求める前の変更要件定義書で、元の要件定義書の全体の見直しが終わっているかを確かめる（spec-review.md の 1 と 2）"""
         script = Path(os.path.abspath(__file__)).parent / 'spec_review.py'
         folder = Path(os.path.abspath(str(self.rq_file))).parent
+        if (self.rq_file.name == CHANGE_FILE and self.confirmation_state == "節なし"
+                and ("重さ" in self.decided_header or (folder / 'review').is_dir())):
+            self.issues.append("✗ 「確認の記録」の節が無い: 文書の末尾に、未チェックの節を書く（requirements-chapters.md の「確認の記録」）")
+            return
         root = folder.parent.parent  # <プロジェクト>/.history/<変更>/change_requirements.md
         docs = [root / 'docs' / name for name in ('requirements.md', 'detail_design.md')]
         if (self.rq_file.name != CHANGE_FILE or self.confirmation_state != "未チェック"

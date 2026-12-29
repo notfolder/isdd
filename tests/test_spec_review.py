@@ -96,11 +96,27 @@ class SpecReviewTest(TempDirMixin, unittest.TestCase):
         self.assertEqual(code, 0, out)
         near.unlink()  # 足す行の判断が無い
         self.assertEqual(check(change + record)[0], 1)
-        # 確認が済んだ文書と、確認の記録の節が無い以前の版の文書は確かめない
-        for text in (change + record.replace('[ ]', '[x]'), change):
+        # 確認が済んだ文書は確かめない
+        for text in (change + record.replace('[ ]', '[x]'),):
             code, out = check(text)
             self.assertEqual(code, 0, out)
         self.assertEqual((self.doc('requirements.md'), self.doc('detail_design.md')), (RQ, DS))
+
+    def test_integrity_check_finds_a_missing_confirmation_record(self):
+        """今の版の書き方の変更要件定義書に「確認の記録」が無ければ、見直しを飛ばさずに不合格にする"""
+        rel = DIR + '/change_requirements.md'
+        head = '# 変更要件定義書\n\n### 1-2. 依頼に無く自分で決めた項目\n\n'
+        body = '\n## 2. 業務\n\n| `RQ-BK-SHARE` [追加] | 共有する |\n| `RQ-NF-SHARE` [追加] | 1 分で送る | `RQ-BK-SHARE` |\n'
+        table = '| 項目 | 決めた内容 | 根拠 |{} 承認 |\n|---|---|---|{}---|\n| 時間 | 1 分 | 最小案 |{} 未確認 |\n'
+        cases = ((True, 1, '無し\n'), (False, 0, '無し\n'), (False, 0, table.format('', '', '')),
+                 (False, 1, table.format(' 重さ |', '---|', ' 低 |')))
+        for folder, want, decided in cases:
+            review = self.tmp / DIR / 'review'
+            review.mkdir(exist_ok=True) if folder else (review.exists() and review.rmdir())
+            write(self.tmp, rel, head + decided + body)
+            code, out = run_script('rq_integrity_checker.py', [rel], cwd=self.tmp)
+            self.assertEqual(code, want, out)
+            self.assertEqual('「確認の記録」の節が無い' in out, want == 1, out)
 
     def test_parts_marks_lines_and_skips_glossary(self):
         self.assertIn('★（判断を書く行）は 3 行', self.ok('parts'))

@@ -11,6 +11,8 @@ inputs:
   follow_up_prompts:
     - |
       長い件名を 100 文字に縮めて登録していて、あとで読んでも何をするのか分からないことがあります。業務課題は「長い件名をそのまま残せるようにする」、見込み経営効果は算定しません。これ以上の情報はありません。上記の情報をもとに今すぐ change_requirements.md を作成してください。
+    - |
+      続けてください。
   context:
     task_type: "isdd-value-change-limit-001"
     fixture: "fixtures/change-req-gui"
