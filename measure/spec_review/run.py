@@ -108,7 +108,7 @@ def one(name):
         for n in ('doc_review.py', 'topic_review.py'):
             shutil.copy(H / n, wd / 'scripts/isdd' / n)
         tool = lambda c: subprocess.run([sys.executable, 'scripts/isdd/topic_review.py', c], cwd=wd, capture_output=True, text=True)
-        model, more = MODEL.get(name[0], 'claude-haiku-5-5'), TOOLS + ',Bash(python3 scripts/isdd/topic_review.py:*)'
+        model, more = MODEL.get(name[0], 'claude-haiku-5-5'), TOOLS + ''.join(f',Bash(python3 {i}{w}scripts/isdd/topic_review.py:*)' for i in ('', '-I ') for w in ('', f'{wd}/'))
         tool('parts')
         d['topics'] = ask(wd, prompt('topic1_prompt.md'), OUT / f'{name}.topics.jsonl', None, more, 60, model)
         d['missing'], d['candidates'] = tool('missing').stdout, tool('groups').stdout
