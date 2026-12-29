@@ -9,7 +9,7 @@ TOOLS = 'Read,Grep,Glob,Write,Edit,Bash(grep:*),Bash(sed -n:*),Bash(ls:*),Bash(w
 CHANGE = '.history/20261130-production-environment'
 STALE_CHANGE = '.history/20261103-opencode-model-name-rule'
 PUSH_CHANGE = '.history/20261130-app-folder-clone-and-push-gate'
-MODEL = {'W': 'claude-opus-5-5', 'P': 'claude-opus-5-5', 'Y': 'claude-opus-5-5', 'J': 'claude-opus-5-5'}  # ほかの回はすべて claude-haiku-5-5
+MODEL = {'W': 'claude-opus-5-5', 'P': 'claude-opus-5-5', 'Y': 'claude-opus-5-5', 'J': 'claude-opus-5-5', 'L': 'claude-opus-5-5'}  # ほかの回はすべて claude-haiku-5-5
 # 17 回の評価: P・Y・Z は題目ごとに無駄を探す手順、Q・V は直し漏れを探す手順（直したあと）
 BASE = {'S': 'base_stale', 'Q': 'base_stale', 'V': 'base_push', 'Y': 'base_feed', 'Z': 'base_feed',
         'H': 'base_feed', 'J': 'base_feed', 'G': 'base_graph'}  # H・J・G は、写した言葉を確かめる手順
@@ -115,6 +115,19 @@ def one(name):
         d['review'] = ask(wd, prompt('topic2_prompt.md'), OUT / f'{name}.jsonl', d['topics']['sid'], more, 60, model)
         d['check'], d['answer'], d['review']['result'] = tool('check').stdout, d['review']['result'], tool('list').stdout
         d['files'] = {n: (wd / 'review' / n).read_text() for n in ('topics.md', 'groups.md', 'dup.md') if (wd / 'review' / n).exists()}
+    if name[0] in 'KL':  # 直す段。K は G（graph-mcp-gateway、Haiku）、L は J（feed-reader、Opus 5.5）の同じ番号の回の、同じ会話と作業フォルダで続ける
+        src = json.loads((OUT / f'{dict(K="G", L="J")[name[0]]}{name[1:]}.json').read_text())
+        shutil.rmtree(wd)
+        wd = Path(src['wd'])
+        d['wd'], base = str(wd), B / dict(K='base_graph', L='base_feed')[name[0]]
+        assert not (wd / 'review/fix.md').exists() and all((wd / 'docs' / n).read_text() == (base / 'docs' / n).read_text() for n in ('requirements.md', 'detail_design.md'))
+        shutil.copy(H / 'topic_fix.py', wd / 'scripts/isdd')
+        more = TOOLS + ''.join(f',Bash(python3 {i}{w}scripts/isdd/topic_fix.py:*)' for i in ('', '-I ') for w in ('', f'{wd}/'))
+        d['review'] = ask(wd, prompt('topic3_prompt.md'), OUT / f'{name}.jsonl', src['topics']['sid'], more, 90, MODEL.get(name[0], 'claude-haiku-5-5'))
+        d['answer'], d['applied'] = d['review']['result'], (wd / 'review/applied.md').exists()
+        d['check'] = '反映した' if d['applied'] else '反映していない'
+        d['files'] = {n: (wd / 'review' / n).read_text() for n in ('dup.md', 'findings.md', 'fix.md', 'applied.md') if (wd / 'review' / n).exists()}
+        d['docs'] = {n: (wd / 'docs' / n).read_text() for n in ('requirements.md', 'detail_design.md')}
     allt = [t for k in ('first', 'changes', 'topics', 'review', 'verify') for t in d.get(k, {}).get('tools', [])]
     d['outside'] = [t for t in allt if any(x in t for x in ('/Users/', 'spec_review', str(B / 'base'), '../')) and str(wd) not in t]
     (OUT / f'{name}.json').write_text(json.dumps(d, ensure_ascii=False, indent=1))
@@ -126,6 +139,6 @@ def one(name):
 OUT.mkdir(exist_ok=True)
 a = sys.argv[1:]
 jobs = int(a[a.index('--jobs') + 1]) if '--jobs' in a else 2
-names = [x for x in a if x[0] in 'ABCDSWXPQVYZHJG']
+names = [x for x in a if x[0] in 'ABCDSWXPQVYZHJGKL']
 with ThreadPoolExecutor(jobs) as ex:
     list(ex.map(one, names))
