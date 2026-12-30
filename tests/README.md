@@ -76,8 +76,8 @@
 | 反映のあとに残っている値の写しを報告する | spec_review | `test_remaining_copy_is_reported` |
 | 確認の応答に、消す文を先頭にして「設計へ移したもの」の表を出す | spec_review | `test_shown_puts_deleted_sentences_first`、`test_integrity_check_waits_for_the_review`、`test_value_change_shows_what_moved` |
 | 足す行ごとに、似た既存の行を示し、「既存を直す」か「新しく足す」かの判断を求める。`\[追加\]` と書かれた行も読み、要件は要件の行とだけ比べて 10 件まで出す | spec_review | `test_near`、`test_near_reads_escaped_marks_and_only_requirements` |
-| 別々の機能の似た行の組ごとに、「別」（理由付き）か「同じ操作」の判断を求める。機能一覧の行とその機能の説明は組にしない | spec_review | `test_same_pairs_need_a_decision`、`test_a_row_of_the_list_and_its_own_explanation_are_not_a_pair` |
-| 同じ操作は、変更要件定義書に [削除] と [追加] で書き、別のエージェントが読んでから 1 件にまとめる。数と範囲を消さない。2 回差し戻された組はまとめない | spec_review | `test_same_operation_becomes_one_requirement`、`test_merging_keeps_the_rules`、`test_a_merge_refused_twice_is_given_up` |
+| 別々の機能の似た行の組ごとに、「別」（両方にある操作と理由付き）か「同じ操作」の判断を求める。両方にある操作があるのに「別」にするときは、画面の章の行の番号を求める。機能一覧の行とその機能の説明は組にしない | spec_review | `test_same_pairs_need_a_decision`、`test_a_shared_operation_judged_apart_needs_a_screen_row`、`test_a_row_of_the_list_and_its_own_explanation_are_not_a_pair` |
+| 同じ操作は、変更要件定義書に [削除] と [追加] で書き、別のエージェントが読んでから 1 件にまとめる。数と範囲を消さない。2 回差し戻された組はまとめない | spec_review | `test_same_operation_becomes_one_requirement`、`test_merging_keeps_the_rules`、`test_common_text_of_an_existing_requirement_is_copied`、`test_a_merge_refused_twice_is_given_up` |
 | 「一覧だけ」ではまとめる案を番号で選ばせ、設計だけの変更では知らせるだけにする | spec_review | `test_list_only_offers_a_merge`、`test_value_change_only_tells_what_can_be_merged` |
 | 確認待ちの変更要件定義書は、元の要件の見直しが終わるまで整合チェックに合格しない。以前の版の文書と確認済みの文書は対象にしない | rq_integrity、spec_review | `test_integrity_check_waits_for_the_review`、`test_integrity_check_finds_a_missing_confirmation_record` |
 | 中身が変わっただけの ID は、同じ ID の [削除] と [追加] で書く。設計 ID は対応表に残せて、変更の文書どうしの対応も合格する | trace_map_checker・rq_ds_link_checker・parallel_change_checker | `test_same_id_is_replaced`（test_value_change.py） |

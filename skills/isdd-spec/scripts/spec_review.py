@@ -63,6 +63,7 @@ COUNTER = r'(?:件|本|個|語|行|段|列|枚|種|色|つ|章|節|項目|か所
 BROKEN = re.compile(r'（（|））|（[、。）]|[、。]{2}')
 EDGE = re.compile(r'[（(]境目ではない[:：]\s*(.+?)[）)]\s*$')
 CUT = re.compile(r'（消す(?:[:：]\s*(.+))?）|消す(?:[（(:：]\s*(.+?)[）)]?)?')  # 「（消す: 理由）」と「消す（理由）」。どちらも、言葉を消す指示として読む
+APART = re.compile(r'\| *R(\d+)[^|\d]+R(\d+) *\|([^|]*)\| *別 *\|(.*)$')  # 行の組、両方の行にある操作、理由
 KEEP, MOVE = ('2', '3', '5'), ('1', '4')
 READ = {'R': '''要件定義書の文を直した人がいる。直した文が壊れていないかを、あなたが確かめる。このファイルだけを読む。ほかのファイルは読まない。
 
@@ -359,11 +360,11 @@ def joined():
     f = OUT / 'same_decided.md'
     groups, done, bad, last = [], set(), [], None
     for l in (f.read_text(encoding='utf-8') if f.exists() else '').split('\n'):
-        if m := re.match(r'\| *R(\d+)[^|\d]+R(\d+) *\| *別 *\|(.*)$', l):
-            if m[3].strip(' |'):
+        if m := APART.match(l):
+            if m[3].strip() and m[4].strip(' |'):
                 done.add(frozenset((int(m[1]), int(m[2]))))
             else:
-                bad.append(f'R{m[1]}・R{m[2]}: 「別」とした理由が無い。条件・結果・権限・対象のどれが違うかを書く')
+                bad.append(f'R{m[1]}・R{m[2]}: 両方の行にある操作（無ければ「無し」）か、「別」とした理由が無い')
         elif m := re.match(r'## *同じ操作[:：] *`?(RQ-FT-[A-Z0-9_-]+)`?[:：] *(.+)$', l):
             last = {'id': m[1], 'name': m[2].strip(), 'text': '', 'rows': {}}
             groups.append(last)
@@ -372,13 +373,43 @@ def joined():
         elif last and (m := re.match(r'R(\d+)[:：] ?(.*)$', l)):
             last['rows'][int(m[1])] = m[2].rstrip()
         elif l.startswith(('| R', '## ')):
-            bad.append(f'same_decided.md の形が違う: {l[:80]}\n    「| R40・R52 | 別 | 理由 |」か「## 同じ操作: RQ-FT-ID: 名前」で始める')
+            bad.append(f'same_decided.md の形が違う: {l[:80]}\n    「| R40・R52 | 両方にある操作か、無し | 別 | 理由 |」か「## 同じ操作: RQ-FT-ID: 名前」で始める')
     back, live, gone = undone(), [], []
     for g in groups:
         done |= {frozenset((a, b)) for a in g['rows'] for b in g['rows'] if a < b}
         why = [back[n] for n in g['rows'] if n in back]
         gone.append((g['id'], why[-1])) if why else live.append(g)
     return live, done, bad, gone
+
+
+def screens():
+    """要件定義書の画面の章の行 [(行番号, 見出し, 本文)]"""
+    depth, inside = 0, set()
+    for n, l in enumerate(DOCS['R'].read_text(encoding='utf-8').split('\n'), 1):
+        if m := re.match(r'(#{2,6}) ', l):
+            if depth and len(m[1]) <= depth:
+                depth = 0
+            if not depth and re.search(r'画面(?:一覧|イメージ|$)', re.sub(r'[（(].*', '', l).strip()):
+                depth = len(m[1])
+        elif depth:
+            inside.add(n)
+    return [r for r in rows('R') if r[0] in inside]
+
+
+def unseen():
+    """両方にある操作を書いたのに、画面の章の行を挙げずに「別」にした組と、その組に似た画面の行"""
+    ui, f = screens(), OUT / 'same_decided.md'
+    if not ui or not f.exists():
+        return []
+    text, places = {n: t for n, _, t in scope()}, {n for n, *_ in ui}
+    near, out = likeness([t for *_, t in ui]), []
+    for m in filter(None, map(APART.match, f.read_text(encoding='utf-8').split('\n'))):
+        a, b = int(m[1]), int(m[2])
+        if m[3].strip(' 「」') in ('', '無し', 'なし', '無い') or a not in text or b not in text or places & {int(n) for n in re.findall(r'R(\d+)', m[4])}:
+            continue
+        like = ''.join(f'\n    画面の R{ui[j][0]}（{ui[j][1]}）: {ui[j][2]}' for c, j in near(text[a] + text[b])[:3] if c > 0)
+        out.append(f'R{a}・R{b}: 両方に「{m[3].strip()}」があるのに「別」にしている。画面の章を読み、同じ画面で行うなら「同じ操作」に直す。画面が別でも、同じ選び方なら「同じ操作」にする。違う操作なら、それが分かる画面の行の番号を理由に書く。似た画面の行:{like}')
+    return out
 
 
 def written(mark, line=None):
@@ -400,7 +431,8 @@ def same_problems():
     groups, done, bad, gone = joined()
     if missing := [c for c in couples() if frozenset(c) not in done]:
         return bad + [f'似た行の組 {len(missing)} 組の判断が無い。same を実行して、書き出された組の判断を same_decided.md に書く']
-    text, known = {n: t for n, _, t in scope()}, DOCS['R'].read_text(encoding='utf-8')
+    bad += unseen()
+    text, known, who = {n: t for n, _, t in scope()}, DOCS['R'].read_text(encoding='utf-8'), owners()
     mine, got = listing(), picked() or set()
     plan = (OUT.parent / 'value_change.md').exists()
     used = collections.Counter(n for g in groups for n in g['rows'])
@@ -418,6 +450,10 @@ def same_problems():
             say('「共通: 文」と、まとめる行を 2 行以上「R40: 直したあとの行の全部」の形で書く' + (f'。無い行か、ほかの組にもある行: {wrong}' if wrong else ''))
             continue
         old = g['id'] in known
+        if old:  # 別のエージェントは「共通:」の文を正しいものとして読むので、正本と違う文を書かせない
+            has = norm('\n'.join(g['rows'].get(n, t) for n, _, t in rows('R') if who.get(n) == g['id'] or own(t) == g['id'])) + added_text(g['id'])
+            if new := [s for s in re.split(r'。', g['text']) if norm(s) and norm(s) not in has]:
+                say(f'「共通:」の文が、もうある要件 {g["id"]} に無い: {"。".join(new)}\n    その要件の文をそのまま写す。決まりを足すなら、変更要件定義書に同じ ID の [削除] と [追加] で書く')
         for n, after in g['rows'].items():
             before, home = text[n], sent(n)
             alone = old and own(before) == g['id']  # 既存の共通の要件そのもの
@@ -469,7 +505,7 @@ def same():
         if left:
             print(f'{f} に {len(g)} 組を書いた（全 {len(books)} 個のうち {i} 個目）。この分だけを読んで {OUT / "same_decided.md"} に判断を書き足し、もう一度 same を実行する')
             return 0 if fresh and not bad else report('判断に直すものがある', bad + [f'判断の無い組: {"、".join(f"R{a}・R{b}" for a, b in left)}'])
-    if bad:
+    if bad := bad + unseen():
         return report('判断に直すものがある', bad)
     print(f'似た行の組 {len(c)} 組の判断がそろった。次は check を実行する')
     return 0

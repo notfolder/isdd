@@ -95,6 +95,7 @@ def grade(name):
         groups = merged(d['files'].get('review/same_decided.md', ''))
         for kind in ('merge', 'apart'):
             print({'merge': 'まとめるのが正しい組', 'apart': 'まとめてはいけない組'}[kind], {k: any(set(v) <= set(g) for _, g, _ in groups) for k, v in truth[kind].items()})
+        print('選ぶ元の数を共通に書いた（誤り）', [c for _, g, c in groups if set(truth['merge']['M2']) <= set(g) and truth['pool'] in c.replace(' ', '')])
         print('まとめた組', len(groups), '結果', {k: v[0] for k, v in d.get('tool', {}).items()}, '書き換えた正本', d['touched'])
         for head, g, common in groups:
             print(f'\n## {head}\n共通: {common}')

@@ -586,8 +586,8 @@ class SpecReviewTest(TempDirMixin, unittest.TestCase):
 - 自分の棚に飾る札を、まとめて捨てられる。捨てた札は戻せない
 
 ## 8.''')
-    PAIRS = '| R9・R12 | 別 | 送る操作と飾る操作 |\n| R12・R15 | 別 | 飾る操作と捨てる操作 |\n'
-    TIE = '''| R12・R15 | 別 | 飾る操作と捨てる操作 |
+    PAIRS = '| R9・R12 | 無し | 別 | 送る操作と飾る操作 |\n| R12・R15 | 無し | 別 | 飾る操作と捨てる操作 |\n'
+    TIE = '''| R12・R15 | 無し | 別 | 飾る操作と捨てる操作 |
 
 ## 同じ操作: RQ-FT-PICK-WORDS: 言葉の選び方
 共通: 定型の言葉から 2 つまで選んで付けられる
@@ -616,11 +616,39 @@ R12: - 自分の棚に飾る札に、「言葉の選び方」のとおりに言�
         text = (self.tmp / DIR / 'review/same/01.md').read_text(encoding='utf-8')
         self.assertIn('## R9・R12\nR9（札を送る）: - 友だちに送る札に', text)
         self.assertIn('判断の無い組: ', self.go('same')[1])
-        self.same('| R9・R12 | 別 | |\n| R12・R15 | 別 | 違う操作 |\n')
-        self.assertIn('R9・R12: 「別」とした理由が無い', self.go('same')[1])
+        self.same('| R9・R12 | 無し | 別 | |\n| R12・R15 | | 別 | 違う操作 |\n')
+        out = self.go('same')[1]
+        for pair in ('R9・R12', 'R12・R15'):
+            self.assertIn(pair + ': 両方の行にある操作（無ければ「無し」）か、「別」とした理由が無い', out)
         self.same(self.PAIRS)
         self.assertIn('判断がそろった', self.ok('same'))
         self.ok('check', level)
+
+    def test_a_shared_operation_judged_apart_needs_a_screen_row(self):
+        """両方にある操作を書いて「別」にした組には、似た画面の行を出し、画面の行の番号を理由に求める。画面の章が無ければ求めない"""
+        apart = self.PAIRS.replace('| R9・R12 | 無し |', '| R9・R12 | 言葉を選ぶ |')
+        self.same(apart)
+        self.ok('same')
+        self.assertIn('判断がそろった', self.ok('same'))
+        doc = self.SAME.replace('## 8.', '## 4. データ\n### 4-5. 画面一覧\n#### 言葉を選ぶ画面\n- 入力項目: 札に付ける定型の言葉を 2 つまで選ぶ\n\n## 8.')
+        at = doc.split('\n').index('- 入力項目: 札に付ける定型の言葉を 2 つまで選ぶ') + 1
+        self.put(rq=doc)
+        out = self.go('same')[1]
+        self.assertIn('R9・R12: 両方に「言葉を選ぶ」があるのに「別」', out)
+        self.assertIn(f'画面の R{at}（言葉を選ぶ画面）: - 入力項目', out)
+        self.assertNotIn('R12・R15: 両方に', out)
+        write(self.tmp, DIR + '/review/same_decided.md', apart.replace('送る操作と飾る操作', f'画面が違う（R{at}）'))
+        self.assertIn('判断がそろった', self.ok('same'))
+
+    def test_common_text_of_an_existing_requirement_is_copied(self):
+        """もうある要件を共通の要件に使うときは、「共通:」の文がその要件にあることを確かめる"""
+        rule = '| `RQ-FT-PICK-WORDS` | 言葉の選び方 | 定型の言葉から 2 つまで選んで付けられる。同じ言葉は 1 回だけ |\n'
+        tie = self.TIE + 'R19: ' + rule
+        level = self.same(tie, self.ROWS.split('\n', 1)[1]) + '| R19 | 全部 | 2 | | 2 つまで: 境目 |\n'
+        self.put(rq=self.SAME.replace('\n## 8.', '\n| ID | 名前 | 決まり |\n|---|---|---|\n' + rule + '\n## 8.'))
+        self.assertIn('まだ読んでいない', self.go('check', level)[1])
+        write(self.tmp, DIR + '/review/same_decided.md', tie.replace('付けられる\nR9', '付けられる。毎日選び直せる\nR9'))
+        self.assertIn('もうある要件 RQ-FT-PICK-WORDS に無い: 毎日選び直せる', self.go('check')[1])
 
     def test_a_row_of_the_list_and_its_own_explanation_are_not_a_pair(self):
         """機能一覧の行と、その機能の説明は組にしない"""
