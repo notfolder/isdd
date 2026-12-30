@@ -158,6 +158,11 @@ def how(names, terms, t):
     return list(dict.fromkeys(found))
 
 
+def kept_for(word, reason):
+    """「言葉: 約束: 何が変わるか」の形の理由があるか"""
+    return any(word in m[1] for m in re.finditer(r'([^:：。]+)[:：]\s*(?:できること|約束|境目)[:：]\s*[^\s。]', reason))
+
+
 def terms():
     return ' '.join((t.split('|') + ['', ''])[1] for _, h, t in rows('R') if '用語' in h and t.startswith('|'))
 
@@ -263,9 +268,12 @@ def level():
         number = [] if step != '2' or to or k[1] in tests else plain_counts(text[k] if old == '全部' else old)
         if number:
             say(f'残す数「{"、".join(number[:6])}」に理由が無い。その数を変えると、できること・約束・合否の境目のどれが変わるかを、最後の列に書く。変わらない数は、段 4 で設計へ移す')
-        made = [] if step != '2' or k[1] in tests else [w for w in how(names, words, text[k] if old == '全部' else old) if w not in to]
+        made = [] if step != '2' or k[1] in tests else [w for w in how(names, words, text[k] if old == '全部' else old) if not kept_for(w, to)]
         if made:
-            say(f'作り方かもしれない言葉「{"、".join(made[:6])}」を残す理由が無い。言葉ごとに、別の作り方に変えると利用者か運営者に何が違って見えるかを、最後の列に「{made[0]}: 理由」の形で書く。違いが見えない言葉は、段 1 で設計へ移す')
+            say(f'作り方かもしれない言葉「{"、".join(made[:6])}」を残す理由が無いか、形が違う。同じ約束を守る別の作り方に替えたときを考える。\n'
+                '    速さ・手間・使う製品が変わるだけ、または約束がこの行に書いてある: 作り方の言葉を段 1 で設計へ移す\n'
+                '    約束がどこにも書いていない: 段 1 で、作り方の言葉を約束に言い換えて残す\n'
+                f'    それでも、できること・約束・合否の境目が変わる: 最後の列に「{made[0]}: できること: 何が変わるか」の形で書く（2 つ目は「できること」「約束」「境目」のどれか）')
         if old == '全部' and step in KEEP:
             seen.setdefault(k, []).append((0, len(text[k])))
             if step != '2' and not to:

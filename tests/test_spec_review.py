@@ -296,7 +296,7 @@ class SpecReviewTest(TempDirMixin, unittest.TestCase):
         self.ok('check2', fix=F + keep + fix13)
 
     def test_kept_mechanism_needs_a_reason(self):
-        """作り方の言葉と、技術選定で選んだ製品の名前を段 2 で残すなら、言葉ごとに理由を書く。用語集の語、前提の節の名前、テストのシナリオは除く"""
+        """作り方の言葉と、技術選定で選んだ製品の名前を段 2 で残すなら、言葉ごとに、できること・約束・境目のどれが変わるかを書く。用語集の語、前提の節の名前、テストのシナリオは除く"""
         ds = DS.replace('## 4. ', '## 1. 選定\n| 保管先 | Redis |\n| 画面 | Next.js |\n\n## 4. ')
         level = A.replace('D4', 'D8') + B + C
         cases = (('結果はキャッシュから返す', 'キャッシュ'), ('途中の状態は Redis に置く', 'Redis'))
@@ -305,10 +305,12 @@ class SpecReviewTest(TempDirMixin, unittest.TestCase):
             code, out = self.go('check', level)
             self.assertEqual(code, 1, line)
             self.assertIn(f'R6: 判断の無い手掛かり: {word}', out)
-            code, out = self.go('check', level + '| R6 | 全部 | 2 | | 約束なので残す |\n')
-            self.assertEqual(code, 1, line)
-            self.assertIn(f'R6: 作り方かもしれない言葉「{word}」を残す理由が無い', out)
-            self.ok('check', level + f'| R6 | 全部 | 2 | | {word}: 古い結果が見える |\n')
+            for reason in ('約束なので残す', f'{word}: 変えると遅れる', f'約束: {word}を使う', f'{word}: 約束:'):
+                code, out = self.go('check', level + f'| R6 | 全部 | 2 | | {reason} |\n')
+                self.assertEqual(code, 1, reason)
+                self.assertIn(f'R6: 作り方かもしれない言葉「{word}」を残す理由が無い', out)
+            for reason in (f'{word}: できること: 利用者が消せる', f'3 件: 境目。{word}・画面: 約束: 古い結果が見える'):
+                self.ok('check', level + f'| R6 | 全部 | 2 | | {reason} |\n')
         for rq in (RQ.replace('名札の文字を変えられる', '画面は Next.js で作る').replace('## 3. 機能', '## 1. 技術制約\n- Next.js を使う\n\n## 3. 機能'),
                    RQ.replace('名札の文字を変えられる', 'プロキシにサインインする') + '| 用語 | 意味 |\n|---|---|\n| 社内プロキシ | 入口 |\n'):
             self.put(rq, ds)
