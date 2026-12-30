@@ -67,7 +67,7 @@
    - 両文書を全章通読し、変更前の挙動を前提にした本文（説明、旧関数名・旧画面名への言及、構成図、処理フロー、用語定義）も書き換える。ID の表が新しくても、本文が旧仕様のままなら未反映とみなす。通読のあと、変更文書の [削除] の行と「[削除] 〜 / [追加] 〜」の書き方の箇所から、旧い仕様を表す言葉（旧い出力の文言、旧い関数名・画面名、旧い振る舞いの語）を 1 つずつ取り出し、正本の 2 つの文書を検索（`grep -n`）する。見つかった文が変更後の仕様と食い違っていれば書き換える（変更後も正しい文は残す）。
    - 同じ ID が [削除] と [追加] の両方にある行は、中身の変更。正本のその ID の行を、[追加] の行の中身に置き換える（ID は消さない）。
    - [追加] の行と同じ中身が正本に既に入っていれば、二重に足さない。
-   - 上の反映が終わったら、変更のディレクトリに `review/tidy.json`（変更の前に決めた、元の文書の見直しの直し）があれば、`python3 .agents/skills/isdd-build/scripts/spec_review.py apply <変更のディレクトリ>` で正本に書く。「反映できなかった直し」は、出力の行の今の文を読み、同じ直しが要るなら手で直す。続けて `python3 .agents/skills/isdd-build/scripts/spec_review.py remain <変更のディレクトリ>` を実行し、「設計書に残っている値の写し」の件数を報告に書く（次の変更の見直しで直す）。
+   - 上の反映が終わったら、変更のディレクトリに `review/tidy.json`（変更の前に決めた、元の文書の見直しの直し。上でもう反映した行は、二重に直さない）があれば、`python3 .agents/skills/isdd-build/scripts/spec_review.py apply <変更のディレクトリ>` で正本に書く。「反映できなかった直し」は、出力の行の今の文を読み、同じ直しが要るなら手で直す。続けて `python3 .agents/skills/isdd-build/scripts/spec_review.py remain <変更のディレクトリ>` を実行し、「設計書に残っている値の写し」の件数を報告に書く（次の変更の見直しで直す）。
    - 反映が終わったら `docs/active_change` を削除する。以後の `check.sh` は正本だけで判定する。
    - 設計だけの変更（変更のディレクトリに `value_change.md` がある）の場合: `change_requirements.md` は無いので、`docs/requirements.md` は `spec_review.py apply` の直しのほかは変えない（要件 ID が 1 つも増減していないことを確かめる）。`change_detail_design.md` を上と同じく `docs/detail_design.md` へ反映する。
    - 不具合修正（変更のディレクトリに `bug_report.md` がある）の場合: `change_requirements.md` は無いので、`docs/requirements.md` は変えない（要件 ID が 1 つも増減していないことを確かめる）。`change_detail_design.md` があれば上と同じく `docs/detail_design.md` へ反映し、無ければ `docs/detail_design.md` も変えない。`bug_report.md` の「再現するテスト」が対応表の `DS-TS` の行にあり、受け入れ判定で合格していることを確かめてから `docs/active_change` を削除する。`bug_report.md` は不具合の記録として残し、書き換えない。

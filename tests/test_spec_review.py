@@ -575,6 +575,140 @@ class SpecReviewTest(TempDirMixin, unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn('消える言葉: 確、検査', out)
 
+    SAME = RQ.replace('\n## 8.', '''
+**札を送る**
+- 友だちに送る札に、定型の言葉から 2 つまで選んで付けられる。送るのは一度に 5 枚まで
+
+**札を飾る**
+- 自分の棚に飾る札に、定型の言葉から 2 つまで選んで付けられる。飾った札は消せる
+
+**札を捨てる**
+- 自分の棚に飾る札を、まとめて捨てられる。捨てた札は戻せない
+
+## 8.''')
+    PAIRS = '| R9・R12 | 別 | 送る操作と飾る操作 |\n| R12・R15 | 別 | 飾る操作と捨てる操作 |\n'
+    TIE = '''| R12・R15 | 別 | 飾る操作と捨てる操作 |
+
+## 同じ操作: RQ-FT-PICK-WORDS: 言葉の選び方
+共通: 定型の言葉から 2 つまで選んで付けられる
+R9: - 友だちに送る札に、「言葉の選び方」のとおりに言葉を付けられる。送るのは一度に 5 枚まで
+R12: - 自分の棚に飾る札に、「言葉の選び方」のとおりに言葉を付けられる。飾った札は消せる
+'''
+    ROWS = '''| `RQ-FT-PICK-WORDS` [追加] | 言葉の選び方 | 定型の言葉から 2 つまで選んで付けられる |
+- [削除] 友だちに送る札に、定型の言葉から 2 つまで選んで付けられる。送るのは一度に 5 枚まで
+- [追加] 友だちに送る札に、「言葉の選び方」のとおりに言葉を付けられる。送るのは一度に 5 枚まで
+- [削除] 自分の棚に飾る札に、定型の言葉から 2 つまで選んで付けられる。飾った札は消せる
+- [追加] 自分の棚に飾る札に、「言葉の選び方」のとおりに言葉を付けられる。飾った札は消せる
+'''
+
+    def same(self, decided, rows=None):
+        self.put(rq=self.SAME)
+        write(self.tmp, DIR + '/review/same_decided.md', decided)
+        if rows is not None:
+            write(self.tmp, DIR + '/change_requirements.md', rows)
+        return A + B + C + '| R9 | 全部 | 2 | | |\n| R12 | 全部 | 2 | | |\n| R15 | 全部 | 2 | | |\n'
+
+    def test_same_pairs_need_a_decision(self):
+        """別々の機能の似た行を組にして出し、全部の組に「別」か「同じ操作」の判断があるまで check に合格しない。「別」には理由が要る"""
+        level = self.same('')
+        self.assertIn('組の判断が無い', self.go('check', level)[1])
+        self.ok('same')
+        text = (self.tmp / DIR / 'review/same/01.md').read_text(encoding='utf-8')
+        self.assertIn('## R9・R12\nR9（札を送る）: - 友だちに送る札に', text)
+        self.assertIn('判断の無い組: ', self.go('same')[1])
+        self.same('| R9・R12 | 別 | |\n| R12・R15 | 別 | 違う操作 |\n')
+        self.assertIn('R9・R12: 「別」とした理由が無い', self.go('same')[1])
+        self.same(self.PAIRS)
+        self.assertIn('判断がそろった', self.ok('same'))
+        self.ok('check', level)
+
+    def test_a_row_of_the_list_and_its_own_explanation_are_not_a_pair(self):
+        """機能一覧の行と、その機能の説明は組にしない"""
+        self.put(rq=self.SAME.replace('\n**札を送る**', '\n| ID | 機能 | 内容 |\n|---|---|---|\n| `RQ-FT-SEND` | 札を送る | 友だちに送る札に、定型の言葉から 2 つまで選んで付けられる |\n\n**札を送る**'))
+        self.go('same')
+        self.assertNotIn('## R10・R13\n', (self.tmp / DIR / 'review/same/01.md').read_text(encoding='utf-8'))
+        self.assertIn('RQ-FT-SEND', (self.tmp / DIR / 'review/same/01.md').read_text(encoding='utf-8'))
+
+    def test_same_operation_becomes_one_requirement(self):
+        """同じ操作は、変更要件定義書に [削除] と [追加] で書き、別のエージェントが読んでから 1 件にまとめる。反映は 1 回だけ"""
+        level = self.same(self.TIE)
+        out = self.go('check', level)[1]
+        self.assertIn('共通の要件が変更要件定義書に無い', out)
+        self.assertIn('- [削除] 友だちに送る札に', out)
+        self.same(self.TIE, self.ROWS)
+        self.assertIn('まだ読んでいない', self.go('check')[1])
+        books = self.read()
+        self.assertEqual(len(books), 2)  # 値を移した行と、まとめた行は、読み方が違う
+        self.assertIn('共通の要件:\n言葉の選び方: 定型の言葉から 2 つまで', books[1])
+        self.ok('check')
+        out = self.ok('shown')
+        self.assertIn('1 つにまとめたもの', out)
+        self.assertIn('| 言葉の選び方: 定型の言葉から 2 つまで選んで付けられる | 9 | - 友だちに送る札に、「言葉の選び方」', out)
+        self.ok('copies')
+        self.ok('check2', fix=F)
+        self.put(rq=self.doc('requirements.md').replace('自分の棚に飾る札に、定型の言葉から 2 つまで選んで付けられる', '自分の棚に飾る札に、「言葉の選び方」のとおりに言葉を付けられる'))  # 実装後レビューが先に手で反映した行
+        self.assertNotIn('反映できなかった直し', self.ok('apply'))
+        self.assertEqual(self.doc('requirements.md').count('「言葉の選び方」のとおりに'), 2)
+
+    def test_merging_keeps_the_rules(self):
+        """まとめて消える数、共通の要件の名前が無い行、設計へ移したはずの値が残る行は合格しない"""
+        for old, new, word in (('一度に 5 枚まで', '毎日', 'まとめると消える言葉: 5枚'), ('「言葉の選び方」のとおりに言葉を付けられる。送る', '言葉を付けられる。送る', '共通の要件の名前「言葉の選び方」が無い'),
+                               ('R9: - ', 'R9: ', '箇条書きか表の行の形'), ('から 2 つまで', 'から', 'まとめると消える言葉: 2、2 つまで')):
+            level = self.same(self.TIE.replace(old, new), self.ROWS)
+            self.assertIn(word, self.go('check', level)[1])
+        level = self.same(self.TIE.replace('。送るのは', '。12 語から選ぶ。送るのは'), self.ROWS)
+        self.put(rq=self.SAME.replace('。送るのは', '。12 語から選ぶ。送るのは'))
+        self.assertIn('設計へ移すと決めた値「12語」', self.go('check', level.replace('| R9 | 全部 | 2 | | |', '| R9 | 12 語から選ぶ | 4 | 言葉から選ぶ | 足す: 種類と値: 言葉は 12 語 |\n| R9 | 定型の言葉から 2 つまで選んで付けられる | 2 | | |\n| R9 | 送るのは一度に 5 枚まで | 2 | | |'))[1])
+
+    def test_a_merge_refused_twice_is_given_up(self):
+        """まとめた行が 2 回差し戻されたら、組の全部の行を元の文のままにし、変更要件定義書の行も消させる"""
+        self.go('check', self.same(self.TIE, self.ROWS))
+        self.read({'友だちに送る': '順番が消えた'})
+        self.assertIn('R9: まとめた行を、別のエージェントが差し戻した', self.go('check')[1])
+        self.same(self.TIE.replace('R9: - 友だちに送る札に、', 'R9: - 友だちに送る札には、'), self.ROWS.replace('[追加] 友だちに送る札に、', '[追加] 友だちに送る札には、'))
+        self.go('check')
+        self.read({'友だちに送る': 'まだ消えている'})
+        self.assertIn('まとめるのをやめた', self.go('check')[1])
+        self.same(self.TIE, '# 変更要件定義書\n')
+        self.ok('check')
+        self.ok('apply')
+        self.assertIn('- 自分の棚に飾る札に、定型の言葉から 2 つまで', self.doc('requirements.md'))
+
+    def test_list_only_offers_a_merge(self):
+        """「一覧だけ」では、まとめる案も番号で選ばせ、選ばれたときだけ変更要件定義書に書かせる"""
+        self.list_only()
+        level = self.same(self.TIE, '# 変更要件定義書\n')
+        self.ok('check', level)
+        self.assertIn('| 案3 | 9、12 | 同じ操作が 2 か所にある | 共通の要件「言葉の選び方」1 件にまとめる', self.ok('shown'))
+        code, out = self.choose('3')
+        self.assertIn('RQ-FT-PICK-WORDS の [追加] の行を', out)
+        self.assertEqual(code, 1, out)
+        self.same(self.TIE, self.ROWS)
+        self.ok('check2')
+        self.ok('apply')
+        self.assertEqual(self.doc('requirements.md'), self.SAME.replace('定型の言葉から 2 つまで選んで付けられる', '「言葉の選び方」のとおりに言葉を付けられる'))
+
+    def test_value_change_only_tells_what_can_be_merged(self):
+        """設計だけの変更では、まとめられる組を知らせるだけで、正本を変えない"""
+        write(self.tmp, DIR + '/value_change.md', '# 設計だけの変更の記録\n')
+        out = self.ok('check', self.same(self.TIE).replace(A, '| R3 | 全部 | 2 | | 3 色: 境目 |\n').replace(C, '| R5 | 全部 | 2 | | |\n'))
+        self.assertIn('まだまとめていない。次に要件を変えるときにまとめる', out)
+        self.assertIn('| 言葉の選び方: ', out)
+        self.ok('apply')
+        self.assertEqual(self.doc('requirements.md'), self.SAME)
+
+    def test_near_reads_escaped_marks_and_only_requirements(self):
+        """\\[追加\\] と書かれた行も読み、決め事の表やテストの手順とは比べず、似た要件を 10 件まで出す"""
+        many = ''.join(f'| `RQ-FT-MAIL-{i}` | 予約の{w}を利用者へメールで知らせる |\n' for i, w in enumerate('確定 変更 延長 開始 終了 遅刻 満席 移動 休業 順番 返金 請求'.split()))
+        rest = ''.join(f'| `RQ-FT-ROOM-{i}` | {w}の色と形を選べる |\n' for i, w in enumerate('机 椅子 棚 床 壁 窓 扉 灯り 絨毯 暖炉 額縁 花瓶 時計 寝台 天井 階段 食器 鏡 本 箱 皿 杯 布 紙 筆 傘 靴 帽子 鞄 上着'.split()))
+        self.put(rq=RQ + '\n## 3-2. 表\n| ID | 要件 |\n|---|---|\n' + many + rest + '\n## 7. シナリオ\n| `RQ-TS-MAIL` | 予約の取消を利用者へメールで知らせる |\n')
+        write(self.tmp, DIR + '/change_requirements.md', '| \\[追加\\] | `RQ-FT-NOTICE` | 予約の取消を利用者へメールで知らせる |\n')
+        self.assertIn('足す行 1 件', self.ok('near'))
+        text = (self.tmp / DIR / 'review/near.md').read_text(encoding='utf-8')
+        self.assertEqual(text.count('似た行 R'), 10)
+        self.assertNotIn('RQ-TS-MAIL', text)
+        self.assertIn('RQ-FT-NOTICE: 判断が無い', self.go('near-check')[1])
+
     def test_near(self):
         self.put(rq=RQ + '\n## 3-2. 表\n| ID | 要件 |\n|---|---|\n| `RQ-FT-SEND-MAIL` | 予約の確定を利用者へメールで知らせる |\n')
         write(self.tmp, DIR + '/change_requirements.md', '''

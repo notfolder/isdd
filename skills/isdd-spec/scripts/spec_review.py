@@ -9,8 +9,9 @@
   near-check  near_decided.md に、「既存を直す」か「新しく足す」かの判断が全部あるかを確かめる
   parts       元の要件定義書を、行番号と手掛かり（数、名前の並び、作り方の言葉、文言）を付けて、1 つ分だけ level/NN.md に書く。
               その分の判断を level.md に書いてもう一度実行すると、合格していれば次の分を書く
+  same        別々の機能の似た行を、1 組ずつ same/NN.md に並べる。same_decided.md に「別」か「同じ操作」かを書いてもう一度実行すると、次の分を書く
   check       level.md に、手掛かりのある行の判断があり、消える値が設計のどこかに入るかを確かめる。
-              問題が無ければ、直した行を reread/NN.md に書き出す。別のエージェントが NN.result.md に「通す」と書くまで合格しない
+              same の判断が全部あるかも確かめる。問題が無ければ、直した行を reread/NN.md に書き出す。別のエージェントが NN.result.md に「通す」と書くまで合格しない
   shown       要件の確認の応答に出す「設計へ移したもの」の表を出す
   choose      設定値 review.fix が「一覧だけ」のとき、利用者が選んだ直しの案の番号を記録する。
               choose <変更のディレクトリ> 1 3（全部選んだら「全部」、選ばなければ「無し」）。選んだ案だけが tidy.json に残る
@@ -37,7 +38,7 @@ import sys
 from pathlib import Path
 
 DOCS = {'R': Path('docs/requirements.md'), 'D': Path('docs/detail_design.md')}
-SIZE, HOME, TOP, NEAR, SHOW, BOOK = 120, '種類と値', 3, 0.12, 30, 25
+SIZE, HOME, TOP, NEAR, SHOW, BOOK, COUPLES = 120, '種類と値', {'R': 10, 'D': 3}, 0.12, 30, 25, 40
 OUT = LEVEL = FIX = Path('review')  # main で、変更のディレクトリの下に決める
 # 見直さない節。用語の説明、承認の記録、選んだ理由、変更の前の困りごとは、書いてある値が決まりではない
 SKIP = re.compile(r'用語|確認の記録|業務の問題|業務課題|経営効果|技術制約|自分で決めた|対象業務|CRUD')
@@ -72,6 +73,15 @@ READ = {'R': '''要件定義書の文を直した人がいる。直した文が�
 3. 「直したあと」のとおりに作ったとき、「設計書へ移した文」と違う動きにならないか。
 
 どれか 1 つでも当てはまれば「差し戻す」。色や速さなどの中身、作り方、製品の名前が設計書へ移っただけなら「通す」。
+''', 'M': '''要件定義書の別々の機能に書いてあった同じ操作を、共通の要件 1 件にまとめた人がいる。決まりが消えたり変わったりしていないかを、あなたが確かめる。このファイルだけを読む。ほかのファイルは読まない。
+
+下に、まとめた元の行ごとに「直す前」「直したあと」「共通の要件」「設計書へ移した文」が並んでいる。「直したあと」と「共通の要件」は、どちらも要件定義書に残る。1 組ずつ、次の順に考える。
+
+1. 「直したあと」と「共通の要件」を続けて読む。その機能で何ができるのかが分かるか。
+2. 「直す前」と比べる。できること、守る約束、合格と不合格の境目のうち、「直したあと」にも「共通の要件」にも書いていないものは無いか。
+3. 「共通の要件」のとおりに作ったとき、「直す前」の機能の動きが変わらないか。「直す前」に無い決まりのうち、「直す前」と両立しないものが「共通の要件」に入っていないか。
+
+どれか 1 つでも当てはまれば「差し戻す」。色や速さなどの中身、作り方が設計書へ移っただけなら「通す」。
 ''', 'D': '''設計書の行を見直した人がいる。値を決めている行がほかにあるのに、同じ値を書いたまま残した行が、それでよいかを、あなたが確かめる。このファイルだけを読む。ほかのファイルは読まない。
 
 下に、「設計書に残した行」と「値を決めている行」が並んでいる。画面・クラス・関数・検査の道具の説明や一覧が、値を写しているだけなら「差し戻す」。テストの期待する結果、選んだ理由、別の物の値なら「通す」。
@@ -216,14 +226,21 @@ def plain_counts(t):
     return list(dict.fromkeys(x.strip() for x in NUM.findall(t) if not PLAIN.match(x.strip())))
 
 
+def change(f):
+    """変更の文書の本文。Markdown の道具が \\[追加\\] と書き換えた印も読む"""
+    return f.read_text(encoding='utf-8').replace('\\[', '[').replace('\\]', ']')
+
+
 def scope():
     """見直す要件の行。この変更が消す要件の行は除く"""
     f, gone = OUT.parent / 'change_requirements.md', set()
     if f.exists():
-        text = f.read_text(encoding='utf-8').split('\n')
+        text = change(f).split('\n')
         ids = lambda mark: {x for l in text if mark in l for x in re.findall(r'RQ(?:-[A-Z0-9][A-Z0-9_]*)+', l.split('|')[1] + (l.split('|') + ['', ''])[2] if l.startswith('|') else l)[:1]}
         gone = ids('[削除]')
-    return [r for r in rows('R') if not SKIP.search(r[1]) and own(r[2]) not in gone]
+    f = OUT / 'same_decided.md'  # 1 つにまとめる行は、変更要件定義書に [削除] と [追加] で書いたあとも見直す
+    tied = {int(n) for n in re.findall(r'^R(\d+)[:：]', f.read_text(encoding='utf-8') if f.exists() else '', re.M)}
+    return [r for r in rows('R') if not SKIP.search(r[1]) and (own(r[2]) not in gone or r[0] in tied)]
 
 
 def part(n):
@@ -255,7 +272,7 @@ def parts():
             print(f'この分だけを読んで {LEVEL} に判断を書き足し、もう一度 parts を実行する')
             return 0
         return report(f'{n} 個目の判断に直すものがある。直してもう一度 parts を実行する', left)
-    print(f'全 {len(groups)} 個の判断がそろった。次は check を実行する')
+    print(f'全 {len(groups)} 個の判断がそろった。次は same を実行する')
     return 0
 
 
@@ -271,11 +288,13 @@ def listing():
 
 
 def offers(update=False):
-    """直しの案の番号。{要件の行: 番号}。1 行の直しは 1 つの案にまとめる。利用者に見せた番号が動かないように、一度付けた番号を残す"""
+    """直しの案の番号。{要件の行か、まとめた共通の要件の ID: 番号}。1 行の直しは 1 つの案にまとめる。利用者に見せた番号が動かないように、一度付けた番号を残す"""
     f, back = OUT / 'offers.json', undone()
     order = json.loads(f.read_text(encoding='utf-8')) if f.exists() else []
-    now = [(not cut_of(new)[0], not EDGE.search(to), i, k[1]) for i, (k, (_, step, new, to), _, _) in enumerate(cells(LEVEL)) if step in MOVE and k[1] not in back]
-    lines = list(dict.fromkeys(x[3] for x in sorted(now)))
+    groups = joined()[0]
+    held = {n for g in groups for n in g['rows']}  # まとめる行の値の直しは、まとめる案に含める
+    now = [(not cut_of(new)[0], not EDGE.search(to), i, k[1]) for i, (k, (_, step, new, to), _, _) in enumerate(cells(LEVEL)) if step in MOVE and k[1] not in back and k[1] not in held]
+    lines = list(dict.fromkeys(x[3] for x in sorted(now))) + [g['id'] for g in groups]
     if update:
         order += [n for n in lines if n not in order]
         f.write_text(json.dumps(order), encoding='utf-8')
@@ -283,9 +302,177 @@ def offers(update=False):
 
 
 def picked():
-    """利用者が選んだ要件の行。まだ記録していなければ None"""
+    """利用者が選んだ、要件の行と、まとめた共通の要件の ID。まだ記録していなければ None"""
     f = OUT / 'chosen.json'
     return set(json.loads(f.read_text(encoding='utf-8'))) if f.exists() else None
+
+
+def owners():
+    """{要件の行: 機能か業務ルール}。3 章の、RQ-FT の表の行と、機能の名前（太字）の下の箇条書き。機能一覧の行と、その機能の箇条書きは同じ持ち主にする"""
+    lines, inside, title, out, name = DOCS['R'].read_text(encoding='utf-8').split('\n'), False, None, {}, {}
+    for n, l in enumerate(lines, 1):
+        if re.match(r'#{1,6} ', l):
+            title = None
+            if l.startswith('## '):
+                inside = bool(re.match(r'## *3\b', l))
+        elif l.startswith('**'):
+            title = norm(re.match(r'\*\*(.+?)(?:\*\*|$)', l)[1])
+        elif inside and (own(l) or '').startswith('RQ-FT-') and l.startswith('|'):
+            out[n] = own(l)
+            name.update({norm(c): own(l) for c in l.split('|')[2:5] if norm(c)})
+        elif inside and title and re.match(r'\s*[-*] ', l):
+            out[n] = title
+    return {n: name.get(x, x) for n, x in out.items()}
+
+
+def couples():
+    """別の機能の、最も似た行との組。[(行, 行)]"""
+    who = owners()
+    base = [(n, t) for n, _, t in scope() if n in who and '\n' not in t]
+    near, out = likeness([t for _, t in base]), {}
+    for i, (n, t) in enumerate(base):
+        for c, j in near(t):
+            if who[base[j][0]] != who[n]:
+                if c >= NEAR:
+                    out[tuple(sorted((n, base[j][0])))] = c
+                break
+    return sorted(out)
+
+
+def likeness(texts):
+    """文を渡すと、texts のどれにどれだけ似ているかを、似た順に [(近さ, 番号)] で返す関数"""
+    g = [grams(t) for t in texts]
+    df = collections.Counter(x for y in g for x in y)
+    idf = lambda x: math.log((len(g) + 1) / (df.get(x, 0) + 1)) + 0.1
+    size = lambda y: math.sqrt(sum((c * idf(x)) ** 2 for x, c in y.items())) or 1
+    weigh = [size(y) for y in g]
+
+    def near(t):
+        q = grams(t)
+        w = size(q)
+        return sorted(((sum(c * y[x] * idf(x) ** 2 for x, c in q.items() if x in y) / w / weigh[j], j) for j, y in enumerate(g)), reverse=True)
+    return near
+
+
+def joined():
+    """(まとめる組 [{id, name, text, rows: {行: 直したあと}}], 判断の済んだ組 {frozenset}, 問題, 取りやめた組 [(id, 理由)])"""
+    f = OUT / 'same_decided.md'
+    groups, done, bad, last = [], set(), [], None
+    for l in (f.read_text(encoding='utf-8') if f.exists() else '').split('\n'):
+        if m := re.match(r'\| *R(\d+)[^|\d]+R(\d+) *\| *別 *\|(.*)$', l):
+            if m[3].strip(' |'):
+                done.add(frozenset((int(m[1]), int(m[2]))))
+            else:
+                bad.append(f'R{m[1]}・R{m[2]}: 「別」とした理由が無い。条件・結果・権限・対象のどれが違うかを書く')
+        elif m := re.match(r'## *同じ操作[:：] *`?(RQ-FT-[A-Z0-9_-]+)`?[:：] *(.+)$', l):
+            last = {'id': m[1], 'name': m[2].strip(), 'text': '', 'rows': {}}
+            groups.append(last)
+        elif last and (m := re.match(r'共通[:：] *(.+)$', l)):
+            last['text'] = m[1].strip()
+        elif last and (m := re.match(r'R(\d+)[:：] ?(.*)$', l)):
+            last['rows'][int(m[1])] = m[2].rstrip()
+        elif l.startswith(('| R', '## ')):
+            bad.append(f'same_decided.md の形が違う: {l[:80]}\n    「| R40・R52 | 別 | 理由 |」か「## 同じ操作: RQ-FT-ID: 名前」で始める')
+    back, live, gone = undone(), [], []
+    for g in groups:
+        done |= {frozenset((a, b)) for a in g['rows'] for b in g['rows'] if a < b}
+        why = [back[n] for n in g['rows'] if n in back]
+        gone.append((g['id'], why[-1])) if why else live.append(g)
+    return live, done, bad, gone
+
+
+def written(mark, line=None):
+    """変更要件定義書の、その区分の行。区分と表や箇条書きの記号は除く。line を渡すと、同じ中身の行があるか"""
+    bare = lambda t: re.sub(r'\[(?:追加|削除)\]|[|\-]', '', norm(t))
+    f = OUT.parent / 'change_requirements.md'
+    have = {bare(l) for l in (change(f).split('\n') if f.exists() else []) if mark in l}
+    return have if line is None else bare(line) in have
+
+
+def added_text(i):
+    """変更要件定義書の [追加] の行のうち、その ID のもの"""
+    f = OUT.parent / 'change_requirements.md'
+    return norm('\n'.join(l for l in (change(f).split('\n') if f.exists() else []) if '[追加]' in l and i in re.findall(r'RQ(?:-[A-Z0-9][A-Z0-9_]*)+', l)[:1]))
+
+
+def same_problems():
+    """same_decided.md の問題。共通の要件を変更要件定義書に書いたかは、その直しを行うと決まっているときだけ求める"""
+    groups, done, bad, gone = joined()
+    if missing := [c for c in couples() if frozenset(c) not in done]:
+        return bad + [f'似た行の組 {len(missing)} 組の判断が無い。same を実行して、書き出された組の判断を same_decided.md に書く']
+    text, known = {n: t for n, _, t in scope()}, DOCS['R'].read_text(encoding='utf-8')
+    mine, got = listing(), picked() or set()
+    plan = (OUT.parent / 'value_change.md').exists()
+    used = collections.Counter(n for g in groups for n in g['rows'])
+    level_rows = collections.defaultdict(list)
+    for k, (old, step, new, to), _, _ in cells(LEVEL):
+        if step in MOVE:
+            level_rows[k[1]].append((old, '' if cut_of(new)[0] else new, to))
+    for i, _ in gone:
+        if added_text(i):
+            bad.append(f'{i}: まとめた行が 2 回差し戻されたので、まとめるのをやめた。変更要件定義書の [追加] の行を消す')
+    for g in groups:
+        say = lambda m: bad.append(f'{g["id"]}: {m}')
+        wrong = [n for n in g['rows'] if n not in text or used[n] > 1 or '\n' in text[n]]
+        if wrong or len(g['rows']) < 2 or not g['text']:
+            say('「共通: 文」と、まとめる行を 2 行以上「R40: 直したあとの行の全部」の形で書く' + (f'。無い行か、ほかの組にもある行: {wrong}' if wrong else ''))
+            continue
+        old = g['id'] in known
+        for n, after in g['rows'].items():
+            before, home = text[n], sent(n)
+            alone = old and own(before) == g['id']  # 既存の共通の要件そのもの
+            if re.match(r'\||\s*[-*] ', before) and after[:1] != before.lstrip()[:1] or before.count('|') != after.count('|') or own(before) != own(after):
+                say(f'R{n}: 箇条書きか表の行の形と、要件 ID を変えずに、行の全部を書く')
+                continue
+            if g['name'] not in after and not alone:
+                say(f'R{n}: 共通の要件の名前「{g["name"]}」が無い。どこに決まりがあるかを、その行に書く')
+            # 言い回しは変わってよいので、ふつうの言葉が残ったかは別のエージェントが読んで確かめる
+            miss = [w for w in lost(before, after + g['text'] + g['name'], home) if not re.fullmatch(r'[一-龥ァ-ヶー]+', w)]
+            if not any(EDGE.search(to) for *_, to in level_rows[n]):
+                miss += [w for w in limits(before, after + g['text']) if w not in miss]
+            if miss:
+                say(f'R{n}: まとめると消える言葉: {"、".join(miss)}。共通の要件か、この行に残す\n    直す前: {before}\n    直した後: {after}\n    共通: {g["text"]}')
+            stay = [w for a, b, _ in level_rows[n] for w in values(a) if re.match(r'\d', w) and w not in norm(b) and norm(before).count(w) == norm(a).count(w) and w in norm(after + g['text'])]
+            if stay:
+                say(f'R{n}: 設計へ移すと決めた値「{"、".join(stay)}」が、直したあとか共通の要件に残っている')
+            if BROKEN.search(after) or emptied(before, after):
+                say(f'R{n}: 文が崩れているか、表の欄が空になる')
+        note, go = added_text(g['id']), not plan and (not mine or g['id'] in got)
+        if go and not old and norm(g['text']) not in note:
+            say('共通の要件が変更要件定義書に無い。同じ ID と名前で [追加] の行を書き、「共通:」の文をそのまま入れる')
+        for n, after in g['rows'].items() if go else ():
+            for mark, l in (('[削除]', text[n]), ('[追加]', after)):
+                if text[n] != after and not written(mark, l):
+                    say(f'R{n}: 変更要件定義書に次の行が無い。そのまま書く\n    ' + (f'{l} {mark} |' if l.startswith('|') else re.sub(r'^(\s*[-*]) ', rf'\1 {mark} ', l)))
+        if not go and not old and note:
+            say('まだまとめると決まっていないのに、変更要件定義書に [追加] の行がある。消す')
+    return bad
+
+
+def merges(only=None):
+    """正本に反映する、まとめた行。{行: (直したあと, 組)}。only は、選ばれた共通の要件の ID に絞るとき。設計だけの変更では、知らせるだけにする"""
+    if (OUT.parent / 'value_change.md').exists():
+        return {}
+    return {n: (after, g) for g in joined()[0] if only is None or g['id'] in only for n, after in g['rows'].items()}
+
+
+def same():
+    """似た行の組を COUPLES 組ずつ書き出す。前の分の判断がそろうまで次を書かない"""
+    c, done, bad = couples(), joined()[1], joined()[2]
+    text, who = {n: t for n, _, t in scope()}, owners()
+    books = [c[i:i + COUPLES] for i in range(0, len(c), COUPLES)]
+    for i, g in enumerate(books, 1):
+        f = OUT / 'same' / f'{i:02}.md'
+        fresh, left = not f.exists(), [x for x in g if frozenset(x) not in done]
+        f.parent.mkdir(exist_ok=True)
+        f.write_text('# 別々の機能の、似た行の組\n' + ''.join(f'\n## R{a}・R{b}\nR{a}（{who[a]}）: {text[a]}\nR{b}（{who[b]}）: {text[b]}\n' for a, b in g), encoding='utf-8')
+        if left:
+            print(f'{f} に {len(g)} 組を書いた（全 {len(books)} 個のうち {i} 個目）。この分だけを読んで {OUT / "same_decided.md"} に判断を書き足し、もう一度 same を実行する')
+            return 0 if fresh and not bad else report('判断に直すものがある', bad + [f'判断の無い組: {"、".join(f"R{a}・R{b}" for a, b in left)}'])
+    if bad:
+        return report('判断に直すものがある', bad)
+    print(f'似た行の組 {len(c)} 組の判断がそろった。次は check を実行する')
+    return 0
 
 
 def cells(path):
@@ -344,6 +531,8 @@ def reread(pairs):
         x, times = d['seen'].get(key), len(refused(d, at, before))
         if not x:
             wait.append({'id': key, 'at': at, 'before': before, 'body': body})
+        elif x['verdict'] == '差し戻す' and '\n共通の要件:\n' in body:
+            bad.append(f'{at}: まとめた行を、別のエージェントが差し戻した: {x["why"]}\n    今の直し: {after}\n    消えた決まりを、この行か共通の要件に戻す。同じ操作でなければ「別」に直す。もう 1 回差し戻されると、この組はまとめずに元の文に戻る')
         elif x['verdict'] == '差し戻す' and at[0] == 'R':
             bad.append(f'{at}: 別のエージェントが差し戻した: {x["why"]}\n    今の直し: {after}\n    約束や境目が残り、この行だけを読んで分かる文に直す。直せなければ、段 2 にして元の文を残す。もう 1 回差し戻されると、元の文に戻る')
         elif x['verdict'] == '差し戻す' and times < 2:
@@ -359,12 +548,13 @@ def reread(pairs):
             del d['books'][name]
             (folder / f'{name}.md').unlink() if (folder / f'{name}.md').exists() else None
     fresh = [x for x in wait if x['id'] in need]
-    kinds = [[x for x in fresh if x['at'][0] == k] for k in READ]  # 要件と設計は指示が違うので、同じファイルに混ぜない
+    kind = lambda x: 'M' if '\n共通の要件:\n' in x['body'] else x['at'][0]
+    kinds = [[x for x in fresh if kind(x) == k] for k in READ]  # 要件と設計とまとめた行は指示が違うので、同じファイルに混ぜない
     for g in [q[i:i + BOOK] for q in kinds for i in range(0, len(q), BOOK)]:
         d['last'] += 1
         name = f'{d["last"]:02}'
         folder.mkdir(exist_ok=True)
-        (folder / f'{name}.md').write_text(READ[g[0]['at'][0]] + ANSWER.format(f'{folder}/{name}.result.md', len(g)) + ''.join(f'\n## K{n:02}\n\n{x["body"]}' for n, x in enumerate(g, 1)), encoding='utf-8')
+        (folder / f'{name}.md').write_text(READ[kind(g[0])] + ANSWER.format(f'{folder}/{name}.result.md', len(g)) + ''.join(f'\n## K{n:02}\n\n{x["body"]}' for n, x in enumerate(g, 1)), encoding='utf-8')
         d['books'][name] = {f'K{n:02}': {k: x[k] for k in ('id', 'at', 'before')} for n, x in enumerate(g, 1)}
     if pairs:
         keep_state(d)
@@ -507,7 +697,7 @@ def lost(old, new, home):
 def report(head, bad):
     print(f'{head}。確かめ直すもの {len(bad)}')
     print('\n'.join(f'- {b}' for b in bad[:30]) + (f'\nほか {len(bad) - 30}' if len(bad) > 30 else ''))
-    if any('消える言葉' in b for b in bad):
+    if any(': 消える言葉' in b for b in bad):
         print('消える言葉の直し方: 値なら、設計の行か書き足す文に入れる。約束や条件なら、段 2 に直して要件に残す')
     return 1 if bad else 0
 
@@ -518,7 +708,7 @@ def emptied(before, after):
     return [x for x, y in zip(a, b) if plain(x) and not plain(y)] if before.startswith('|') and len(a) == len(b) else []
 
 
-def save(e1, add, moved, e2, copied=None):
+def save(e1, add, moved, e2, copied=None, tied=None):
     """合格した直しを、直す前の行と直した後の行の組にして tidy.json に残す。apply は行の文で探すので、正本の行番号が動いてもよい"""
     text = {(k, n): t for k in DOCS for n, _, t in rows(k)}
     raw = {k: p.read_text(encoding='utf-8').split('\n') for k, p in DOCS.items()}
@@ -533,13 +723,17 @@ def save(e1, add, moved, e2, copied=None):
         else:
             bad.append(f'{k[0]}{k[1]}: 行をまたぐ言葉なので反映できない。1 行の中の言葉に分ける')
     new = {k: [join(l) for l in v] for k, v in new.items()}
+    tied = tied or {}
+    for n, (after, _) in tied.items():  # まとめた行は、値を移したあとの文も含めて、行の全部を書いてある
+        new['R'][n - 1] = after
     for k in DOCS:
         bad += [f'{k}{i}: 直すと「{BROKEN.search(b)[0]}」が残り、文が崩れる。括弧や読点も入れて取り上げる' for i, (a, b) in enumerate(zip(raw[k], new[k]), 1) if len(BROKEN.findall(b)) > len(BROKEN.findall(a))]
         bad += [f'{k}{i}: 表の欄が空になる（元の欄: {c[:60]}）。欄に書いてあることの全部は消さない。移すのは作り方の言葉だけにし、約束・困ること・例は残す' for i, (a, b) in enumerate(zip(raw[k], new[k]), 1) for c in emptied(a, b)]
     if not bad:
         owner = {(k, n + i): n for (k, n), t in text.items() for i in range(t.count('\n') + 1)}
         shut = lambda l: '（行ごと消す）' if re.fullmatch(r'\s*-?\s*', l) else l.strip()
-        pairs = [(f'R{owner[("R", i)]}', a, f'直す前:\n{a.strip()}\n\n直したあと:\n{shut(b)}\n\n設計書へ移した文:\n{sent(owner[("R", i)])}\n', shut(b)) for i, (a, b) in enumerate(zip(raw['R'], new['R']), 1) if a != b]
+        common = lambda i: f'共通の要件:\n{tied[i][1]["name"]}: {tied[i][1]["text"]}\n\n' if i in tied else ''
+        pairs = [(f'R{owner[("R", i)]}', a, f'直す前:\n{a.strip()}\n\n直したあと:\n{shut(b)}\n\n{common(i)}設計書へ移した文:\n{sent(owner[("R", i)])}\n', shut(b)) for i, (a, b) in enumerate(zip(raw['R'], new['R']), 1) if a != b]
         for k, (old, why, *_), _, _ in cells(FIX) if copied else []:
             if old == 'このまま':
                 homes = dict.fromkeys(h for i in copied[k[1]] for h in ([text[('D', n)] for n in home_rows(moved[i - 1][2])] or [re.sub(r'^足す(?:（.*?）)?[:：].*?[:：]\s*', '', EDGE.sub('', moved[i - 1][2]).strip())]))
@@ -564,10 +758,12 @@ def check():
     edits, add, moved, bad = level()
     mine = listing()
     if not bad:
-        bad = save(edits, add, moved, [])
+        bad = same_problems() or save(edits, add, moved, [], tied=merges())
     if not bad and mine:  # 全部の案が合格してから、選ばれた行の直しだけを残す
-        save(*level(picked() or set())[:3], [])
-    code = report(f'判断 {len(cells(LEVEL))}。設計へ移す {len(edits)}（段 4 は {len(moved)}）、設計に書き足す文 {len(add)}', bad)
+        got = picked() or set()
+        tied = merges(got)
+        save(*level(got | set(tied))[:3], [], tied=tied)
+    code = report(f'判断 {len(cells(LEVEL))}。設計へ移す {len(edits)}（段 4 は {len(moved)}）、設計に書き足す文 {len(add)}、1 つにまとめる組 {len(joined()[0])}', bad)
     if not code and (OUT.parent / 'value_change.md').exists():  # 設計だけの変更には要件の整合チェックが無いので、応答に出す表をここで出す
         print('\n承認を求める応答に、次の見出しと中身をそのまま写す（「無し」のときも書く）:\n\n### ' + ('元の文書の直しの案' if mine else '設計へ移したもの') + '\n')
         shown()
@@ -584,6 +780,9 @@ def offered():
             m = home_rows(to)
             place = f'{DOCS["D"]} {"、".join(map(str, m))} 行' if m and all(n in text for n in m) else to
             table.append((no[k[1]], f'| 案{no[k[1]]} | {k[1]} | {old} | {"消す（" + reason + "）" if cut else new} | {place}{"（境目ではない: " + edge[1] + "）" if edge else ""} |'))
+    for g in joined()[0]:
+        n = '、'.join(map(str, g['rows']))
+        table.append((no[g['id']], f'| 案{no[g["id"]]} | {n} | 同じ操作が {len(g["rows"])} か所にある | 共通の要件「{g["name"]}」1 件にまとめる: {g["text"]} | 要件定義書に残す |'))
     table = [x for _, x in sorted(table, key=lambda x: x[0])]
     head = '| 番号 | 要件定義書の行 | 今の言葉 | 直したあと | 設計書での置き場所 |\n|---|---|---|---|---|\n'
     intro = f'元の文書の直しの案: {len(no)} 件（まだ直していない）\n\n'
@@ -618,8 +817,11 @@ def choose(words):
     if wrong or not given:
         print(f'案に無い番号: {"、".join(wrong) or "（番号が無い）"}。使える番号: {"、".join(map(str, sorted(lines))) or "無し"}。選ばれていなければ「無し」と書く')
         return 1
-    (OUT / 'chosen.json').write_text(json.dumps(sorted(lines[x] for x in numbers)), encoding='utf-8')
-    print(f'選んだ案: {"、".join(f"案{x}（要件定義書 {lines[x]} 行）" for x in sorted(numbers)) or "無し"}')
+    (OUT / 'chosen.json').write_text(json.dumps(sorted((lines[x] for x in numbers), key=str)), encoding='utf-8')
+    print(f'選んだ案: {"、".join(f"案{x}（{lines[x]}）" if isinstance(lines[x], str) else f"案{x}（要件定義書 {lines[x]} 行）" for x in sorted(numbers)) or "無し"}')
+    tied = [lines[x] for x in numbers if isinstance(lines[x], str) and lines[x] not in DOCS['R'].read_text(encoding='utf-8')]
+    if tied:
+        print(f'変更要件定義書に、共通の要件 {"、".join(tied)} の [追加] の行を、案の文のとおりに書く')
     return check()
 
 
@@ -644,9 +846,14 @@ def shown():
         s += '\n\n要件に残したが、どちらに書くか決められなかったもの\n\n| 要件定義書の行 | 言葉 | 理由 |\n|---|---|---|\n' + '\n'.join(ask)
     if back:
         s += '\n\n直した文を別のエージェントが 2 回差し戻したので、元の文のまま残した行\n\n| 要件定義書の行 | 差し戻した理由 |\n|---|---|\n' + '\n'.join(f'| {n} | {w} |' for n, w in sorted(back.items()))
+    tail, groups = '', joined()[0]
+    if groups:
+        later = 'まとめられる組（設計だけの変更なので、まだまとめていない。次に要件を変えるときにまとめる）' if (OUT.parent / 'value_change.md').exists() else '別々の機能にあった同じ操作を、1 つにまとめたもの'
+        tail = f'\n\n{later}\n\n| 共通の要件 | 要件定義書の行 | 直したあと |\n|---|---|---|\n' + '\n'.join(f'| {g["name"]}: {g["text"]} | {n} | {after.strip("| ").replace("|", "／")} |' for g in groups for n, after in g['rows'].items())
+    s += tail
     (OUT / 'moved.md').write_text('# 設計へ移したもの\n\n' + s + '\n', encoding='utf-8')
     if not both and not ask and not back:
-        print('設計へ移したもの: 無し')
+        print('設計へ移したもの: 無し' + tail)
         return 0
     if len(both) > SHOW:
         s = s.replace('\n'.join(both), '\n'.join(both[:max(SHOW, first)]))
@@ -765,7 +972,7 @@ def check2():
         return check()
     edits, bad = fixes()
     if not bad:
-        bad = save(e1, add, moved, edits, found()[0])
+        bad = same_problems() or save(e1, add, moved, edits, found()[0], merges())
     return report(f'設計の写しの行 {len(found()[0])}。直す {len(edits)}', bad)
 
 
@@ -813,7 +1020,9 @@ def apply():
     for x in d['lines']:  # 直す行を全部決めてから、後ろの行から直す（行を消しても、ほかの行の番号がずれないように）
         n = [i for i, l in enumerate(raw[x['doc']]) if l == x['before']]
         nth, total = x.get('nth', [0, 1])
-        if len(n) != total:
+        if not n and plain(x['after']) and x['after'] in raw[x['doc']]:  # 変更要件定義書の反映で、もう直してある
+            done.append(x)
+        elif len(n) != total:
             left.append(x)
         else:
             places.append((x['doc'], n[nth], x['after']))
@@ -824,7 +1033,7 @@ def apply():
     for k, p in DOCS.items():
         p.write_text('\n'.join(raw[k]), encoding='utf-8')
     log.write_text('# 反映した直し\n' + show(done) + '\n# 設計に書き足した文\n' + ''.join(f'- {h}: {t}\n' for h, t in d['add']) + '\n# 反映できなかった直し\n' + show(left), encoding='utf-8')
-    for x in ('level', 'reread'):
+    for x in ('level', 'reread', 'same'):
         shutil.rmtree(OUT / x, ignore_errors=True)  # 正本の写しなので、記録に残さない
     print(f'{len(done)} 行を直し、設計に {len(d["add"])} 文を足した。直す前と後は {log}')
     if left:
@@ -851,7 +1060,7 @@ def added():
         f = OUT.parent / name
         if not f.exists():
             continue
-        u, seen = units(f), set()
+        u, seen = [(n, h, t.replace('\\[', '[').replace('\\]', ']')) for n, h, t in units(f)], set()
         ident = lambda t: (re.findall(r'(?:RQ|DS)(?:-[A-Z0-9][A-Z0-9_]*)+', t) or [None])[0]
         old = {ident(t) for _, _, t in u if '[削除]' in t}
         for _, h, t in u:
@@ -864,16 +1073,12 @@ def added():
 
 def near():
     a, s = added(), '# 足す行と、似た既存の行\n'
-    for k in DOCS:
-        base = [(n, h, t) for n, h, t in rows(k) if not re.search(r'対応表|用語|確認の記録', h)]
-        g = [grams(t) for _, _, t in base]
-        df = collections.Counter(x for y in g for x in y)
-        idf = lambda x: math.log((len(g) + 1) / (df.get(x, 0) + 1)) + 0.1
-        size = lambda y: math.sqrt(sum((c * idf(x)) ** 2 for x, c in y.items())) or 1
+    for k in DOCS:  # 要件は、決め事の表やテストの手順ではなく、要件の行とだけ比べる
+        base = [(n, h, t) for n, h, t in rows(k) if not re.search(r'対応表|用語|確認の記録', h) and (k == 'D' or re.match(r'RQ-(?:FT|NF|UI|EX|DT)-', own(t) or ''))]
+        like = likeness([t for _, _, t in base])
         for _, i, t in (x for x in a if x[0] == k):
-            q = grams(t)
-            hit = sorted(((sum(c * y[x] * idf(x) ** 2 for x, c in q.items() if x in y) / size(q) / size(y), j) for j, y in enumerate(g)), reverse=True)[:TOP]
-            s += f'\n## {i}\n足す行: {t}\n' + (''.join(f'似た行 {k}{base[j][0]}（{base[j][1]}）: {base[j][2]}\n' for c, j in hit if c >= NEAR) or '似た行は無い\n')
+            hit = [base[j] for c, j in like(t)[:TOP[k]] if c >= NEAR]
+            s += f'\n## {i}\n足す行: {t}\n' + (''.join(f'似た行 {k}{n}（{h}）: {b if m < 3 else b[:200]}\n' for m, (n, h, b) in enumerate(hit)) or '似た行は無い\n')
     (OUT / 'near.md').write_text(s, encoding='utf-8')
     print(f'足す行 {len(a)} 件に、似た既存の行を並べた。{OUT / "near.md"}')
     return 0
@@ -887,7 +1092,7 @@ def near_check():
     return report(f'足す行 {len(added())}', bad)
 
 
-COMMANDS = {'choose': choose, 'near': near, 'near-check': near_check, 'parts': parts, 'check': check, 'shown': shown, 'copies': copies, 'check2': check2, 'apply': apply, 'remain': remain}
+COMMANDS = {'choose': choose, 'near': near, 'near-check': near_check, 'parts': parts, 'same': same, 'check': check, 'shown': shown, 'copies': copies, 'check2': check2, 'apply': apply, 'remain': remain}
 
 
 def main():
