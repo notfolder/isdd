@@ -295,6 +295,48 @@ class SpecReviewTest(TempDirMixin, unittest.TestCase):
         self.ok('check2', fix=rest + '| D4 | このまま | 別の物: 札 |\n| D13 | このまま | 別の物: 画面 |\n')
         self.ok('check2', fix=F + keep + fix13)
 
+    def test_kept_mechanism_needs_a_reason(self):
+        """作り方の言葉と、技術選定で選んだ製品の名前を段 2 で残すなら、言葉ごとに理由を書く。用語集の語、前提の節の名前、テストのシナリオは除く"""
+        ds = DS.replace('## 4. ', '## 1. 選定\n| 保管先 | Redis |\n| 画面 | Next.js |\n\n## 4. ')
+        level = A.replace('D4', 'D8') + B + C
+        cases = (('結果はキャッシュから返す', 'キャッシュ'), ('途中の状態は Redis に置く', 'Redis'))
+        for line, word in cases:
+            self.put(RQ.replace('名札の文字を変えられる', line), ds)
+            code, out = self.go('check', level)
+            self.assertEqual(code, 1, line)
+            self.assertIn(f'R6: 判断の無い手掛かり: {word}', out)
+            code, out = self.go('check', level + '| R6 | 全部 | 2 | | 約束なので残す |\n')
+            self.assertEqual(code, 1, line)
+            self.assertIn(f'R6: 作り方かもしれない言葉「{word}」を残す理由が無い', out)
+            self.ok('check', level + f'| R6 | 全部 | 2 | | {word}: 古い結果が見える |\n')
+        for rq in (RQ.replace('名札の文字を変えられる', '画面は Next.js で作る').replace('## 3. 機能', '## 1. 技術制約\n- Next.js を使う\n\n## 3. 機能'),
+                   RQ.replace('名札の文字を変えられる', 'プロキシにサインインする') + '| 用語 | 意味 |\n|---|---|\n| 社内プロキシ | 入口 |\n'):
+            self.put(rq, ds)
+            self.assertNotIn('Next.js', self.go('check', level)[1])
+            self.assertNotIn('プロキシ', self.go('check', level)[1])
+        self.put(RQ.replace('## 8.', '## 7. テスト用利用シナリオ\n- キャッシュを消して 2 回開く\n\n## 8.'), ds)
+        self.ok('check', level + '| R9 | 全部 | 2 | | |\n')
+
+    def test_a_sentence_is_rewritten_as_a_whole(self):
+        """1 つの文の 2 か所を別々に直さない。設計に書くという断りや、崩れた括弧を要件に残さない"""
+        line = '版を固定する（本体 4.1.4、画面 0.12.5。始めるときに確かめる）'
+        self.put(RQ.replace('名札の文字を変えられる', line), DS + '- 本体は 4.1.4\n- 画面は 0.12.5\n')
+        two = '| R6 | 本体 4.1.4 | 4 | 本体の版 | D14 |\n| R6 | 画面 0.12.5 | 4 | 画面の版 | D15 |\n'
+        one = '| R6 | 本体 4.1.4、画面 0.12.5。 | 1 | （消す: 固定することは変わらない） | D14、D15 |\n'
+        for level, word in ((two, 'R6: 1 つの文の中を 2 か所で直している'),
+                            (one.replace('（消す: 固定することは変わらない）', '版は設計に書く。'), '断りを書かない'),
+                            (one.replace('（消す: 固定することは変わらない）', '（固定する版）。'), '「（（」が残り'),
+                            (one.replace('D14、D15', 'D14'), '消える言葉: 画面')):
+            code, out = self.go('check', A + B + C + level)
+            self.assertEqual(code, 1, level)
+            self.assertIn(word, out)
+        self.ok('check', A + B + C + one)
+        self.assertIn('docs/detail_design.md 14、15 行', self.ok('shown'))
+        self.ok('copies')
+        self.ok('check2', fix=F)
+        self.ok('apply')
+        self.assertIn('- 版を固定する（始めるときに確かめる）\n', self.doc('requirements.md'))
+
     def test_no_judgement(self):
         self.bad(A + C, 'R4: 判断の無い手掛かり: 2 つ')
 
