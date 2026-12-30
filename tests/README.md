@@ -61,6 +61,7 @@
 | 上限・期限・範囲の付かない数を要件に残すなら、理由を書く | spec_review | `test_kept_count_needs_a_reason` |
 | 作り方の言葉（一般的なソフトウェアの用語）と、設計書の技術選定に出る製品の名前を要件に残すなら、言葉ごとに、できること・約束・境目のどれが変わるかを書く。用語集の見出しの語、技術制約などの前提の節に出る名前、テストのシナリオは対象にしない | spec_review | `test_kept_mechanism_needs_a_reason` |
 | 1 つの文の 2 か所以上を直すなら、1 つの判断にまとめて文として書き直す。設計に書くという断りと、崩れた括弧を要件に残さない。置き場所は設計書の複数の行でもよい | spec_review | `test_a_sentence_is_rewritten_as_a_whole` |
+| 要件の表の欄を空にする直しと、確かめ方の文を消す直しは合格しない | spec_review | `test_too_much_is_not_deleted` |
 | 同じ値の置き場所が設計書の 2 行に分かれたら、値を 1 行だけに残す | spec_review | `test_same_value_placed_in_two_rows` |
 | 1 つの判断は 1 文まで。文を消せるのは段 1 だけで、理由を書く。段 3 と 5 も理由を書く | spec_review | `test_one_sentence_and_reason_to_delete`、`test_level4_cannot_be_deleted`、`test_no_destination_or_reason` |
 | 移した値は設計書の「種類と値」に置く。無ければ 4-2 に作る。設計に値を決めている行がもうあれば、その行を使う | spec_review | `test_values_section_is_made_in_4_2`、`test_moved_value_goes_to_the_values_section`、`test_value_already_in_design` |

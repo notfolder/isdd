@@ -339,6 +339,17 @@ class SpecReviewTest(TempDirMixin, unittest.TestCase):
         self.ok('apply')
         self.assertIn('- 版を固定する（始めるときに確かめる）\n', self.doc('requirements.md'))
 
+    def test_too_much_is_not_deleted(self):
+        """表の欄を空にする直しと、確かめ方の文を消す直しは合格しない"""
+        table = '| ID | 内容 | 無いと何が困るか |\n|---|---|---|\n| X | 保存は画面から始める。止めて開き直して確かめる | 書いた内容が消える |'
+        self.put(RQ.replace('- 名札の文字を変えられる', '\n' + table), DS)
+        move = '| R9 | {} | 1 | （消す: 違いが見えない） | 足す: 6. 保存: {} |\n'
+        for old, word in (('止めて開き直して確かめる', '確かめ方の文が要件から消える'), ('書いた内容が消える', '表の欄が空になる（元の欄: 書いた内容が消える）')):
+            code, out = self.go('check', A + B + C + move.format(old, old))
+            self.assertEqual(code, 1, old)
+            self.assertIn(f'R9: {word}', out)
+        self.ok('check', A + B + C + move.format('保存は画面から始める。', '保存は画面から始める'))
+
     def test_no_judgement(self):
         self.bad(A + C, 'R4: 判断の無い手掛かり: 2 つ')
 

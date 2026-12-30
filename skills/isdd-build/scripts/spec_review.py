@@ -300,6 +300,8 @@ def level():
         if cut and not reason:
             say('（消す: 理由）の形で、この言葉が消えても、利用者にも運営者にも何も変わって見えない理由を書く。見える動きがあるなら、内部の名前だけを言い換えて残す')
         fresh = '' if cut else new
+        if '確かめる' in old and '確かめる' not in fresh:
+            say('確かめ方の文が要件から消える。確かめ方は合格と不合格の境目なので、段 2 にして残す。中の作り方の言葉だけを移すなら、その言葉だけを取り上げる')
         out = limits(old, fresh)
         if out and not edge:
             say(f'上限・期限・範囲の数「{"、".join(out)}」が要件から消える。約束や合否の境目なら、段 2 にして残す。利用者にも運営者にも境目として見えない内部の数なら、最後の列の終わりに（境目ではない: その理由）と書く')
@@ -357,6 +359,12 @@ def report(head, bad):
     return 1 if bad else 0
 
 
+def emptied(before, after):
+    """直すと空になる、表の欄の元の文"""
+    a, b = ([x.strip() for x in l.split('|')] for l in (before, after))
+    return [x for x, y in zip(a, b) if plain(x) and not plain(y)] if before.startswith('|') and len(a) == len(b) else []
+
+
 def save(e1, add, moved, e2):
     """合格した直しを、直す前の行と直した後の行の組にして tidy.json に残す。apply は行の文で探すので、正本の行番号が動いてもよい"""
     text = {(k, n): t for k in DOCS for n, _, t in rows(k)}
@@ -374,6 +382,7 @@ def save(e1, add, moved, e2):
     new = {k: [join(l) for l in v] for k, v in new.items()}
     for k in DOCS:
         bad += [f'{k}{i}: 直すと「{BROKEN.search(b)[0]}」が残り、文が崩れる。括弧や読点も入れて取り上げる' for i, (a, b) in enumerate(zip(raw[k], new[k]), 1) if len(BROKEN.findall(b)) > len(BROKEN.findall(a))]
+        bad += [f'{k}{i}: 表の欄が空になる（元の欄: {c[:60]}）。欄に書いてあることの全部は消さない。移すのは作り方の言葉だけにし、約束・困ること・例は残す' for i, (a, b) in enumerate(zip(raw[k], new[k]), 1) for c in emptied(a, b)]
     if not bad:
         # nth は、同じ文の行が何行かあるときに、その何番目かと全部の数
         lines = [{'doc': k, 'before': a, 'after': b, 'nth': [raw[k][:i].count(a), raw[k].count(a)]} for k in DOCS for i, (a, b) in enumerate(zip(raw[k], new[k])) if a != b]
