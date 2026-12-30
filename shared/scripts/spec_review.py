@@ -612,9 +612,9 @@ def near_check():
 
 
 # 直し漏れ（変更のあとに間違いになるのに、変更の文書が直していない、元の文書の行）を探す
-STALE_TOP, STALE_MANY, STALE_FEW = 10, 12, 5
+STALE_TOP, STALE_MANY, STALE_FEW, STALE_NEAR = 15, 12, 5, 3
 STALE_SKIP = re.compile(r'業務の問題|業務課題|経営効果|確認の記録|自分で決めた')  # 変更の前の困りごとと、承認の記録は、変更のあとも書き換えない
-STALE_FORM = '| R40 | 古くなる | 間違いになる言葉 | 直したあとの言葉 | C01 か、変更の文書のファイル名と行番号 | か | R41 | 合っている | 理由 | か | R42 | 直し済み | 変更の文書の行番号 |'
+STALE_FORM = '| R40 | 古くなる | 間違いになる言葉 | 直したあとの言葉 | C01 か、変更の文書のファイル名と行番号 | か | R41 | 合っている | 理由 | か | R42 | 直し済み | 変更の文書の行番号 | か | R40 | 消してよい | 消える部分 | 理由 |'
 MARK = re.compile(r'\\?\[(?:追加|削除)\\?\]')
 
 
@@ -727,11 +727,17 @@ def stale(k):
     idf = {x: math.log(len(g) / c) for x, c in df.items()}
     size = [math.sqrt(sum(idf[x] ** 2 for x in y)) or 1 for y in g]
     hit, why = collections.defaultdict(list), collections.defaultdict(list)
+    near_by = [[] for _ in lines]  # 行ごとの (近さ, 決まり)
     for c, rule in cs:
         q = grams(rule)
-        for score, i in sorted(((sum(idf[x] ** 2 for x in q if x in y) / z, i) for i, (y, z) in enumerate(zip(g, size))), reverse=True)[:STALE_TOP]:
+        both = [sum(idf[x] ** 2 for x in q if x in y) for y in g]
+        for score, i in sorted(((b / z, i) for i, (b, z) in enumerate(zip(both, size))), reverse=True)[:STALE_TOP]:
             if score > 0:
                 hit[i].append(f'{c} {rule}')
+        long = math.sqrt(sum(idf.get(x, 0) ** 2 for x in q)) or 1
+        for i, b in enumerate(both):
+            if b:
+                near_by[i].append((b / long, f'{c} {rule}'))
     rare = rare_names()
     for i, (_, h, t) in enumerate(lines):
         head, line = section(h), '\n' not in t
@@ -744,7 +750,9 @@ def stale(k):
         if line and re.search(r'(?<![\d.\-])\d{1,2} ?(つの|つを|つで|画面|種類|本の|個の)', t):
             why[i].append('物の数が書いてある')
     out, last, picked = '', None, sorted(set(hit) | set(why))
-    for i in picked:
+    for i in picked:  # 決まりが添えられていない行を「変更に関係しない」と読み飛ばさないように、どの行にも近い決まりを添える
+        more = [x for _, x in sorted(near_by[i], reverse=True)[:STALE_NEAR] if x not in hit[i]]
+        hit[i] = [x if len(x) <= 80 else x[:80] + '…' for x in hit[i] + more[:max(0, STALE_NEAR - len(hit[i]))]]  # 全文は changes.md にある
         n, h, t = lines[i]
         out, last = out + (f'\n## {h}\n\n' if h != last else ''), h
         out += f'{k}{n}: {t}\n' + (f'  比べる決まり: {" / ".join(hit[i])}\n' if hit[i] else '') + ''.join(f'  選んだ理由: {w}\n' for w in why[i])
@@ -752,6 +760,22 @@ def stale(k):
     stale_file(k).write_text(out, encoding='utf-8')
     print(f'変わる決まり {len(cs)} 件。{stale_file(k)} に {len(picked)} 行を並べた（変更の文書が差し替えた {dropped} 行は除いた）。1 行ずつの判断を {STALE} に書く')
     return 0
+
+
+def dropped(old, new, after):
+    """直すと消える部分。取り上げた言葉を文と「〜こと、」ごとに分け（かっこの中では分けない）、直したあとの行にも、直したあとの言葉にも残らないもの"""
+    parts, depth = [''], 0
+    for ch in re.sub(r'\s+', ' ', old):
+        depth = max(0, depth + (ch in '（(「') - (ch in '）)」'))
+        if not depth and (ch == '。' or ch == '、' and parts[-1].endswith(('こと', '）')) and 'こと' in parts[-1]):
+            parts.append('')
+        else:
+            parts[-1] += ch
+    parts = [p.strip(' 、') for p in parts if len(norm(p)) >= 4]
+    if len(parts) < 2:  # 1 つだけなら、間違いになる言葉そのもの
+        return []
+    kept = grams(new)
+    return [p for p in parts if norm(p) not in norm(after) and sum((grams(p) & kept).values()) < sum(grams(p).values()) * 0.7]
 
 
 def outdated(k, others, source):
@@ -768,6 +792,8 @@ def outdated(k, others, source):
         if doc != k:
             continue
         say = lambda m: bad.append(f'{k}{n}: {m}')
+        if kind == '消してよい':  # reread が読む
+            continue
         if n not in text or wide or kind not in ('古くなる', '直し済み', '合っている'):
             say(f'形が違うか、無い行。言葉の中に表の区切りの縦棒を入れない。形: {STALE_FORM}')
             continue
@@ -804,7 +830,8 @@ def outdated(k, others, source):
 
 
 def reread(k, edits):
-    """変更に合わせて直した行の、直したあとの文を 1 回は読ませる。前に見せたときから変わっていない行は出さない"""
+    """変更に合わせて直した行の、直したあとの文を 1 回は読ませる。前に見せたときから変わっていない行は出さない。
+    一緒に消える部分には、消してよい理由を 1 つずつ書かせる（文で頼むだけでは、間違いではない決まりが消えるため）"""
     f, want = OUT / 'stale' / f'after_{k}.json', {x[0][1] for x in edits}
     if not want:
         return []
@@ -813,12 +840,18 @@ def reread(k, edits):
     now = {i: '\n'.join(b for _, b in v) for i, v in now.items()}
     seen = json.loads(f.read_text(encoding='utf-8')) if f.exists() else {}
     fresh = [i for i in now if seen.get(i) != now[i]]
+    text, reasons = {n: t for n, _, t in units(DOCS[k])}, collections.defaultdict(list)
+    for (doc, n), (kind, old, why, _), _, _ in cells(STALE):
+        if doc == k and kind == '消してよい' and why.strip('… '):
+            reasons[n].append(norm(old).strip('、。'))
+    lost_parts = [(n, p) for (_, n), a, b, new in edits for p in dropped(text[n][a:b], new, now.get(f'{k}{n}', '')) if norm(p) not in reasons[n]]
+    ask = [f'次の {len(lost_parts)} 個は、直すと消える部分。変更の文書と 1 つずつ比べる。変更のあとも正しいものは、消えないように判断を直す。消してよいものは、行を {STALE} に写し、… を消してよい理由に書き換える:\n' + '\n'.join(f'| {k}{n} | 消してよい | {p} | … |' for n, p in lost_parts)] if lost_parts else []
     f.write_text(json.dumps(now, ensure_ascii=False, indent=1), encoding='utf-8')
     if not fresh:
-        return []
+        return ask
     print(f'直したあとの行 {len(fresh)} 行:')
     print('\n'.join(f'{i}: {now[i].strip() if now[i].strip(" -") else "（行ごと消える）"}' for i in fresh))
-    return [f'上の {len(fresh)} 行を 1 行ずつ読み、変更の文書と比べる。①文の途中で切れていないか ②変更のあとに間違いになる言葉が、まだ残っていないか ③変更のあとも正しい決まりまで消していないか。直すものがあれば {STALE} の判断を直す。読み終えたら、同じコマンドをもう一度実行する（直していない行は、もう出ない）']
+    return ask + [f'上の {len(fresh)} 行を 1 行ずつ読み、変更の文書と比べる。①文の途中で切れていないか ②変更のあとに間違いになる言葉が、まだ残っていないか ③変更のあとも正しい決まりまで消していないか。直すものがあれば {STALE} の判断を直す。読み終えたら、同じコマンドをもう一度実行する（直していない行は、もう出ない）']
 
 
 COMMANDS = {'near': near, 'near-check': near_check, 'parts': parts, 'check': check, 'shown': shown, 'copies': copies, 'check2': check2, 'stale': lambda: stale('R'), 'stale2': lambda: stale('D'), 'apply': apply, 'remain': remain}

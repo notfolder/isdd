@@ -445,6 +445,36 @@ class SpecReviewTest(TempDirMixin, unittest.TestCase):
         self.assertIn('R6: - 名札の図を変えられる', self.go('check')[1])
         self.ok('check')
 
+    def test_parts_deleted_together_need_a_reason_each(self):
+        self.put(rq=RQ.replace('- 名札の文字を変えられる', '- 名札は、文字を選べること、色を選べること（赤、青）、位置を動かせること'))
+        self.renamed()
+        judge = A + B + C + '| R6 | 全部 | 2 | | |\n'
+        self.stale(rules=self.RULE, judged={'R6': '古くなる | 文字を選べること、色を選べること（赤、青）、位置を動かせること | 文字の代わりに絵を選べること | C01'})
+        out = self.go('check', judge)[1]
+        self.assertIn('次の 2 個は、直すと消える部分', out)
+        self.assertIn('| R6 | 消してよい | 色を選べること（赤、青） | … |', out)
+        self.assertNotIn('| R6 | 消してよい | 文字を選べること', out)  # 書き換えた部分
+        with (self.tmp / DIR / 'review/stale.md').open('a', encoding='utf-8') as f:
+            f.write('| R6 | 消してよい | 色を選べること（赤、青） | 色は選べなくなる |\n| R6 | 消してよい | 位置を動かせること | … |\n')
+        code, out = self.go('check')
+        self.assertEqual(code, 1, out)
+        self.assertIn('次の 1 個は、直すと消える部分', out)
+        f = self.tmp / DIR / 'review/stale.md'
+        f.write_text(f.read_text(encoding='utf-8').replace('| 文字の代わりに絵を選べること |', '| 文字の代わりに絵を選べること、位置を動かせること |'), encoding='utf-8')
+        self.go('check')  # 直した行をもう 1 回見せて止まる
+        self.ok('check')
+        self.ok('apply')
+        self.assertIn('- 名札は、文字の代わりに絵を選べること、位置を動かせること\n', self.doc('requirements.md'))
+
+    def test_every_listed_line_has_near_rules(self):
+        self.put(rq=RQ + '\n## 5. 規模\n\n- 名札を並べる画面は 4 画面ある\n')
+        self.renamed()
+        self.stale(rules=self.RULE + '| C02 | 画面の名札は棚ごとに並べる | change_requirements.md 5 行 |\n| C03 | ' + '名札の並びは利用者が決める。' * 10 + ' | change_requirements.md 5 行 |\n')
+        text = (self.tmp / DIR / 'review/stale/requirements.md').read_text(encoding='utf-8')
+        line = re.search(r'4 画面ある\n  比べる決まり: (.*)', text)[1]
+        self.assertEqual({'C01', 'C02', 'C03'}, set(re.findall(r'C\d\d', line)))
+        self.assertIn('…', line)
+
     def test_words_are_deleted_in_either_form(self):
         line = '- 名札は文字、色、絵、枠、大きさを変えられる。文字は太くできる。'
         self.put(rq=RQ.replace('- 名札の文字を変えられる', line))
