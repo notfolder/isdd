@@ -1142,7 +1142,7 @@ class RQIntegrityChecker:
         )
 
     def check_spec_review(self):
-        """確認を求める前の変更要件定義書で、元の要件定義書の全体の見直しが終わっているかを確かめる（spec-review.md の 1・2・5）"""
+        """確認を求める前の変更要件定義書で、元の要件定義書の全体の見直しが終わっているかを確かめる（spec-review.md の 1 と 2）"""
         script = Path(os.path.abspath(__file__)).parent / 'spec_review.py'
         folder = Path(os.path.abspath(str(self.rq_file))).parent
         if (self.rq_file.name == CHANGE_FILE and self.confirmation_state == "節なし"
@@ -1158,11 +1158,10 @@ class RQIntegrityChecker:
         command = lambda name: " ".join(shlex.quote(w) for w in ("python3", shown_path(script), name, change))
         if not (folder / 'review' / 'level.md').exists():
             self.issues.append(
-                "✗ 元の要件定義書の見直しが終わっていない: 見直しは変更要件定義書の作成に含まれる。進めてよいかをユーザーに尋ねず、この応答の中で続けて行う（spec-review.md の 1・2・5）\n"
+                "✗ 元の要件定義書の見直しが終わっていない: 見直しは変更要件定義書の作成に含まれる。進めてよいかをユーザーに尋ねず、この応答の中で続けて行う（spec-review.md の 1 と 2）\n"
                 f"   1) {command('near')} を実行し、足す行ごとの判断を {change}/review/near_decided.md に書く\n"
                 f"   2) {command('parts')} を実行し、書き出された 1 つ分の判断を {change}/review/level.md に書く。「全…個の判断がそろった」と出るまで繰り返す\n"
-                f"   3) この変更で変わる今の決まりを {change}/review/changes.md に書き、{command('stale')} を実行し、並んだ行ごとの判断を {change}/review/stale.md に書く（spec-review.md の 5）\n"
-                "   4) このチェックを実行し直す")
+                "   3) このチェックを実行し直す")
             return
         run = lambda name: subprocess.run([sys.executable, str(script), name, change], cwd=str(root),
                                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf-8',

@@ -64,13 +64,7 @@
 | 移した値は設計書の「種類と値」に置く。無ければ 4-2 に作る。設計に値を決めている行がもうあれば、その行を使う | spec_review | `test_values_section_is_made_in_4_2`、`test_moved_value_goes_to_the_values_section`、`test_value_already_in_design` |
 | 設計書の写しは 1 行ずつ判断する | spec_review | `test_copy_without_judgement_or_losing_words` |
 | 正本への反映は実装後に 1 回だけ。変更で行の文が変わっていれば、直さずに報告する | spec_review | `test_all`、`test_apply_finds_the_right_one_of_identical_lines`、`test_apply_after_the_change_moved_or_rewrote_lines`、`test_apply_reports_a_line_rewritten_by_the_change` |
-| 変更のあとに間違いになりそうな元の行を並べる。変更の文書が差し替えた行は除く。並んだ行に判断が無ければ問題にする。要件は `check`、設計は `check2` が確かめる | spec_review | `test_stale_lines_are_listed_and_judged`、`test_stale_line_without_judgement`、`test_stale_skips_lines_replaced_by_the_change`、`test_stale_design_is_checked_by_check2` |
-| 間違いになる言葉が直したあとの言葉に残っていれば、書き足しとして差し戻す。原文に無い言葉、根拠の無い直し、ほかの見直しと重なる直しも問題にする | spec_review | `test_stale_fix_that_only_adds_words_is_rejected`、`test_stale_fix_needs_words_reason_and_no_overlap` |
-| 言葉を消す指示は「（消す: 理由）」と「消す（理由）」のどちらの形でも読み、指示の文字を正本に書かない。消した所の余分な読点を残さない | spec_review | `test_words_are_deleted_in_either_form`、`test_code_marks_are_not_left_behind` |
-| 直したあとの行を 1 回は見せて読み直させる。変わらなければ 2 回目は合格する | spec_review | `test_fixed_lines_are_shown_once` |
-| 直すと一緒に消える文と「〜こと」は、1 つずつ、消してよい理由が無ければ問題にする。書き換えた部分は数えない | spec_review | `test_parts_deleted_together_need_a_reason_each` |
-| 並べた元の行には、近い決まりを 3 つまで添える | spec_review | `test_every_listed_line_has_near_rules` |
-| 変更に合わせた直しは、確認の応答の表に出し、実装後に正本へ反映する | spec_review | `test_stale_lines_are_listed_and_judged`、`test_stale_design_is_checked_by_check2` |
+| 言葉を消す指示は「（消す: 理由）」と「消す（理由）」のどちらの形でも読み、指示の文字を正本に書かない。消した所の余分な読点と、名前を囲む記号を残さない | spec_review | `test_words_are_deleted_in_either_form`、`test_code_marks_are_not_left_behind` |
 | 反映のあとに残っている値の写しを報告する | spec_review | `test_remaining_copy_is_reported` |
 | 確認の応答に、消す文を先頭にして「設計へ移したもの」の表を出す | spec_review | `test_shown_puts_deleted_sentences_first`、`test_integrity_check_waits_for_the_review`、`test_value_change_shows_what_moved` |
 | 足す行ごとに、似た既存の行を示し、「既存を直す」か「新しく足す」かの判断を求める | spec_review | `test_near` |
