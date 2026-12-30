@@ -74,7 +74,7 @@ def grade(names):
         for i, k, run, l, _ in mine:
             c = [n for n in names if no(n, i, k)]
             if want or c:
-                print(f'  {run} R{l}: {len(c)}/{len(names)}', [got[n][i][k][1][:90] for n in c][:3])
+                print(f'  {run} R{l}: {len(c)}/{len(names)}', [got[n][i][k][1][:170] for n in c])
     print('\n書いていない', [(n, i, k) for n in names for i, k, *_ in rows if k not in got[n][i]])
 
 
