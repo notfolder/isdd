@@ -463,6 +463,17 @@ class SpecReviewTest(TempDirMixin, unittest.TestCase):
         self.put(ds=design.replace('赤・白・黄。既定', '赤・白・黄・青。既定'))
         self.assertIn('消える言葉: 3色', self.go('check', A + B + C)[1])
 
+    def test_same_count_in_another_counter(self):
+        """同じ数を別の数え方（3 件と 3 本）で書いた所があれば、消えたことにしない。違う数と、長さや時間の値は消えたとみなす"""
+        level = A.replace('D4', '足す（写しだけ: 検査の説明）: 種類と値: {}') + B + C
+        self.put(RQ.replace('札の色は赤・白・黄の 3 色', '札は 3 件の中'), DS)
+        level = level.replace('札の色は赤・白・黄の 3 色から選べる', '札は 3 件の中から選べる')
+        self.ok('check', level.format('札は 3 本で、中から選べる'))
+        for home in ('札は 13 本で、中から選べる', '札は 3 秒で、中から選べる'):
+            code, out = self.go('check', level.format(home))
+            self.assertEqual(code, 1, out)
+            self.assertIn('消える言葉: 3件', out)
+
     def test_no_destination_or_reason(self):
         self.bad(A.replace('D4', '') + B + C, '最後の列に')
         self.bad(A + '| R4 | 言葉は 2 つまで選べる | 3 | | |\n' + C, '理由を書く')

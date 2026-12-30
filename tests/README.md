@@ -55,6 +55,7 @@
 |---|---|---|
 | 手掛かりのある行に判断が無ければ問題にする。用語の節と、この変更が消す要件は対象にしない | spec_review | `test_no_judgement`、`test_parts_marks_lines_and_skips_glossary`、`test_requirement_deleted_by_this_change_is_skipped` |
 | 要件から消える値が設計に無ければ問題にする。値を置けなければ正本を変えない | spec_review | `test_value_not_in_design`、`test_value_is_not_removed_when_it_cannot_be_placed` |
+| 同じ数を別の数え方（9 件と 9 本）で書いた所があれば、値が消えたことにしない | spec_review | `test_same_count_in_another_counter` |
 | 元の要件は 1 つ分ずつ書き出し、その分の判断が合格するまで次を出さない | spec_review | `test_parts_come_one_at_a_time` |
 | 上限・範囲などをぼかした言い方に変えない | spec_review | `test_vague_words` |
 | 上限・期限・範囲の数は、境目ではない理由が無ければ要件から外せない。外したものは応答の表の先頭に出す | spec_review | `test_limits_stay_in_requirements` |

@@ -53,6 +53,7 @@ LIMIT = re.compile(r'(?:最大|最小|最長|最短|最低|少なくとも|上�
 HOW = re.compile(r'キャッシュ|メモリ|スレッド|プロセス|キュー|セッション|排他|ロック(?!ファイル)|非同期|ハッシュ|インデックス|バッファ|トランザクション|コンテナ|プロキシ|ミドルウェア|ライブラリ|フレームワーク|モジュール|クラス|関数|変数|スクリプト|設定ファイル|(?:一時|中間)ファイル|仕組み|内部の')
 NAME = re.compile(r'(?<![\w./`-])[A-Z][A-Za-z0-9_.+]*[A-Za-z0-9](?: [A-Z][A-Za-z0-9.]+)*')  # 製品やライブラリの名前
 GIVEN = re.compile(r'用語|業務の問題|業務課題|経営効果|技術制約|対象業務')  # ここに出る名前は、利用者が知っているか、決まった前提
+COUNTER = r'(?:件|本|個|語|行|段|列|枚|種|色|つ|章|節|項目|か所|箇所|通り)'  # 物を数える字。同じ物でも行によって違う字で書くので、数が同じなら同じとみなす
 BROKEN = re.compile(r'（（|））|（[、。）]|[、。]{2}')
 EDGE = re.compile(r'[（(]境目ではない[:：]\s*(.+?)[）)]\s*$')
 CUT = re.compile(r'（消す(?:[:：]\s*(.+))?）|消す(?:[（(:：]\s*(.+?)[）)]?)?')  # 「（消す: 理由）」と「消す（理由）」。どちらも、言葉を消す指示として読む
@@ -460,10 +461,11 @@ def level():
 
 
 def lost(old, new, home):
-    """直すと消える言葉。値を置いた所に、数と同じだけ名前が並んでいれば、その数は消えたことにしない"""
+    """直すと消える言葉。値を置いた所に、数と同じだけ名前が並んでいるか、同じ数が別の数え方（9 件と 9 本）で書いてあれば、その数は消えたことにしない"""
     n = {x.count(c) + 1 for c in '・、' for x in re.findall(rf'[^\s、・|（）()「」。:]+(?:{c}[^\s、・|（）()「」。:]+)+', home)}
     ok = lambda w: w in norm(new) or w in norm(home) or re.match(r'\d+(?!\d*[.:/])', w) and int(re.match(r'\d+', w)[0]) in n and not re.search(r'cm|秒|分|%|倍', w)
-    return [w for w in values(old) if not ok(w)]
+    counted = lambda w: (m := re.fullmatch(rf'(\d+){COUNTER}', w)) and re.search(rf'(?<![\d.:/]){m[1]}{COUNTER}', norm(home))
+    return [w for w in values(old) if not ok(w) and not counted(w)]
 
 
 def report(head, bad):
