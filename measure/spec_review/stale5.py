@@ -1,5 +1,6 @@
 """段階 4 の 2 回目（製品に入れた直し漏れの手順）。python3 stale5.py run prod1 sets1 ... [--jobs 4] / score 1 2 ... / read 1 2 ...
-原文が入るので、結果はリポジトリの外（B/out5）に置く"""
+原文が入るので、結果はリポジトリの外（B/out5）に置く。
+手順は製品から外したので（2026-12-30）、動かすには f5353a83 の skills/isdd-spec が要る"""
 import json, re, shutil, subprocess, sys, time, uuid
 from concurrent.futures import ThreadPoolExecutor
 from stale4 import B, CHANGE, H, TRUTH, runner
