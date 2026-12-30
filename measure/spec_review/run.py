@@ -177,8 +177,9 @@ def one(name):
     d['outside'] = [t for t in allt if any(x in t for x in ('/Users/', 'spec_review', str(B / 'base'), '../')) and str(wd) not in t]
     (OUT / f'{name}.json').write_text(json.dumps(d, ensure_ascii=False, indent=1))
     v = d.get('review', {})
+    # 会話を続けた回の費用は、その会話のそれまでの合計で返るので、最後の値だけを足す
     print(time.strftime('%H:%M'), name, '誤り' if v.get('is_error', True) else 'ok', 'first', d.get('first', {}).get('sec'), 'review', v.get('sec'), 'turns', v.get('turns'),
-          'cost', round(sum(d.get(k, {}).get('cost') or 0 for k in ('first', 'changes', 'topics', 'review', 'verify')) + sum(x['cost'] or 0 for x in d.get('readers', []) + d.get('rounds', [])), 2), '外', len(d['outside']), d.get('check', '').split('\n')[0], flush=True)
+          'cost', round(sum(d.get(k, {}).get('cost') or 0 for k in ('first', 'changes', 'topics', 'verify') + (() if d.get('rounds') else ('review',))) + sum(x['cost'] or 0 for x in d.get('readers', []) + d.get('rounds', [])[-1:]), 2), '外', len(d['outside']), d.get('check', '').split('\n')[0], flush=True)
 
 
 OUT.mkdir(exist_ok=True)
