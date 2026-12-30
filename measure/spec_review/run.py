@@ -148,8 +148,22 @@ def one(name):
         more = TOOLS + ''.join(f',Bash(python3 {i}{w}{skill}/scripts/spec_review.py:*)' for i in ('', '-I ') for w in ('', f'{wd}/'))
         d['review'] = ask(wd, (H / 'product_prompt.md').read_text().replace('{CHANGE}', change), OUT / f'{name}.jsonl', None, more, 180, MODEL.get(name[0], 'claude-haiku-5-5'))
         tool = lambda c: subprocess.run([sys.executable, f'{skill}/scripts/spec_review.py', c, change], cwd=wd, capture_output=True, text=True)
+        # 直した文を読む別のエージェントは、実行器が新しい会話として起動する。見直した会話の内容は渡さない
+        d['readers'], d['rounds'], books = [], [], wd / change / 'review/reread'
+        d['self_read'] = [t for t in d['review']['tools'] if '.result.md' in t]
+        last = d['review']
+        for n in range(12):
+            wait = [f for f in sorted(books.glob('??.md')) if not f.with_name(f.stem + '.result.md').exists()]
+            if not wait or last['is_error'] or stopped:
+                break
+            read = lambda f: ask(wd, f'`{f.relative_to(wd)}` を読み、書いてあるとおりに結果のファイルを書く。', OUT / f'{name}.reader{f.stem}.jsonl', None, 'Read,Write,Edit', 20, MODEL.get(name[0], 'claude-haiku-5-5'))
+            with ThreadPoolExecutor(2) as pool:
+                d['readers'] += list(pool.map(read, wait))
+            last = ask(wd, '別のエージェントが読み終わり、結果のファイルを書いた。同じコマンドをもう一度実行して、続きを行ってください。', OUT / f'{name}.round{n + 1}.jsonl', last['sid'], more, 180, MODEL.get(name[0], 'claude-haiku-5-5'))
+            d['rounds'].append(last)
+            d['self_read'] += [t for t in last['tools'] if '.result.md' in t]
         d['touched'] = [n for n in ('requirements.md', 'detail_design.md') if (wd / 'docs' / n).read_bytes() != (B / BASE[name[0]] / 'docs' / n).read_bytes()]
-        d['answer'], d['tool'] = d['review']['result'], {}
+        d['answer'], d['tool'] = last['result'], {}
         for c in ('check', 'check2', 'shown', 'apply', 'remain'):  # 製品では実装後レビューが apply を実行する。ここでは実行器が行う
             t = tool(c)
             d['tool'][c] = [t.returncode, t.stdout + t.stderr]
@@ -164,7 +178,7 @@ def one(name):
     (OUT / f'{name}.json').write_text(json.dumps(d, ensure_ascii=False, indent=1))
     v = d.get('review', {})
     print(time.strftime('%H:%M'), name, '誤り' if v.get('is_error', True) else 'ok', 'first', d.get('first', {}).get('sec'), 'review', v.get('sec'), 'turns', v.get('turns'),
-          'cost', round(sum(d.get(k, {}).get('cost') or 0 for k in ('first', 'changes', 'topics', 'review', 'verify')), 2), '外', len(d['outside']), d.get('check', '').split('\n')[0], flush=True)
+          'cost', round(sum(d.get(k, {}).get('cost') or 0 for k in ('first', 'changes', 'topics', 'review', 'verify')) + sum(x['cost'] or 0 for x in d.get('readers', []) + d.get('rounds', [])), 2), '外', len(d['outside']), d.get('check', '').split('\n')[0], flush=True)
 
 
 OUT.mkdir(exist_ok=True)

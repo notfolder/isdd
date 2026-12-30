@@ -9,10 +9,12 @@
   near-check  near_decided.md に、「既存を直す」か「新しく足す」かの判断が全部あるかを確かめる
   parts       元の要件定義書を、行番号と手掛かり（数、名前の並び、作り方の言葉、文言）を付けて、1 つ分だけ level/NN.md に書く。
               その分の判断を level.md に書いてもう一度実行すると、合格していれば次の分を書く
-  check       level.md に、手掛かりのある行の判断があり、消える値が設計のどこかに入るかを確かめる
+  check       level.md に、手掛かりのある行の判断があり、消える値が設計のどこかに入るかを確かめる。
+              問題が無ければ、直した行を reread/NN.md に書き出す。別のエージェントが NN.result.md に「通す」と書くまで合格しない
   shown       要件の確認の応答に出す「設計へ移したもの」の表を出す
   copies      設計へ移す値と同じ値が書いてある設計書の行を copies.md に並べる
-  check2      copies_fix.md に、その行の判断があり、消える言葉が値を置いた行にあるかを確かめる
+  check2      copies_fix.md に、その行の判断があり、消える言葉が値を置いた行にあるかを確かめる。
+              「このまま」と残した行も、check と同じように別のエージェントに読ませる
   apply       合格した直し（tidy.json）を正本に書く。変更を正本へ反映したあとに、1 回だけ実行する
   remain      反映したあとの設計書に、移した値の写しが残っていないかを出す（残っていても終了コード 0）
 
@@ -21,6 +23,7 @@
   1: 直すものが残っている、または使い方の誤り
 """
 import collections
+import hashlib
 import json
 import math
 import re
@@ -29,7 +32,7 @@ import sys
 from pathlib import Path
 
 DOCS = {'R': Path('docs/requirements.md'), 'D': Path('docs/detail_design.md')}
-SIZE, HOME, TOP, NEAR, SHOW = 120, '種類と値', 3, 0.12, 30
+SIZE, HOME, TOP, NEAR, SHOW, BOOK = 120, '種類と値', 3, 0.12, 30, 25
 OUT = LEVEL = FIX = Path('review')  # main で、変更のディレクトリの下に決める
 # 見直さない節。用語の説明、承認の記録、選んだ理由、変更の前の困りごとは、書いてある値が決まりではない
 SKIP = re.compile(r'用語|確認の記録|業務の問題|業務課題|経営効果|技術制約|自分で決めた|対象業務|CRUD')
@@ -54,6 +57,29 @@ BROKEN = re.compile(r'（（|））|（[、。）]|[、。]{2}')
 EDGE = re.compile(r'[（(]境目ではない[:：]\s*(.+?)[）)]\s*$')
 CUT = re.compile(r'（消す(?:[:：]\s*(.+))?）|消す(?:[（(:：]\s*(.+?)[）)]?)?')  # 「（消す: 理由）」と「消す（理由）」。どちらも、言葉を消す指示として読む
 KEEP, MOVE = ('2', '3', '5'), ('1', '4')
+READ = {'R': '''要件定義書の文を直した人がいる。直した文が壊れていないかを、あなたが確かめる。このファイルだけを読む。ほかのファイルは読まない。
+
+要件定義書には、利用者にできること、守る約束、合格と不合格の境目だけを書く。色や速さなどの中身、作り方、使う製品の名前は、設計書へ移す。下に、直した行ごとに「直す前」「直したあと」「設計書へ移した文」が並んでいる。1 組ずつ、次の順に考える。
+
+1. 「直したあと」だけを読む。何がどうなるのかが分かるか。主語や対象が抜けた文、前の文が無いと分からない文、同じ文の繰り返しは無いか。
+2. 「直す前」と比べる。利用者や運営者にできること、守る約束、合格と不合格の境目が、消えるか変わっていないか。設計書へ移した文に書いてあっても、要件定義書から消えていれば、消えたとみなす。
+3. 「直したあと」のとおりに作ったとき、「設計書へ移した文」と違う動きにならないか。
+
+どれか 1 つでも当てはまれば「差し戻す」。色や速さなどの中身、作り方、製品の名前が設計書へ移っただけなら「通す」。
+''', 'D': '''設計書の行を見直した人がいる。値を決めている行がほかにあるのに、同じ値を書いたまま残した行が、それでよいかを、あなたが確かめる。このファイルだけを読む。ほかのファイルは読まない。
+
+下に、「設計書に残した行」と「値を決めている行」が並んでいる。画面・クラス・関数・検査の道具の説明や一覧が、値を写しているだけなら「差し戻す」。テストの期待する結果、選んだ理由、別の物の値なら「通す」。
+'''}
+ANSWER = '''
+全部の組について、`{}` に 1 行ずつ書く。直す案は書かない。
+
+`| K01 | 通す | |`
+`| K02 | 差し戻す | 何が消えたか、何が分からないか |`
+
+書き終えたら、組の数と行の数が同じことを確かめて終わる。
+
+# 確かめる組（{} 組）
+'''
 FORM = '| R40 | 色は赤・青・緑の 3 色から選べる | 4 | 色を選べる | D120 か、足す: 種類と値: 書き足す文 |'
 
 
@@ -237,6 +263,91 @@ def cells(path):
     return out
 
 
+def state():
+    """別のエージェントが読んだ結果。seen は組ごとの判定、books はまだ結果の無いファイルに書いた組"""
+    f = OUT / 'reread.json'
+    return json.loads(f.read_text(encoding='utf-8')) if f.exists() else {'seen': {}, 'books': {}, 'last': 0}
+
+
+def keep_state(d):
+    (OUT / 'reread.json').write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding='utf-8')
+
+
+def ingest():
+    """NN.result.md を読み、組ごとの判定を reread.json に移す。答えの無い組は、次の書き出しでもう一度並べる"""
+    d = state()
+    for name, pairs in list(d['books'].items()):
+        f = OUT / 'reread' / f'{name}.result.md'
+        if not f.exists():
+            continue
+        for m in re.finditer(r'^\|\s*(K\d+)\s*\|\s*(通す|差し戻す)\s*\|(.*)$', f.read_text(encoding='utf-8'), re.M):
+            why = m[3].strip().rstrip('|').strip()
+            if m[1] in pairs and (m[2] == '通す' or why):
+                d['seen'][pairs[m[1]]['id']] = dict(pairs[m[1]], verdict=m[2], why=why)
+        del d['books'][name]
+        for x in (f, OUT / 'reread' / f'{name}.md'):
+            x.unlink() if x.exists() else None
+    if (OUT / 'reread.json').exists():
+        keep_state(d)
+
+
+def refused(d, at, before):
+    return [x['why'] for x in d['seen'].values() if x['verdict'] == '差し戻す' and (x['at'], x['before']) == (at, before)]
+
+
+def undone():
+    """{要件の行番号: 理由}。2 回差し戻されたので、元の文に戻す行"""
+    d = state()
+    return {int(x['at'][1:]): refused(d, x['at'], x['before'])[-1] for x in d['seen'].values() if x['at'][0] == 'R' and len(refused(d, x['at'], x['before'])) > 1}
+
+
+def reread(pairs):
+    """別のエージェントに読ませる組を書き出し、(直すもの, 写しと言われたまま残す設計の行) を返す"""
+    d, bad, wait, left = state(), [], [], set()
+    for at, before, body, after in pairs:
+        key = hashlib.sha1('\0'.join((at, body, after)).encode('utf-8')).hexdigest()
+        x, times = d['seen'].get(key), len(refused(d, at, before))
+        if not x:
+            wait.append({'id': key, 'at': at, 'before': before, 'body': body})
+        elif x['verdict'] == '差し戻す' and at[0] == 'R':
+            bad.append(f'{at}: 別のエージェントが差し戻した: {x["why"]}\n    今の直し: {after}\n    約束や境目が残り、この行だけを読んで分かる文に直す。直せなければ、段 2 にして元の文を残す。もう 1 回差し戻されると、元の文に戻る')
+        elif x['verdict'] == '差し戻す' and times < 2:
+            bad.append(f'{at}: 「このまま」を、別のエージェントが差し戻した: {x["why"]}\n    値を書かない言い方に直す。写しでないなら、理由を書き直す')
+        elif x['verdict'] == '差し戻す':
+            left.add(int(at[1:]))
+    folder, need = OUT / 'reread', {x['id'] for x in wait}
+    for name, b in list(d['books'].items()):  # 読ませている途中のファイルは、中身が今の直しと同じなら書き直さない
+        mine = {x['id'] for x in b.values()}
+        if mine <= need:
+            need -= mine
+        else:
+            del d['books'][name]
+            (folder / f'{name}.md').unlink() if (folder / f'{name}.md').exists() else None
+    fresh = [x for x in wait if x['id'] in need]
+    kinds = [[x for x in fresh if x['at'][0] == k] for k in READ]  # 要件と設計は指示が違うので、同じファイルに混ぜない
+    for g in [q[i:i + BOOK] for q in kinds for i in range(0, len(q), BOOK)]:
+        d['last'] += 1
+        name = f'{d["last"]:02}'
+        folder.mkdir(exist_ok=True)
+        (folder / f'{name}.md').write_text(READ[g[0]['at'][0]] + ANSWER.format(f'{folder}/{name}.result.md', len(g)) + ''.join(f'\n## K{n:02}\n\n{x["body"]}' for n, x in enumerate(g, 1)), encoding='utf-8')
+        d['books'][name] = {f'K{n:02}': {k: x[k] for k in ('id', 'at', 'before')} for n, x in enumerate(g, 1)}
+    if pairs:
+        keep_state(d)
+    if d['books']:
+        bad.append(f'{len(wait)} 行を、別のエージェントがまだ読んでいない。次のファイルごとに別のエージェントを起動し、「<ファイル> を読み、書いてあるとおりに結果のファイルを書く」とだけ頼む（spec-review.md の 2）。結果がそろったら、このコマンドをもう一度実行する\n' + '\n'.join(f'    {folder}/{n}.md' for n in d['books']))
+    return bad, left
+
+
+def sent(n):
+    """要件の行 n から設計へ移した文。見直したエージェントが書いた理由は除く"""
+    text, out = {m: t for m, _, t in rows('D')}, []
+    for k, (_, step, _, to), _, _ in cells(LEVEL):
+        if k == ('R', n) and step in MOVE:
+            to = EDGE.sub('', to).strip()
+            out += [text.get(m, '') for m in home_rows(to)] or [re.sub(r'^足す(?:（.*?）)?[:：].*?[:：]\s*', '', to)]
+    return '\n'.join(f'- {x}' for x in dict.fromkeys(out))
+
+
 def values(s):
     return list(dict.fromkeys(w for w in WORD.findall(norm(s))))
 
@@ -257,8 +368,12 @@ def level():
     edits, add, moved, bad, seen = [], [], [], [], {}
     names, words = chosen(), terms()
     flat = [(n, norm(t)) for n, _, t in rows('D') if 'DS-TS-' not in t]
+    back = undone()
     for k, (old, step, new, to), wide, raw in cells(LEVEL):
         at = f'{k[0]}{k[1]}'
+        if k[0] == 'R' and k[1] in back and k in text:  # 元の文に戻した行
+            seen[k] = [(0, len(text[k]))]
+            continue
         say = lambda m: bad.append(f'{at}: {m}')
         if k[0] != 'R' or k not in text or wide:
             say(f'形が違うか、無い行。形: {FORM}')
@@ -365,7 +480,7 @@ def emptied(before, after):
     return [x for x, y in zip(a, b) if plain(x) and not plain(y)] if before.startswith('|') and len(a) == len(b) else []
 
 
-def save(e1, add, moved, e2):
+def save(e1, add, moved, e2, copied=None):
     """合格した直しを、直す前の行と直した後の行の組にして tidy.json に残す。apply は行の文で探すので、正本の行番号が動いてもよい"""
     text = {(k, n): t for k in DOCS for n, _, t in rows(k)}
     raw = {k: p.read_text(encoding='utf-8').split('\n') for k, p in DOCS.items()}
@@ -384,10 +499,21 @@ def save(e1, add, moved, e2):
         bad += [f'{k}{i}: 直すと「{BROKEN.search(b)[0]}」が残り、文が崩れる。括弧や読点も入れて取り上げる' for i, (a, b) in enumerate(zip(raw[k], new[k]), 1) if len(BROKEN.findall(b)) > len(BROKEN.findall(a))]
         bad += [f'{k}{i}: 表の欄が空になる（元の欄: {c[:60]}）。欄に書いてあることの全部は消さない。移すのは作り方の言葉だけにし、約束・困ること・例は残す' for i, (a, b) in enumerate(zip(raw[k], new[k]), 1) for c in emptied(a, b)]
     if not bad:
+        owner = {(k, n + i): n for (k, n), t in text.items() for i in range(t.count('\n') + 1)}
+        shut = lambda l: '（行ごと消す）' if re.fullmatch(r'\s*-?\s*', l) else l.strip()
+        pairs = [(f'R{owner[("R", i)]}', a, f'直す前:\n{a.strip()}\n\n直したあと:\n{shut(b)}\n\n設計書へ移した文:\n{sent(owner[("R", i)])}\n', shut(b)) for i, (a, b) in enumerate(zip(raw['R'], new['R']), 1) if a != b]
+        for k, (old, why, *_), _, _ in cells(FIX) if copied else []:
+            if old == 'このまま':
+                homes = dict.fromkeys(h for i in copied[k[1]] for h in ([text[('D', n)] for n in home_rows(moved[i - 1][2])] or [re.sub(r'^足す(?:（.*?）)?[:：].*?[:：]\s*', '', EDGE.sub('', moved[i - 1][2]).strip())]))
+                pairs.append((f'D{k[1]}', text[k], f'設計書に残した行:\n{text[k]}\n\n値を決めている行:\n' + ''.join(f'- {h}\n' for h in homes), why))
+        bad, left = reread(pairs)
+        if bad:  # 読み終わるまで、正本に書く直しを残さない
+            (OUT / 'tidy.json').unlink() if (OUT / 'tidy.json').exists() else None
+            return bad
         # nth は、同じ文の行が何行かあるときに、その何番目かと全部の数
         lines = [{'doc': k, 'before': a, 'after': b, 'nth': [raw[k][:i].count(a), raw[k].count(a)]} for k in DOCS for i, (a, b) in enumerate(zip(raw[k], new[k])) if a != b]
         homes = [(r, o, h) for r, o, t in moved for h in ([text[('D', n)] for n in home_rows(t)] or [t])]
-        stay = [text[k] for k, (old, *_), _, _ in cells(FIX) if old == 'このまま' and k in text]
+        stay = [text[k] for k, (old, *_), _, _ in cells(FIX) if old == 'このまま' and k in text and k[1] not in left]
         (OUT / 'tidy.json').write_text(json.dumps({'lines': lines, 'add': add, 'moved': homes, 'stay': stay}, ensure_ascii=False, indent=1), encoding='utf-8')
     return bad
 
@@ -409,9 +535,9 @@ def check():
 
 def shown():
     text = {n: t for n, _, t in rows('D')}
-    top, edges, rest = [], [], []
+    top, edges, rest, back = [], [], [], undone()
     for k, (old, step, new, to), _, _ in cells(LEVEL):
-        if step in MOVE:
+        if step in MOVE and k[1] not in back:
             cut, reason = cut_of(new)
             edge, to = EDGE.search(to), EDGE.sub('', to).strip()
             m = home_rows(to)
@@ -424,8 +550,10 @@ def shown():
     s = f'要件から消す文 {len(top)} 件（先頭に並べた）、' + (f'要件から外した上限・期限 {len(edges)} 件（その次に並べた）、' if edges else '') + f'設計へ移す値 {len(rest)} 件\n\n' + head + '\n'.join(both)
     if ask:
         s += '\n\n要件に残したが、どちらに書くか決められなかったもの\n\n| 要件定義書の行 | 言葉 | 理由 |\n|---|---|---|\n' + '\n'.join(ask)
+    if back:
+        s += '\n\n直した文を別のエージェントが 2 回差し戻したので、元の文のまま残した行\n\n| 要件定義書の行 | 差し戻した理由 |\n|---|---|\n' + '\n'.join(f'| {n} | {w} |' for n, w in sorted(back.items()))
     (OUT / 'moved.md').write_text('# 設計へ移したもの\n\n' + s + '\n', encoding='utf-8')
-    if not both and not ask:
+    if not both and not ask and not back:
         print('設計へ移したもの: 無し')
         return 0
     if len(both) > SHOW:
@@ -538,7 +666,7 @@ def check2():
         return 1
     edits, bad = fixes()
     if not bad:
-        bad = save(e1, add, moved, edits)
+        bad = save(e1, add, moved, edits, found()[0])
     return report(f'設計の写しの行 {len(found()[0])}。直す {len(edits)}', bad)
 
 
@@ -597,7 +725,8 @@ def apply():
     for k, p in DOCS.items():
         p.write_text('\n'.join(raw[k]), encoding='utf-8')
     log.write_text('# 反映した直し\n' + show(done) + '\n# 設計に書き足した文\n' + ''.join(f'- {h}: {t}\n' for h, t in d['add']) + '\n# 反映できなかった直し\n' + show(left), encoding='utf-8')
-    shutil.rmtree(OUT / 'level', ignore_errors=True)  # 正本の写しなので、記録に残さない
+    for x in ('level', 'reread'):
+        shutil.rmtree(OUT / x, ignore_errors=True)  # 正本の写しなので、記録に残さない
     print(f'{len(done)} 行を直し、設計に {len(d["add"])} 文を足した。直す前と後は {log}')
     if left:
         print(f'反映できなかった直し {len(left)} 件。この変更か、先に入った変更で行の文が変わっている。今の行を読み、同じ直しが要るなら手で直す' + show(left))
@@ -674,6 +803,7 @@ def main():
     OUT = Path(sys.argv[2]) / 'review'
     LEVEL, FIX = OUT / 'level.md', OUT / 'copies_fix.md'
     OUT.mkdir(exist_ok=True)
+    ingest()
     return COMMANDS[sys.argv[1]]()
 
 

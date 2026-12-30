@@ -59,8 +59,23 @@ class SpecReviewTest(TempDirMixin, unittest.TestCase):
 
     def ok(self, command, level=None, fix=None):
         code, out = self.go(command, level, fix)
+        while code and self.read():
+            code, out = self.go(command)
         self.assertEqual(code, 0, out)
         return out
+
+    def read(self, answers=None):
+        """別のエージェントの代わりに、書き出された組に答える。answers は {組の中の言葉: 理由}（その組だけ差し戻す）。読んだファイルの中身を返す"""
+        books = []
+        for f in sorted((self.tmp / DIR / 'review/reread').glob('??.md')):
+            text = f.read_text(encoding='utf-8')
+            line = ''
+            for pair in text.split('\n## ')[1:]:
+                why = [w for k, w in (answers or {}).items() if k in pair]
+                line += f'| {pair[:3]} | {"差し戻す | " + why[0] if why else "通す | "} |\n'
+            f.with_name(f.stem + '.result.md').write_text(line, encoding='utf-8')
+            books.append(text)
+        return books
 
     def bad(self, level, word):
         code, out = self.go('check', level)
@@ -92,6 +107,10 @@ class SpecReviewTest(TempDirMixin, unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertIn('見直しに直すものがある', out)
         (self.tmp / DIR / 'review/level.md').write_text(A + B + C, encoding='utf-8')
+        code, out = check(change + record)  # 直した行を、別のエージェントがまだ読んでいない
+        self.assertEqual(code, 1, out)
+        self.assertIn('別のエージェントがまだ読んでいない', out)
+        self.read()
         code, out = check(change + record)
         self.assertEqual(code, 0, out)
         self.assertIn('応答に出す設計へ移したもの', out)
@@ -349,6 +368,72 @@ class SpecReviewTest(TempDirMixin, unittest.TestCase):
             self.assertEqual(code, 1, old)
             self.assertIn(f'R9: {word}', out)
         self.ok('check', A + B + C + move.format('保存は画面から始める。', '保存は画面から始める'))
+
+    def test_another_agent_reads_every_rewritten_line(self):
+        """直した行は、別のエージェントが読むまで合格せず、正本に書く直しも残らない。見直した側の理由は見せない。答えの無い組はもう一度並べ、文を直したら読み直させる"""
+        level = A.replace('D4', '足す（写しだけ: 見せない理由）: 種類と値: 札の色は赤・白・黄の 3 色') + B + C
+        code, out = self.go('check', level)
+        self.assertEqual(code, 1, out)
+        self.assertIn('2 行を、別のエージェントがまだ読んでいない', out)
+        self.assertIn('reread/01.md', out)
+        self.assertFalse((self.tmp / DIR / 'review/tidy.json').exists())
+        book = self.tmp / DIR / 'review/reread/01.md'
+        text = book.read_text(encoding='utf-8')
+        self.assertIn('直す前:\n- 札の色は赤・白・黄の 3 色から選べる\n\n直したあと:\n- 札の色を選べる\n\n設計書へ移した文:\n- 札の色は赤・白・黄の 3 色\n', text)
+        self.assertNotIn('見せない理由', text)
+        self.assertNotIn('言葉は 2 つまで', text)
+        book.with_name('01.result.md').write_text('| K01 | 通す | |\n| K02 | 差し戻す | |\n', encoding='utf-8')  # 理由の無い差し戻しは、答えとみなさない
+        self.assertIn('1 行を、別のエージェントがまだ読んでいない', self.go('check')[1])
+        self.ok('check')
+        self.assertTrue((self.tmp / DIR / 'review/tidy.json').exists())
+        self.assertIn('1 行を、別のエージェントがまだ読んでいない', self.go('check', level.replace('札の色を選べる', '札は色を選べる'))[1])
+        self.assertFalse((self.tmp / DIR / 'review/tidy.json').exists())
+        (self.tmp / DIR / 'review/reread.json').unlink()
+        self.ok('check', B + '| R3 | 全部 | 2 | | 3 色: 選べる範囲 |\n| R5 | 全部 | 2 | | |\n')  # 直した行が無ければ、読ませない
+
+    def test_a_line_refused_twice_is_put_back(self):
+        """差し戻された行は理由を出す。2 回差し戻された要件の行は、設計に書き足す文も含めて元に戻し、応答の表に出す"""
+        self.go('check', A + B + C)
+        self.read({'保存の途中で': '何が残るか分からない'})
+        code, out = self.go('check')
+        self.assertEqual(code, 1, out)
+        self.assertIn('R5: 別のエージェントが差し戻した: 何が残るか分からない', out)
+        self.assertEqual(self.go('check')[0], 1)  # 直さずに実行し直しても、回数は増えない
+        self.assertIn('まだ読んでいない', self.go('check', A + B + C.replace('保存の途中で止まっても', '途中で止まっても'))[1])
+        self.read({'途中で止まっても元の内容が残る\n\n設計': 'まだ分からない'})
+        self.ok('check')
+        out = self.ok('shown')
+        self.assertIn('| 5 | まだ分からない |', out)
+        self.assertNotIn('save.tmp', out)
+        self.ok('copies')
+        self.ok('check2', fix=F)
+        self.ok('apply')
+        self.assertIn('- 保存は `save.tmp` へ書いてから', self.doc('requirements.md'))
+        self.assertNotIn('save.tmp', self.doc('detail_design.md'))
+
+    def test_a_copy_left_as_it_is_is_read_too(self):
+        """「このまま」と残した設計の行も読ませる。理由を書き直しても差し戻されたら、残った写しとして報告する"""
+        self.ok('check', A + B + C)
+        self.ok('copies')
+        fix = '| D9 | このまま | 別の物: 検査 |\n| D10 | このまま | テストの期待する値 |\n'
+        self.go('check2', A + B + C.replace('保存の途中で', '途中で'), fix)  # 要件の行も読み直しになったときは、別のファイルに分ける
+        kinds = [('要件定義書の文を直した人' in x, '設計書の行を見直した人' in x, 'ColorCheck' in x) for x in self.read({'ない組': ''})]
+        self.assertEqual(kinds, [(True, False, False), (False, True, True)])
+        (self.tmp / DIR / 'review/reread.json').unlink()
+        self.ok('check', A + B + C)
+        self.assertEqual(self.go('check2', fix=fix)[0], 1)
+        text = self.read({'ColorCheck': '色を写しているだけ'})[0]
+        self.assertIn('値を決めている行:\n- - 札の色は赤・白・黄の 3 色。既定は赤\n', text)
+        self.assertNotIn('別の物: 検査', text)
+        code, out = self.go('check2')
+        self.assertEqual(code, 1, out)
+        self.assertIn('D9: 「このまま」を、別のエージェントが差し戻した: 色を写しているだけ', out)
+        self.assertNotIn('D10', out)
+        self.go('check2', fix=fix.replace('検査', '検査の道具'))
+        self.read({'ColorCheck': 'やはり写し'})
+        self.ok('check2')
+        self.ok('apply')
+        self.assertIn('値の写し: 1 行', self.ok('remain'))
 
     def test_no_judgement(self):
         self.bad(A + C, 'R4: 判断の無い手掛かり: 2 つ')
