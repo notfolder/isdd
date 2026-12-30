@@ -4,8 +4,17 @@ from pathlib import Path
 H = Path(__file__).resolve().parent
 sys.path.insert(0, str(H))
 from topic_review import norm
-B = Path('/Volumes/SSD-CI/isdd-review-eval/base_samon/docs')
-T = json.loads(Path('/Users/Shared/isdd-private/spec_review/level_truth.json').read_text())  # 非公開のプロジェクトの正解は、リポジトリに入れない
+BASES = Path('/Volumes/SSD-CI/isdd-review-eval')
+B = T = None
+
+
+def use(name):
+    """回の名前から、題材と正解を選ぶ。E・F は graph-mcp-gateway、ほかは samon（非公開なので、正解はリポジトリに入れない）"""
+    global B, T
+    graph = name[0] in 'EF'
+    B = BASES / ('base_graph' if graph else 'base_samon') / 'docs'
+    T = json.loads((H / 'level_truth_graph.json' if graph else Path('/Users/Shared/isdd-private/spec_review/level_truth.json')).read_text())
+    assert T['status'] == '利用者が確認済み', '正解が利用者の確認を受けていない'
 
 
 def lines(req, des, base=None):
@@ -32,8 +41,8 @@ def grade(t):
 
 
 if __name__ == '__main__':
-    assert T['status'] == '利用者が確認済み', '正解が利用者の確認を受けていない'
     for n in sys.argv[1:]:
+        use(n)
         d = json.loads((H / 'out' / f'{n}.json').read_text())
         g = grade(lines(d['docs']['requirements.md'], d['docs']['detail_design.md']))
         print(n, d['check'], {k: f'{sum(v.values())}/{len(v)} 落ちた番号 {[i for i, x in v.items() if not x]}' for k, v in g.items()})
