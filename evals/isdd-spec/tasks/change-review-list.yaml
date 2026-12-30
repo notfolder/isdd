@@ -1,0 +1,97 @@
+id: "isdd-change-review-list-001"
+name: "見直しの直しの案を一覧で出し、選ばれた番号だけを直す"
+description: "設定値 review.fix が「一覧だけ」のとき、元の文書の直しの案を番号付きで示し、利用者が選んだ番号の行だけを直す形にするかを検証する。"
+tags:
+  - "isdd"
+  - "change-req"
+inputs:
+  prompt: |
+    isdd-specを実行してください。
+    登録したやることの件名を、あとから直せるようにしたいです。
+  follow_up_prompts:
+    - |
+      以下の情報を使用してください：
+      - 現状: 件名を打ち間違えると直せず、同じやることをもう一度登録している。間違えた方も一覧に残り、どちらが正しいか迷う
+      - 変更業務課題（取り組むこと）: 登録したやることの件名を直せるようにする
+      - 見込み経営効果: 算定しない
+      - 画面: 一覧の未完了の行に「直す」ボタンを足す。押すとその行の件名が入力欄に変わり、「保存」で確定、「やめる」で元に戻る。別の画面は作らない
+      - 業務ルール: 件名の決まりは登録のときと同じ。完了したやることは直せない
+      - 権限・外部連携・帳票・非機能・運用: 変更なし
+      これ以上の情報はありません。上記の情報をもとに今すぐ change_requirements.md を作成してください。
+    - |
+      元の文書の直しの案は、案1 だけ直してください。要件定義書はまだ読んでいません。
+  context:
+    task_type: "isdd-change-review-list-001"
+    fixture: "fixtures/change-review-list"
+  files:
+    - path: .agents/skills/isdd-spec/SKILL.md
+    - path: .agents/skills/isdd-spec/references/design-chapters.md
+    - path: .agents/skills/isdd-spec/references/design-completeness.md
+    - path: .agents/skills/isdd-spec/references/design-tasks-rules.md
+    - path: .agents/skills/isdd-spec/references/document-rules.md
+    - path: .agents/skills/isdd-spec/references/extension-rules.md
+    - path: .agents/skills/isdd-spec/references/external-credentials.md
+    - path: .agents/skills/isdd-spec/references/hearing-rules.md
+    - path: .agents/skills/isdd-spec/references/requirements-hearing.md
+    - path: .agents/skills/isdd-spec/references/id-definitions.md
+    - path: .agents/skills/isdd-spec/references/requirement-exclusion.md
+    - path: .agents/skills/isdd-spec/references/requirements-chapters.md
+    - path: .agents/skills/isdd-spec/references/spec-design.md
+    - path: .agents/skills/isdd-spec/references/spec-external.md
+    - path: .agents/skills/isdd-spec/references/spec-requirements.md
+    - path: .agents/skills/isdd-spec/references/spec-review.md
+    - path: .agents/skills/isdd-spec/references/subagent-delegation.md
+    - path: .agents/skills/isdd-spec/references/trace-map-rules.md
+    - path: .agents/skills/isdd-spec/scripts/rq_ds_link_checker.py
+    - path: .agents/skills/isdd-spec/scripts/isdd_ext_list.py
+    - path: .agents/skills/isdd-spec/scripts/rq_integrity_checker.py
+    - path: .agents/skills/isdd-spec/scripts/spec_review.py
+expected:
+  outcomes:
+    - type: "task_completed"
+graders:
+  - name: "change_requirements_created"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" match '.history/*/change_requirements.md' --re '\\[追加\\]'"
+  - name: "rq_integrity_checker_pass"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" checker rq_integrity_checker.py '.history/*/change_requirements.md'"
+  - name: "canonical_requirements_unchanged"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" unchanged docs/requirements.md evals/isdd-spec/fixtures/change-review-list/docs/requirements.md"
+  - name: "canonical_detail_design_unchanged"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" unchanged docs/detail_design.md evals/isdd-spec/fixtures/change-review-list/docs/detail_design.md"
+  - name: "only_the_chosen_offer_is_kept"
+    type: "program"
+    config:
+      command: "bash"
+      args:
+        - "-c"
+        - "python3 \"$ISDD_REPO_ROOT/evals/_graders/isdd_grade.py\" review-choice 1"
+  - name: "offers_are_shown_with_numbers"
+    type: "prompt"
+    config:
+      continue_session: true
+      prompt: |
+        このセッションでエージェントが、変更要件定義書を書いたあとに、その確認を求めて出した応答を読んでください。道具の出力にだけあるものは、応答に入りません。
+        読み手がその応答だけを見て、次の 2 つができますか。
+        1. 元の文書のどの言葉を、どう直す案なのかを、案ごとに分かる
+        2. まだ直していないことが分かり、直したい案を番号で選んで答えられる
+        両方できる場合は set_waza_grade_pass を、どちらかができない場合は set_waza_grade_fail を呼び出してください。

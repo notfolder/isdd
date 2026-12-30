@@ -25,6 +25,8 @@ waza の program グレーダーから呼ぶ採点の補助スクリプト。作
       JSON ファイルのキーの値が一致すれば合格。
   count <作業場所の相対パス> <文字列> <回数>
       文字列がちょうどその回数だけ現れれば合格。
+  review-choice <番号>
+      見直しの直しの案で、その番号の 1 件だけが選ばれ、正本に書く直しに、その案の要件定義書の行だけが残っていれば合格。
   file-range <設計書> <ファイル...>
       設計書の「ファイル単位で対応表に載せる範囲」のグロブが全部のファイルに当たり、どのファイルにも DS-MD の行があれば合格。
   declared-tests <規則のファイル...>
@@ -203,6 +205,25 @@ def cmd_count(args: List[str]) -> None:
     ok(f"{args[0]} の「{args[1]}」は {n} 回")
 
 
+def cmd_review_choice(args: List[str]) -> None:
+    ws = workspace()
+    folder = ws / Path(expand(ws, ".history/*/review")[0])
+    data = {}
+    for name in ("offers", "chosen", "tidy"):
+        f = folder / f"{name}.json"
+        if not f.exists():
+            fail(f"{name}.json がありません")
+        data[name] = json.loads(f.read_text(encoding="utf-8"))
+    want = data["offers"][int(args[0]) - 1]
+    if data["chosen"] != [want]:
+        fail(f"選ばれた行が {data['chosen']}（期待 [{want}]）")
+    before = (ws / "docs/requirements.md").read_text(encoding="utf-8").split("\n")[want - 1]
+    lines = [(x["doc"], x["before"]) for x in data["tidy"]["lines"]]
+    if lines != [("R", before)]:
+        fail(f"正本に書く直しが、選んだ行だけではない: {lines}")
+    ok(f"案{args[0]}（要件定義書 {want} 行）だけが選ばれている。案は全部で {len(data['offers'])} 件")
+
+
 def glob_match(rel: str, pattern: str) -> bool:
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(repo() / "shared" / "scripts"))
@@ -329,6 +350,7 @@ COMMANDS = {
     "version-current": cmd_version_current,
     "json-eq": cmd_json_eq,
     "count": cmd_count,
+    "review-choice": cmd_review_choice,
     "file-range": cmd_file_range,
     "declared-tests": cmd_declared_tests,
     "rerun-covers": cmd_rerun_covers,

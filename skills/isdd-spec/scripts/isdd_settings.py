@@ -9,7 +9,7 @@ isdd_settings.py — isdd の設定値を、組織の設定スキルとプロジ
 
 設定名を決められるもの:
   - isdd 本体（このスクリプトの BODY_SETTINGS。reader、org、workflow、作業の決まりに共通の設定、
-    サブエージェントのモデルの等級 model.*、手順書のテンプレートの場所 operations.runbook_template）
+    サブエージェントのモデルの等級 model.*、見直しで直すか review.fix、手順書のテンプレートの場所 operations.runbook_template）
   - 種類 environment・connector・workflow の追加スキルの「## 設定値」の表
     （列: 設定名 | 選べる値 | 既定値 | 内容。設定名は「[スキル名から isdd-ext- を除いたもの].[項目]」。
      workflow は、作業の決まりに共通の設定の既定値を、そのサービス用に書き換えてもよい）
@@ -99,6 +99,9 @@ for _name, _what in (("model.design", "設計の段階"), ("model.build", "実�
 BODY_SETTINGS.append({"name": "operations.runbook_template", "choices": None, "type": "文字列", "default": None,
                       "description": "isdd-operations が作る手順書（Excel）のテンプレートの xlsx の場所。プロジェクトの中の相対パスか、"
                                      "追加スキルのフォルダの中のパス。空なら、スクリプトが作る既定のテンプレートを使う"})
+BODY_SETTINGS.append({"name": "review.fix", "choices": ["直す", "一覧だけ"], "type": None, "default": "直す",
+                      "description": "変更のたびの元の要件と設計の見直しで、見つけたものを直すか。一覧だけは、直す案を番号付きで出し、"
+                                     "ユーザーが選んだ行だけを直す"})
 MODEL_SETTINGS = tuple(s["name"] for s in BODY_SETTINGS if s["name"].startswith("model."))
 BODY_REQUIRED: Dict[str, bool] = {"reader": False, "org": False, "workflow": False, "pr.target": False,
                                  "operations.runbook_template": False}

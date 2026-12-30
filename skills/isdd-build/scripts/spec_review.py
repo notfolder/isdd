@@ -12,11 +12,16 @@
   check       level.md に、手掛かりのある行の判断があり、消える値が設計のどこかに入るかを確かめる。
               問題が無ければ、直した行を reread/NN.md に書き出す。別のエージェントが NN.result.md に「通す」と書くまで合格しない
   shown       要件の確認の応答に出す「設計へ移したもの」の表を出す
+  choose      設定値 review.fix が「一覧だけ」のとき、利用者が選んだ直しの案の番号を記録する。
+              choose <変更のディレクトリ> 1 3（全部選んだら「全部」、選ばなければ「無し」）。選んだ案だけが tidy.json に残る
   copies      設計へ移す値と同じ値が書いてある設計書の行を copies.md に並べる
   check2      copies_fix.md に、その行の判断があり、消える言葉が値を置いた行にあるかを確かめる。
               「このまま」と残した行も、check と同じように別のエージェントに読ませる
   apply       合格した直し（tidy.json）を正本に書く。変更を正本へ反映したあとに、1 回だけ実行する
   remain      反映したあとの設計書に、移した値の写しが残っていないかを出す（残っていても終了コード 0）
+
+設定値 review.fix（isdd_settings.py が決める）が「一覧だけ」のときは、shown が番号の付いた「元の文書の直しの案」を出し、
+choose で選んだ行だけを直す。設計書の写し（copies）は直さない。
 
 終了コード:
   0: 問題なし
@@ -254,6 +259,35 @@ def parts():
     return 0
 
 
+def listing():
+    """設定値 review.fix が「一覧だけ」か"""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from isdd_settings import resolve
+    got = resolve(Path.cwd())
+    wrong = [e for e in got['errors'] if 'review.fix' in e]
+    if wrong:
+        raise SystemExit('設定値 review.fix に誤りがある: ' + '、'.join(wrong))
+    return got['values']['review.fix']['value'] == '一覧だけ'
+
+
+def offers(update=False):
+    """直しの案の番号。{要件の行: 番号}。1 行の直しは 1 つの案にまとめる。利用者に見せた番号が動かないように、一度付けた番号を残す"""
+    f, back = OUT / 'offers.json', undone()
+    order = json.loads(f.read_text(encoding='utf-8')) if f.exists() else []
+    now = [(not cut_of(new)[0], not EDGE.search(to), i, k[1]) for i, (k, (_, step, new, to), _, _) in enumerate(cells(LEVEL)) if step in MOVE and k[1] not in back]
+    lines = list(dict.fromkeys(x[3] for x in sorted(now)))
+    if update:
+        order += [n for n in lines if n not in order]
+        f.write_text(json.dumps(order), encoding='utf-8')
+    return {n: i for i, n in enumerate(order, 1) if n in lines}
+
+
+def picked():
+    """利用者が選んだ要件の行。まだ記録していなければ None"""
+    f = OUT / 'chosen.json'
+    return set(json.loads(f.read_text(encoding='utf-8'))) if f.exists() else None
+
+
 def cells(path):
     out = []
     for l in (path.read_text(encoding='utf-8') if path.exists() else '').split('\n'):
@@ -361,8 +395,8 @@ def already(old, fresh, flat):
     return [n for _, n in sorted(hit, key=lambda x: (-x[0], x[1]))[:3]]
 
 
-def level():
-    """(直しの一覧, 設計に足す文 [(節, 文)], 移した値 [(行, 言葉, 置き場所)], 問題)"""
+def level(only=None):
+    """(直しの一覧, 設計に足す文 [(節, 文)], 移した値 [(行, 言葉, 置き場所)], 問題)。only は、直す要件の行を絞るとき"""
     text = {(k, n): t for k in DOCS for n, _, t in rows(k)}
     tests = {n for n, h, _ in rows('R') if 'シナリオ' in h}  # テストの手順の数は、入力と期待する結果
     heads = {h for n, h, _ in rows('D')}
@@ -443,6 +477,8 @@ def level():
         gone = lost(old, fresh, home)
         if gone:
             say(f'消える言葉: {"、".join(gone)}\n    直す前: {old}\n    直した後: {new}\n    設計: {home[:300]}')
+        if only is not None and k[1] not in only:
+            continue
         edits.append((k, *whole(text[k], s[0], old), fresh))
         if a and (a[1], a[2]) not in add:
             add.append((a[1], a[2]))
@@ -526,16 +562,70 @@ def check():
         done = sum(part(n).exists() for n in range(1, count + 1))
         return report('判断がそろっていない', [f'元の要件定義書の {count} 個のうち {done} 個しか書き出していない。parts を実行して、1 個ずつ判断を書く'])
     edits, add, moved, bad = level()
+    mine = listing()
     if not bad:
         bad = save(edits, add, moved, [])
+    if not bad and mine:  # 全部の案が合格してから、選ばれた行の直しだけを残す
+        save(*level(picked() or set())[:3], [])
     code = report(f'判断 {len(cells(LEVEL))}。設計へ移す {len(edits)}（段 4 は {len(moved)}）、設計に書き足す文 {len(add)}', bad)
     if not code and (OUT.parent / 'value_change.md').exists():  # 設計だけの変更には要件の整合チェックが無いので、応答に出す表をここで出す
-        print('\n承認を求める応答に、次の見出しと中身をそのまま写す（「無し」のときも書く）:\n\n### 設計へ移したもの\n')
+        print('\n承認を求める応答に、次の見出しと中身をそのまま写す（「無し」のときも書く）:\n\n### ' + ('元の文書の直しの案' if mine else '設計へ移したもの') + '\n')
         shown()
     return code
 
 
+def offered():
+    text, no = {n: t for n, _, t in rows('D')}, offers(update=True)
+    table = []
+    for k, (old, step, new, to), _, _ in cells(LEVEL):
+        if step in MOVE and k[1] in no:
+            cut, reason = cut_of(new)
+            edge, to = EDGE.search(to), EDGE.sub('', to).strip()
+            m = home_rows(to)
+            place = f'{DOCS["D"]} {"、".join(map(str, m))} 行' if m and all(n in text for n in m) else to
+            table.append((no[k[1]], f'| 案{no[k[1]]} | {k[1]} | {old} | {"消す（" + reason + "）" if cut else new} | {place}{"（境目ではない: " + edge[1] + "）" if edge else ""} |'))
+    table = [x for _, x in sorted(table, key=lambda x: x[0])]
+    head = '| 番号 | 要件定義書の行 | 今の言葉 | 直したあと | 設計書での置き場所 |\n|---|---|---|---|---|\n'
+    intro = f'元の文書の直しの案: {len(no)} 件（まだ直していない）\n\n'
+    got = picked()
+    ask = '\n\n' + ('直したい案があれば、番号で答えてください（例: 「案1 と 案3 を直す」「案を全部直す」）。答えが無ければ、元の文書は直しません。' if got is None
+                    else '直すと選ばれた案: ' + ('、'.join(f'案{no[n]}' for n in sorted(got, key=lambda n: no.get(n, 0)) if n in no) or '無し'))
+    (OUT / 'moved.md').write_text('# 元の文書の直しの案\n\n' + head + '\n'.join(table) + '\n', encoding='utf-8')
+    if not table:
+        print('元の文書の直しの案: 無し')
+        return 0
+    more = ''
+    if len(table) > SHOW:
+        p = (OUT / 'moved.md').resolve()
+        more = f'\n\nほか {len(table) - SHOW} 行: [{OUT / "moved.md"}]({str(p).replace(" ", "%20")})'
+    print(intro + head + '\n'.join(table[:SHOW]) + more + ask)
+    return 0
+
+
+def choose(words):
+    if not listing():
+        print('設定値 review.fix が「直す」なので、番号で選ばない。直しは check に合格した時点で決まっている')
+        return 1
+    no, given = offers(), [x for x in re.split(r'[\s、,]+', ' '.join(words)) if x]
+    lines = {i: n for n, i in no.items()}
+    if given == ['無し']:
+        numbers = []
+    elif given == ['全部']:
+        numbers = list(lines)
+    else:
+        numbers = [int(m[1]) if (m := re.fullmatch(r'(?:案)?(\d+)', x)) else x for x in given]
+    wrong = [str(x) for x in numbers if x not in lines]
+    if wrong or not given:
+        print(f'案に無い番号: {"、".join(wrong) or "（番号が無い）"}。使える番号: {"、".join(map(str, sorted(lines))) or "無し"}。選ばれていなければ「無し」と書く')
+        return 1
+    (OUT / 'chosen.json').write_text(json.dumps(sorted(lines[x] for x in numbers)), encoding='utf-8')
+    print(f'選んだ案: {"、".join(f"案{x}（要件定義書 {lines[x]} 行）" for x in sorted(numbers)) or "無し"}')
+    return check()
+
+
 def shown():
+    if listing():
+        return offered()
     text = {n: t for n, _, t in rows('D')}
     top, edges, rest, back = [], [], [], undone()
     for k, (old, step, new, to), _, _ in cells(LEVEL):
@@ -609,6 +699,9 @@ def found():
 
 
 def copies():
+    if listing():
+        print('設定値 review.fix が「一覧だけ」なので、設計書の写しは直さない。copies_fix.md は書かずに、check2 を実行する')
+        return 0
     c, moved = found()
     text = {n: (h, t) for n, h, t in rows('D')}
     s = '# 設計へ移した値\n' + ''.join(f'V{i} {r}「{o}」 置き場所: {t}\n' for i, (r, o, t) in enumerate(moved, 1)) + '\n# 同じ値が書いてある設計書の行\n'
@@ -666,6 +759,10 @@ def check2():
     if bad:
         print('先に、要件の判断を check で 0 件にする')
         return 1
+    if listing():
+        if offers() and picked() is None:
+            return report('直しの案を選んでいない', ['利用者が選んだ番号を「choose <変更のディレクトリ> 1 3」の形で記録する。利用者が番号を答えていなければ「無し」と書く。自分で選ばない'])
+        return check()
     edits, bad = fixes()
     if not bad:
         bad = save(e1, add, moved, edits, found()[0])
@@ -790,12 +887,12 @@ def near_check():
     return report(f'足す行 {len(added())}', bad)
 
 
-COMMANDS = {'near': near, 'near-check': near_check, 'parts': parts, 'check': check, 'shown': shown, 'copies': copies, 'check2': check2, 'apply': apply, 'remain': remain}
+COMMANDS = {'choose': choose, 'near': near, 'near-check': near_check, 'parts': parts, 'check': check, 'shown': shown, 'copies': copies, 'check2': check2, 'apply': apply, 'remain': remain}
 
 
 def main():
     global OUT, LEVEL, FIX
-    if len(sys.argv) != 3 or sys.argv[1] not in COMMANDS or not Path(sys.argv[2]).is_dir():
+    if not (len(sys.argv) == 3 or len(sys.argv) > 3 and sys.argv[1] == 'choose') or sys.argv[1] not in COMMANDS or not Path(sys.argv[2]).is_dir():
         print(__doc__)
         return 1
     missing = [str(p) for p in DOCS.values() if not p.exists()]
@@ -806,7 +903,7 @@ def main():
     LEVEL, FIX = OUT / 'level.md', OUT / 'copies_fix.md'
     OUT.mkdir(exist_ok=True)
     ingest()
-    return COMMANDS[sys.argv[1]]()
+    return choose(sys.argv[3:]) if sys.argv[1] == 'choose' else COMMANDS[sys.argv[1]]()
 
 
 if __name__ == '__main__':

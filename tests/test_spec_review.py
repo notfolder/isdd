@@ -411,6 +411,90 @@ class SpecReviewTest(TempDirMixin, unittest.TestCase):
         self.assertIn('- 保存は `save.tmp` へ書いてから', self.doc('requirements.md'))
         self.assertNotIn('save.tmp', self.doc('detail_design.md'))
 
+    def list_only(self, value='一覧だけ'):
+        write(self.tmp, 'docs/isdd_settings.md', '# 設定\n\n## 設定値\n\n| 設定名 | 値 | 理由 | 決めた日 |\n|---|---|---|---|\n'
+              f'| `review.fix` | `{value}` | 小さいモデル | 2026-12-30 |\n')
+
+    def test_list_only_changes_nothing_until_chosen(self):
+        """「一覧だけ」では、選んだ番号を記録するまで設計に進めない。選ばなければ、反映しても 2 つの正本は 1 文字も変わらない"""
+        self.list_only()
+        self.ok('check', A + B + C)
+        out = self.ok('shown')
+        self.assertIn('| 案1 | 3 | 札の色は赤・白・黄の 3 色から選べる | 札の色を選べる | docs/detail_design.md 4 行 |', out)
+        self.assertIn('| 案2 | 5 |', out)
+        self.assertNotIn('設計へ移す値', out)
+        self.assertIn('写しは直さない', self.ok('copies'))
+        code, out = self.go('check2')
+        self.assertEqual(code, 1, out)
+        self.assertIn('直しの案を選んでいない', out)
+        self.ok('apply')
+        self.assertEqual((self.doc('requirements.md'), self.doc('detail_design.md')), (RQ, DS))
+        (self.tmp / DIR / 'review/applied.md').unlink()
+        self.assertEqual(self.choose('無し')[0], 0)
+        self.ok('check2')
+        self.ok('apply')
+        self.assertEqual((self.doc('requirements.md'), self.doc('detail_design.md')), (RQ, DS))
+
+    def choose(self, *numbers):
+        return run_script('spec_review.py', ['choose', DIR, *numbers], cwd=self.tmp)
+
+    def test_list_only_changes_the_chosen_lines(self):
+        """選んだ番号の行だけを直し、設計への書き足しと残った写しの報告も、その行の分だけにする。番号は、案を直しても動かない"""
+        self.list_only()
+        self.ok('check', A + B + C)
+        self.ok('shown')
+        for wrong in (['3'], ['0'], ['札の色'], []):
+            code, out = self.choose(*wrong) if wrong else self.choose('、')
+            self.assertEqual(code, 1, out)
+            self.assertIn('使える番号: 1、2', out)
+        self.ok('check', '| R3 | 全部 | 2 | | 3 色: 選べる範囲の境目 |\n' + B + C)  # 案1 を取り下げても、案2 は案2 のまま
+        self.assertIn('| 案2 | 5 |', self.ok('shown'))
+        self.assertEqual(self.choose('1')[0], 1)
+        code, out = self.choose('案2')
+        self.assertEqual(code, 0, out)
+        self.ok('check', A + B + C)
+        self.assertIn('直すと選ばれた案: 案2', self.ok('shown'))
+        self.ok('check2')
+        self.ok('apply')
+        self.assertEqual(self.doc('requirements.md'), RQ.replace('保存は `save.tmp` へ書いてから置き換えるので、途中で止まっても', '保存の途中で止まっても'))
+        self.assertIn('save.tmp', self.doc('detail_design.md'))
+        self.assertIn('値の写し: 0 行', self.ok('remain'))
+
+    def test_list_only_leaves_copies_of_the_chosen_value(self):
+        self.list_only()
+        self.ok('check', A + B + C)
+        self.ok('shown')
+        self.assertEqual(self.choose('全部')[0], 0)
+        self.ok('check2')
+        self.ok('apply')
+        self.assertIn('- 札の色を選べる\n', self.doc('requirements.md'))
+        self.assertIn('| ColorCheck | 札の色 3 色（赤・白・黄）を確かめる検査 |', self.doc('detail_design.md'))
+        self.assertIn('値の写し: 2 行', self.ok('remain'))
+
+    def test_list_only_does_not_offer_a_line_refused_twice(self):
+        self.list_only()
+        self.go('check', A + B + C)
+        self.read({'保存の途中で': '分からない'})
+        self.go('check', A + B + C.replace('保存の途中で', '途中で'))
+        self.read({'途中で止まっても元の内容が残る\n\n設計': 'まだ分からない'})
+        self.ok('check')
+        out = self.ok('shown')
+        self.assertIn('案1', out)
+        self.assertNotIn('案2', out)
+
+    def test_list_only_heading_and_wrong_value(self):
+        self.list_only()
+        write(self.tmp, DIR + '/value_change.md', '# 設計だけの変更の記録\n')
+        out = self.ok('check', A + B + C)
+        self.assertIn('### 元の文書の直しの案', out)
+        self.assertNotIn('### 設計へ移したもの', out)
+        self.list_only('見るだけ')
+        code, out = self.go('check')
+        self.assertEqual(code, 1, out)
+        self.assertIn('設定値 review.fix に誤りがある', out)
+        self.list_only('直す')
+        self.assertIn('番号で選ばない', self.choose('1')[1])
+
     def test_a_copy_left_as_it_is_is_read_too(self):
         """「このまま」と残した設計の行も読ませる。理由を書き直しても差し戻されたら、残った写しとして報告する"""
         self.ok('check', A + B + C)

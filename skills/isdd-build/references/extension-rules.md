@@ -61,6 +61,7 @@ isdd のスキルが、環境情報（プロキシ、TLS 検査、社内のパ�
   | `pr.create` | `yes` / `no` | `yes` | 実装後レビューのあとにプルリクエスト（マージリクエスト）を作るか |
   | `pr.target` | ブランチ名 | なし（任意） | プルリクエストの取り込み先。空ならリモートの既定のブランチ |
   | `model.design`・`model.build`・`model.review`・`model.research`・`model.analysis` | `本体と同じ` / `上位` / `標準` / `軽量` | `本体と同じ` | 設計・実装・実装後レビュー・外部の文書の調査・既存コードの解析を任せるサブエージェントのモデルの等級（isdd-spec の subagent-delegation.md「モデルの指定」） |
+  | `review.fix` | `直す` / `一覧だけ` | `直す` | 変更のたびの元の要件と設計の見直しで、見つけたものを直すか。`一覧だけ` は、直す案を番号付きで出し、ユーザーが選んだ行だけを直す（isdd-spec の spec-review.md） |
   | `operations.runbook_template` | 文字列 | なし（任意） | isdd-operations が作る手順書（Excel）のテンプレートの xlsx の場所。プロジェクトの中の相対パスか、追加スキルのフォルダの中のパス。空なら、スクリプトが作る既定のテンプレートを使う |
 
   `issue.create` から `pr.target` までは、作業の決まりが入っているときだけ使う。作業の決まりは、このうち既定値をそのサービス用に変えてよい（例: Redmine は `commit.ref` を `refs #{番号}` にする）。

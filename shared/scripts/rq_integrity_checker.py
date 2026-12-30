@@ -188,6 +188,7 @@ REQUEST_END = "応答に出すお願いはここまで"
 SHOWN_ITEMS_BEGIN = "応答に出す自分で決めた項目（ここから「応答に出す自分で決めた項目はここまで」の手前までを、確認を求める応答の「### 自分で決めた項目（1-2 の表）」にそのまま写す）:"
 SHOWN_ITEMS_END = "応答に出す自分で決めた項目はここまで"
 MOVED_ITEMS_BEGIN = "応答に出す設計へ移したもの（次の行から「応答に出す設計へ移したものはここまで」の手前までを、確認を求める応答の「### 設計へ移したもの」にそのまま写す。「無し」のときも見出しごと書く）:"
+OFFERED_ITEMS_BEGIN = MOVED_ITEMS_BEGIN.replace("### 設計へ移したもの", "### 元の文書の直しの案")
 MOVED_ITEMS_END = "応答に出す設計へ移したものはここまで"
 SHOWN_ITEMS_MIN = 5
 WEIGHTS = ("高", "中", "低")
@@ -1176,7 +1177,8 @@ class RQIntegrityChecker:
     def print_moved_items(self):
         """見直しに合格したとき、確認を求める応答に出す「設計へ移したもの」を出す"""
         if self.moved_items:
-            print(f"\n{MOVED_ITEMS_BEGIN}\n{self.moved_items}\n{MOVED_ITEMS_END}")
+            begin = OFFERED_ITEMS_BEGIN if self.moved_items.startswith("元の文書の直しの案") else MOVED_ITEMS_BEGIN
+            print(f"\n{begin}\n{self.moved_items}\n{MOVED_ITEMS_END}")
 
     def run(self) -> bool:
         """全チェックを実行する"""

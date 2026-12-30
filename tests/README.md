@@ -65,6 +65,7 @@
 | 要件の表の欄を空にする直しと、確かめ方の文を消す直しは合格しない | spec_review | `test_too_much_is_not_deleted` |
 | 見直しで直した要件の行は、別のエージェントが読んで通すまで合格しない。見直した側の理由は見せず、文を直したら読み直させる | spec_review | `test_another_agent_reads_every_rewritten_line`、`test_integrity_check_waits_for_the_review` |
 | 2 回差し戻された要件の行は元の文に戻し、応答の表に出す | spec_review | `test_a_line_refused_twice_is_put_back` |
+| 設定値 `review.fix` が「一覧だけ」なら、直しの案を番号付きで出し、ユーザーが選んだ行だけを直す。選ばれなければ正本を変えない。設計書の写しは直さず、残った数だけを出す。2 回差し戻された案は出さない | spec_review、rq_integrity | `test_list_only_changes_nothing_until_chosen`、`test_list_only_changes_the_chosen_lines`、`test_list_only_leaves_copies_of_the_chosen_value`、`test_list_only_does_not_offer_a_line_refused_twice`、`test_list_only_heading_and_wrong_value`、`test_integrity_check_waits_for_the_review` |
 | 「このまま」と残した設計の行も読ませる。2 回差し戻されたら、残った写しとして報告する | spec_review | `test_a_copy_left_as_it_is_is_read_too` |
 | 同じ値の置き場所が設計書の 2 行に分かれたら、値を 1 行だけに残す | spec_review | `test_same_value_placed_in_two_rows` |
 | 1 つの判断は 1 文まで。文を消せるのは段 1 だけで、理由を書く。段 3 と 5 も理由を書く | spec_review | `test_one_sentence_and_reason_to_delete`、`test_level4_cannot_be_deleted`、`test_no_destination_or_reason` |
